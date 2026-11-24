@@ -45,3 +45,4 @@ backups/
 backend/backups/
 *.dump
 *.sql
+!**/migrations/**/*.sql

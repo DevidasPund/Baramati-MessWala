@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
-    "build": "prisma generate",
+    "build": "prisma generate && prisma migrate deploy",
     "test": "node --test tests/billingMath.test.js tests/customerDashboard.test.js tests/customerIsolation.test.js",
     "test:billing": "node --test tests/billingMath.test.js",
     "test:customer": "node --test tests/customerDashboard.test.js",
@@ -16,7 +16,7 @@
     "test:qa": "node qa-audit-test.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:push": "prisma db push",
+    "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "node prisma/seed.js",
     "prisma:studio": "prisma studio"
   },
