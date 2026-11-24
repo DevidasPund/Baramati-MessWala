@@ -8,6 +8,7 @@ import {
   regenerateQrToken,
   getMyDashboardStats,
   getCustomerDashboard,
+  getDayDetails,
   skipMealCustomer,
   requestExtraCustomer,
   submitFeedbackCustomer,
@@ -20,15 +21,15 @@ import { authenticate, authorize, verifyCustomerOwnership } from '../middleware/
 
 const router = Router();
 
-// Pixel-Faithful Customer Dashboard routes (Task 5 & Screenshot replica)
+// Canonical Pixel-Faithful Customer Dashboard routes
 router.get('/dashboard', authenticate, getCustomerDashboard);
+router.get('/me/dashboard', authenticate, getCustomerDashboard); // Aliased canonical handler
+router.get('/my/dashboard', authenticate, getCustomerDashboard); // Aliased canonical handler
+router.get('/day/:date', authenticate, getDayDetails);
 router.post('/skip', authenticate, skipMealCustomer);
 router.post('/extra', authenticate, requestExtraCustomer);
 router.post('/feedback', authenticate, submitFeedbackCustomer);
 router.get('/bills/:month', authenticate, getCustomerBillByMonth);
-
-router.get('/me/dashboard', authenticate, getMyDashboardStats);
-router.get('/my/dashboard', authenticate, getMyDashboardStats);
 router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getCustomers);
 router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), createCustomer);
 router.get('/:id', authenticate, verifyCustomerOwnership, getCustomerById);
