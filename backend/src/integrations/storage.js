@@ -22,6 +22,7 @@ class StorageService {
       FOOD_IMAGES: 'food-images',
       PAYMENT_SCREENSHOTS: 'payment-screenshots',
       BUSINESS_ASSETS: 'business-assets',
+      DATABASE_BACKUPS: 'database-backups',
     };
   }
 
@@ -34,6 +35,7 @@ class StorageService {
       { id: this.buckets.FOOD_IMAGES, public: true, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'] },
       { id: this.buckets.PAYMENT_SCREENSHOTS, public: false, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
       { id: this.buckets.BUSINESS_ASSETS, public: true, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'] },
+      { id: this.buckets.DATABASE_BACKUPS, public: false, allowedMimeTypes: ['application/json', 'application/octet-stream'] },
     ];
 
     for (const b of bucketConfigs) {

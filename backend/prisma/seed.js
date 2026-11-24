@@ -2,6 +2,29 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 
+const dbUrl = process.env.DATABASE_URL || '';
+let dbHost = 'unknown';
+try {
+  const urlObj = new URL(dbUrl.replace(/^postgresql:\/\//, 'http://'));
+  dbHost = urlObj.host;
+} catch (e) {
+  dbHost = 'unparseable';
+}
+
+console.log(`\nℹ️  Target Database Host: ${dbHost}`);
+
+const isSupabaseHost = dbHost.includes('supabase.co') || 
+                       dbHost.includes('supabase.com') || 
+                       dbUrl.includes('supabase.co') || 
+                       dbUrl.includes('supabase.com');
+
+if (isSupabaseHost && process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+  console.error(`\n❌ SAFETY ABORT: Target database host (${dbHost}) is the production Supabase database.`);
+  console.error('Running seed.js against production Supabase is blocked to protect existing data.');
+  console.error('Execution halted.\n');
+  process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 async function main() {

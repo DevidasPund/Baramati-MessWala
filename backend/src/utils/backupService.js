@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import prisma from '../config/db.js';
 import { TIMEZONE_IST } from './timezone.js';
+import { storageService } from '../integrations/storage.js';
 
 const BACKUP_DIR = path.resolve('backend/backups');
 const MAX_BACKUPS = 14;
@@ -90,6 +91,28 @@ export async function performDatabaseBackup(triggeredBy = 'SYSTEM_CRON') {
     fs.writeFileSync(filePath, JSON.stringify(backupData, null, 2), 'utf8');
     const stats = fs.statSync(filePath);
 
+    // Upload to permanent Supabase Storage so backups survive Render ephemeral container restarts
+    let remoteStorageUploaded = false;
+    let remoteStoragePath = null;
+    if (storageService.isConfigured && storageService.client) {
+      try {
+        const fileBuffer = Buffer.from(JSON.stringify(backupData, null, 2), 'utf8');
+        const uploadRes = await storageService.uploadFile({
+          bucket: storageService.buckets.DATABASE_BACKUPS || 'database-backups',
+          filePath: `nightly/${fileName}`,
+          fileBuffer,
+          mimeType: 'application/json',
+        });
+        if (uploadRes?.path) {
+          remoteStorageUploaded = true;
+          remoteStoragePath = uploadRes.path;
+          console.log('[Backup Service] Backup successfully persisted to permanent Supabase Storage:', fileName);
+        }
+      } catch (remoteErr) {
+        console.warn('[Backup Service] Remote storage upload warning (local backup preserved):', remoteErr.message);
+      }
+    }
+
     // Prune older backups, keeping only the last MAX_BACKUPS (14)
     const existingFiles = fs
       .readdirSync(BACKUP_DIR)
@@ -122,6 +145,8 @@ export async function performDatabaseBackup(triggeredBy = 'SYSTEM_CRON') {
           sizeBytes: stats.size,
           counts: backupData.counts,
           triggeredBy,
+          remoteStorageUploaded,
+          remoteStoragePath,
         },
       },
     }).catch(() => null);
@@ -132,6 +157,8 @@ export async function performDatabaseBackup(triggeredBy = 'SYSTEM_CRON') {
       sizeBytes: stats.size,
       recordCounts: backupData.counts,
       totalBackupsRetained: Math.min(existingFiles.length, MAX_BACKUPS),
+      remoteStorageUploaded,
+      remoteStoragePath,
       createdAt: now.toISOString(),
     };
   } catch (err) {

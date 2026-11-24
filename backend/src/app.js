@@ -91,13 +91,24 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30, // Limit login attempts to prevent brute force
+  windowMs: 15 * 60 * 1000, // 15 minutes window
+  max: 5, // Strictly 5 attempts per window per phone and IP
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many login attempts. Please try again after 15 minutes.',
+  keyGenerator: (req) => {
+    // Isolate by combination of client IP and phone/identifier
+    const rawIdentifier = (req.body?.phone || req.body?.email || req.body?.identifier || 'anonymous').trim().toLowerCase();
+    const cleanPhone = rawIdentifier.replace(/\D/g, '');
+    const idKey = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : rawIdentifier;
+    return `${req.ip}_${idKey}`;
+  },
+  handler: (req, res) => {
+    return res.status(429).json({
+      success: false,
+      message: 'खूप जास्त अयशस्वी प्रयत्न झाले आहेत. सुरक्षेसाठी हे खाते १५ मिनिटांसाठी तात्पुरते लॉक केले आहे. कृपया १५ मिनिटांनंतर पुन्हा प्रयत्न करा. (Account locked: too many login attempts. Please try again after 15 minutes.)',
+      lockoutMinutes: 15,
+      retryAfterSeconds: 900,
+    });
   },
 });
 app.use('/api/auth/login', authLimiter);

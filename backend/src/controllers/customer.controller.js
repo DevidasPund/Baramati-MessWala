@@ -787,30 +787,23 @@ export const getCustomerDashboard = async (req, res, next) => {
         return dStr >= sStart && dStr <= sEnd;
       });
 
-      // Special sample distribution matching reference screenshot for Rahul Patil demo
-      if (customer.name === 'Rahul Patil' && targetMonth === 11) {
-        if (day >= 1 && day <= 7) status = 'ATE';
-        else if (day === 8 || day === 9) status = 'SKIPPED';
-        else if (day >= 10 && day <= 13) status = 'ATE';
-        else if (day === 14) status = 'ABSENT';
-        else if (day === 15) status = 'HOLIDAY';
-        else if (day >= 16 && day <= 25) status = 'ATE';
-        else status = 'EMPTY';
+      if (dayAtts.length > 0) {
+        status = 'ATE';
+        mealsServed = dayAtts.map((a) => (a.mealType === 'LUNCH' ? 'Lunch' : 'Dinner'));
+      } else if (isSkipped) {
+        status = 'SKIPPED';
+        mealsServed = ['Meal Skipped (Rebate credited)'];
+      } else if (dayDate.getDay() === 0 && dayDate < now) {
+        status = 'HOLIDAY';
+        mealsServed = ['Mess Holiday'];
+      } else if (isPast) {
+        status = 'ABSENT';
+        mealsServed = ['Absent (No attendance)'];
+      } else if (isToday) {
+        status = lunchDelivered ? 'ATE' : 'EMPTY';
+        mealsServed = lunchDelivered ? ['Lunch Delivered'] : [];
       } else {
-        if (dayAtts.length > 0) {
-          status = 'ATE';
-          mealsServed = dayAtts.map((a) => a.mealType === 'LUNCH' ? 'Lunch' : 'Dinner');
-        } else if (isSkipped) {
-          status = 'SKIPPED';
-        } else if (dayDate.getDay() === 0 && dayDate < now) {
-          status = 'HOLIDAY';
-        } else if (isPast) {
-          status = 'ABSENT';
-        } else if (isToday) {
-          status = lunchDelivered ? 'ATE' : 'EMPTY';
-        } else {
-          status = 'EMPTY';
-        }
+        status = 'EMPTY';
       }
 
       calendarDays.push({
@@ -818,8 +811,8 @@ export const getCustomerDashboard = async (req, res, next) => {
         date: dStr,
         status,
         isToday,
-        mealsServed: mealsServed.length > 0 ? mealsServed : (status === 'ATE' ? ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'] : []),
-        charge: status === 'ATE' ? 140 : 0,
+        mealsServed,
+        charge: status === 'ATE' ? (config.defaultPerMealRate * 2) : (status === 'SKIPPED' ? -config.defaultPerMealRate : 0),
       });
     }
 
@@ -828,8 +821,8 @@ export const getCustomerDashboard = async (req, res, next) => {
       'July', 'August', 'September', 'October', 'November', 'December'
     ];
     const monthName = monthNames[targetMonth - 1];
-    const eatenCount = calendarDays.filter((d) => d.status === 'ATE').length || 42;
-    const totalMonthMeals = (activeSub?.plan?.durationDays || 25) * 2;
+    const eatenCount = calendarDays.filter((d) => d.status === 'ATE').length;
+    const totalMonthMeals = (activeSub?.plan?.durationDays || daysInMonth) * 2;
 
     return successResponse(res, 'Customer dashboard data fetched', {
       customer: {

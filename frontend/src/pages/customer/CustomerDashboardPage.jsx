@@ -29,40 +29,6 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
-// Screenshot fallback days for demo customer (Rahul Patil)
-const DEMO_FALLBACK_DAYS = [
-  { dayNumber: 1, date: '2026-11-01', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 2, date: '2026-11-02', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 3, date: '2026-11-03', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 4, date: '2026-11-04', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 5, date: '2026-11-05', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 6, date: '2026-11-06', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 7, date: '2026-11-07', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 8, date: '2026-11-08', status: 'SKIPPED', mealsServed: ['Meal Skipped (Rebate ₹70)'], charge: -70 },
-  { dayNumber: 9, date: '2026-11-09', status: 'SKIPPED', mealsServed: ['Meal Skipped (Rebate ₹70)'], charge: -70 },
-  { dayNumber: 10, date: '2026-11-10', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 11, date: '2026-11-11', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 12, date: '2026-11-12', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 13, date: '2026-11-13', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 14, date: '2026-11-14', status: 'ABSENT', mealsServed: ['Absent (No Attendance)'], charge: 0 },
-  { dayNumber: 15, date: '2026-11-15', status: 'HOLIDAY', mealsServed: ['Mess Holiday (Sunday Feast)'], charge: 0 },
-  { dayNumber: 16, date: '2026-11-16', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 17, date: '2026-11-17', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 18, date: '2026-11-18', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 19, date: '2026-11-19', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 20, date: '2026-11-20', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 21, date: '2026-11-21', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 22, date: '2026-11-22', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 23, date: '2026-11-23', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 24, date: '2026-11-24', status: 'ATE', mealsServed: ['Lunch: Chapati, dal, sabzi', 'Dinner: Paneer, rice'], charge: 140 },
-  { dayNumber: 25, date: '2026-11-25', status: 'ATE', isToday: true, mealsServed: ['Lunch Delivered', 'Dinner Coming 8 PM'], charge: 140 },
-  { dayNumber: 26, date: '2026-11-26', status: 'EMPTY', mealsServed: [], charge: 0 },
-  { dayNumber: 27, date: '2026-11-27', status: 'EMPTY', mealsServed: [], charge: 0 },
-  { dayNumber: 28, date: '2026-11-28', status: 'EMPTY', mealsServed: [], charge: 0 },
-  { dayNumber: 29, date: '2026-11-29', status: 'EMPTY', mealsServed: [], charge: 0 },
-  { dayNumber: 30, date: '2026-11-30', status: 'EMPTY', mealsServed: [], charge: 0 },
-];
-
 export const CustomerDashboardPage = () => {
   const { user } = useAuth();
 
@@ -112,66 +78,10 @@ export const CustomerDashboardPage = () => {
         throw new Error('Invalid dashboard payload received from server');
       }
     } catch (err) {
-      console.warn('Dashboard fetch fallback:', err);
-      setFetchError(err.response?.data?.message || err.message || 'Unable to connect to server');
-
-      // Seamless development fallback to keep Rahul Patil screenshot faithful
-      setData({
-        customer: {
-          name: user?.customer?.name || 'Rahul Patil',
-          phone: user?.customer?.phone || '9822114455',
-          greeting: 'Good afternoon',
-        },
-        settings: {
-          ownerPhone: '9209184035',
-          ownerUpiId: 'devidaspund@okaxis',
-          ownerUpiName: 'Baramati Messwala',
-        },
-        plan: {
-          name: 'Lunch + Dinner plan',
-          daysLeft: 9,
-          totalDays: 30,
-          progressPercent: 70,
-        },
-        todayMeals: {
-          dateFormatted: 'Wed, 25 Nov',
-          lunch: {
-            title: 'Lunch',
-            items: 'Chapati, dal, aloo sabzi, rice',
-            delivered: true,
-            statusLabel: 'Delivered',
-          },
-          dinner: {
-            title: 'Dinner',
-            items: 'Paneer masala, jeera rice, salad',
-            delivered: false,
-            statusLabel: 'Coming 8 PM',
-          },
-        },
-        cutoff: {
-          lunchCutoff: '10:00',
-          dinnerCutoff: '17:00',
-          lunchCutoffPassed: true,
-          dinnerCutoffPassed: false,
-        },
-        balance: {
-          pendingBalance: 1450,
-          paidThisMonth: 2000,
-        },
-        monthCalendar: {
-          month: 11,
-          monthName: 'November',
-          year: 2026,
-          eatenCount: 42,
-          totalMeals: 50,
-          todayDayNumber: 25,
-          days: DEMO_FALLBACK_DAYS,
-        },
-        feedback: {
-          prompt: 'How was lunch?',
-          lastRating: null,
-        },
-      });
+      console.warn('Dashboard fetch error:', err);
+      const errMsg = err.response?.data?.message || err.message || 'Unable to connect to server';
+      setFetchError(errMsg);
+      setData(null);
     } finally {
       clearTimeout(wakeUpTimer);
       setWakingUpServer(false);
@@ -346,26 +256,26 @@ export const CustomerDashboardPage = () => {
     }
   };
 
-  // Derive Display Variables
-  const customerName = data?.customer?.name || user?.customer?.name || 'Rahul Patil';
-  const planName = data?.plan?.name || 'Lunch + Dinner plan';
-  const daysLeft = data?.plan?.daysLeft ?? 9;
-  const progressPercent = data?.plan?.progressPercent ?? 70;
-  const pendingBalance = data?.balance?.pendingBalance ?? 1450;
-  const paidThisMonth = data?.balance?.paidThisMonth ?? 2000;
-  const eatenCount = data?.monthCalendar?.eatenCount ?? 42;
-  const totalMeals = data?.monthCalendar?.totalMeals ?? 50;
+  // Derive Display Variables strictly from API database payload
+  const customerName = data?.customer?.name || user?.customer?.name || 'Customer';
+  const planName = data?.plan?.name || 'Active Plan';
+  const daysLeft = data?.plan?.daysLeft ?? 0;
+  const progressPercent = data?.plan?.progressPercent ?? 0;
+  const pendingBalance = data?.balance?.pendingBalance ?? 0;
+  const paidThisMonth = data?.balance?.paidThisMonth ?? 0;
+  const eatenCount = data?.monthCalendar?.eatenCount ?? 0;
+  const totalMeals = data?.monthCalendar?.totalMeals ?? 0;
   const monthName = data?.monthCalendar?.monthName || 'November';
-  const calendarDaysList = data?.monthCalendar?.days?.length ? data.monthCalendar.days : DEMO_FALLBACK_DAYS;
+  const calendarDaysList = data?.monthCalendar?.days || [];
 
-  const ownerPhone = data?.settings?.ownerPhone || '9209184035';
-  const ownerUpiId = data?.settings?.ownerUpiId || 'devidaspund@okaxis';
-  const ownerUpiName = data?.settings?.ownerUpiName || 'Baramati Messwala';
+  const ownerPhone = data?.settings?.ownerPhone || import.meta.env.VITE_OWNER_PHONE || '9209184035';
+  const ownerUpiId = data?.settings?.ownerUpiId || import.meta.env.VITE_OWNER_UPI_ID || 'devidaspund@okaxis';
+  const ownerUpiName = data?.settings?.ownerUpiName || import.meta.env.VITE_OWNER_UPI_NAME || 'Baramati Messwala';
 
   // Helper for calendar cell background and text styling
   const getDayCellStyle = (dayObj) => {
     const dayNum = dayObj.dayNumber || dayObj.day;
-    const isToday = dayObj.isToday || (dayNum === 25 && selectedMonth === 11);
+    const isToday = Boolean(dayObj.isToday);
     const base = 'w-[42px] h-[42px] rounded-lg text-xs font-semibold flex items-center justify-center transition-all cursor-pointer select-none';
     const todayRing = isToday ? 'ring-2 ring-[#205D48] ring-inset font-bold shadow-xs' : '';
 

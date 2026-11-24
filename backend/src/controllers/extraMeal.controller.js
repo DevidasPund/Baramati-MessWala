@@ -3,6 +3,7 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { buildWhatsAppUrl } from '../utils/phoneSanitizer.js';
+import { getBusinessConfig } from '../utils/businessConfig.js';
 
 // Get extra meal pricing from settings
 const getMealPrice = async (mealType, category) => {
@@ -130,8 +131,9 @@ export const createMealRequest = async (req, res, next) => {
 
     await logAudit(req.user.id, 'CREATE_MEAL_REQUEST', 'MealRequest', mealReq.id, req.body, req);
 
-    // Generate WhatsApp alert to Owner (+91 92091 84035)
-    const ownerPhone = process.env.OWNER_PHONE || '9209184035';
+    // Generate WhatsApp alert to Owner
+    const config = await getBusinessConfig();
+    const ownerPhone = config.ownerPhone;
     const dateFormatted = start.toLocaleDateString('mr-IN');
     const mealLabel = mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'संपूर्ण दिवस';
     const alertMessage = `⚠️ नवीन सुट्टी / स्किप विनंती:

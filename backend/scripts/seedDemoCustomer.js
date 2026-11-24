@@ -16,17 +16,7 @@ const nodeEnv = process.env.NODE_ENV;
 const demoSeed = process.env.DEMO_SEED;
 const dbUrl = process.env.DATABASE_URL || '';
 
-// SAFETY GATE 1: Strictly dev-only check
-if (nodeEnv !== 'development' || demoSeed !== 'true') {
-  console.error('\n❌ SAFETY ABORT: seedDemoCustomer.js is strictly DEV-ONLY.');
-  console.error('Current NODE_ENV:', nodeEnv);
-  console.error('Current DEMO_SEED:', demoSeed);
-  console.error('It must be executed with: NODE_ENV=development DEMO_SEED=true');
-  console.error('Execution halted.\n');
-  process.exit(1);
-}
-
-// SAFETY GATE 2: Target database check & display
+// Extract and print target database host
 let dbHost = 'unknown';
 try {
   const urlObj = new URL(dbUrl.replace(/^postgresql:\/\//, 'http://'));
@@ -37,11 +27,24 @@ try {
 
 console.log(`\nℹ️  Target Database Host: ${dbHost}`);
 
-if (dbUrl.includes('kaiimhojwfgefbkiwzkm.supabase.co') && process.env.ALLOW_REMOTE_DEV_SEED !== 'true') {
-  console.error('❌ SAFETY ABORT: Target database is the remote Supabase database.');
-  console.error('Remote production database seeding is blocked by default.');
-  console.error('To run against local database, configure local DATABASE_URL.');
-  console.error('Or set ALLOW_REMOTE_DEV_SEED=true if you explicitly intend to test remote dev.\n');
+// SAFETY GATE 1: Strictly requires DEMO_SEED=true
+if (demoSeed !== 'true') {
+  console.error('\n❌ SAFETY ABORT: seedDemoCustomer.js requires DEMO_SEED=true environment variable.');
+  console.error('Current DEMO_SEED:', demoSeed);
+  console.error('Execution halted.\n');
+  process.exit(1);
+}
+
+// SAFETY GATE 2: Strictly refuses to run against production Supabase host
+const isSupabaseHost = dbHost.includes('supabase.co') || 
+                       dbHost.includes('supabase.com') || 
+                       dbUrl.includes('supabase.co') || 
+                       dbUrl.includes('supabase.com');
+
+if (isSupabaseHost) {
+  console.error(`\n❌ SAFETY ABORT: Target database host (${dbHost}) is the production Supabase database.`);
+  console.error('Executing seedDemoCustomer.js against the production Supabase database is strictly forbidden.');
+  console.error('This script only runs against local development databases (e.g. localhost, 127.0.0.1, or local docker).\n');
   process.exit(1);
 }
 
