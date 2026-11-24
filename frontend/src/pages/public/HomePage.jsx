@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Utensils, CheckCircle2, QrCode, ShieldCheck, Sparkles, ArrowRight, Star, Clock, ChefHat, Calendar, Smartphone, PhoneCall } from 'lucide-react';
+import { 
+  Utensils, CheckCircle2, QrCode, ShieldCheck, Sparkles, 
+  ArrowRight, Star, Clock, ChefHat, Calendar, Smartphone, 
+  PhoneCall, Instagram, LogIn, Award, MapPin 
+} from 'lucide-react';
 import api from '../../services/api';
 
 export const HomePage = () => {
@@ -27,119 +31,89 @@ export const HomePage = () => {
   }, []);
 
   return (
-    <div className="space-y-24 pb-20">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-emerald-50/70 via-slate-50 to-white pt-12 pb-20 lg:pt-20 lg:pb-32 border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Copy */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Baramati's Premier Smart Mess System</span>
-              </div>
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
-                Authentic Home Taste. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">
-                  Manage Your Mess, The Smart Way!
-                </span>
-              </h1>
-              <p className="text-lg text-slate-600 max-w-2xl leading-relaxed mx-auto lg:mx-0">
-                Welcome to <strong>Baramati Messwala</strong>, where wholesome Maharashtrian food meets seamless digital convenience. Enjoy daily hot meals, effortless QR attendance, transparent monthly billing, and instant WhatsApp updates.
-              </p>
-              {/* CTAs */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-4">
-                <Link
-                  to="/plans"
-                  className="w-full sm:w-auto px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/30 hover:shadow-emerald-600/40 transition-all flex items-center justify-center gap-2 group"
-                >
-                  <span>Explore Meal Plans</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Link>
-                <Link
-                  to="/menu"
-                  className="w-full sm:w-auto px-8 py-3.5 bg-white hover:bg-slate-50 text-slate-800 font-bold rounded-xl border border-slate-200 shadow-sm hover:shadow transition-all flex items-center justify-center gap-2"
-                >
-                  <Utensils className="w-4 h-4 text-emerald-600" />
-                  <span>View Today's Menu</span>
-                </Link>
-              </div>
-
-              {/* Trust Badges */}
-              <div className="pt-8 border-t border-slate-200/80 grid grid-cols-3 gap-4 text-center lg:text-left">
-                <div>
-                  <div className="text-2xl font-black text-slate-900">500+</div>
-                  <div className="text-xs text-slate-500 font-medium">Daily Happy Members</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-emerald-600">100%</div>
-                  <div className="text-xs text-slate-500 font-medium">Fresh Veg & Pure Spices</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-slate-900">4.9 ★</div>
-                  <div className="text-xs text-slate-500 font-medium">Student Ratings</div>
-                </div>
-              </div>
+    <div className="space-y-20 pb-20 dark:bg-slate-950 font-marathi transition-colors">
+      {/* Hero Section with Poster Background & Signboard Red Box */}
+      <section 
+        className="relative overflow-hidden pt-10 pb-20 sm:pt-16 sm:pb-28 border-b border-slate-200 dark:border-slate-800 bg-slate-950 text-white"
+        style={{
+          backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.94)), url('/images/dabewala-poster.jpg')`,
+          backgroundPosition: 'center top',
+          backgroundSize: 'cover',
+          backgroundRepeat: 'no-repeat',
+        }}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          {/* Main Red Signboard Hero Box */}
+          <div className="mx-auto max-w-4xl bg-signboard-red text-white rounded-3xl p-6 sm:p-10 md:p-12 shadow-2xl border-4 border-signboard-yellow text-center space-y-6 relative overflow-hidden">
+            {/* Subtle corner badge for branch */}
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-signboard-yellow text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider shadow-md">
+              <Award className="w-4 h-4 text-signboard-red fill-signboard-red" />
+              <span>शाखा नं. १९ | बारामती</span>
             </div>
 
-            {/* Right Visual Card */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold">
-                      BMW
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-sm">Baramati Messwala</h4>
-                      <p className="text-xs text-emerald-600 font-semibold">Today's Special Feast</p>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-full">
-                    Open Now
-                  </span>
-                </div>
+            {/* Main Brand Title */}
+            <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight leading-none drop-shadow-md">
+              बारामतीचा डबेवाला
+            </h1>
 
-                {/* Featured Dishes List */}
-                <div className="space-y-3">
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-                      🍲
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-800">Special Kolhapuri Paneer Thali</div>
-                      <div className="text-xs text-slate-500 truncate">4 Soft Chapatis, Dal Tadka, Jeera Rice, Gulab Jamun</div>
-                    </div>
-                  </div>
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                      🥗
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-800">100% Fresh Daily Vegetables</div>
-                      <div className="text-xs text-slate-500 truncate">Sourced every morning from Baramati APMC market</div>
-                    </div>
-                  </div>
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center shrink-0">
-                      <QrCode className="w-5 h-5 text-teal-700" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-800">Instant Smart QR Attendance</div>
-                      <div className="text-xs text-slate-500">Scan & Dine in 2 seconds — no manual registers!</div>
-                    </div>
-                  </div>
-                </div>
+            {/* Signature Tagline */}
+            <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-signboard-yellow tracking-wide drop-shadow">
+              "मोजकेच पण, चांगलं जेवण..."
+            </div>
 
-                <div className="pt-2">
-                  <a
-                    href="https://wa.me/919209184035?text=Hello%20Baramati%20Messwala,%20I%20want%20to%20join"
-                    className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold rounded-xl shadow flex items-center justify-center gap-2 transition-all"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Join on WhatsApp (+91 92091 84035)</span>
-                  </a>
-                </div>
+            {/* Description */}
+            <p className="text-base sm:text-lg text-red-50 max-w-2xl mx-auto font-medium leading-relaxed">
+              घरपोच रुचकर डबा व स्वच्छ मेस व्यवस्था. विद्यार्थ्यांना व नोकरदारांना वेळेवर गरम जेवण, 
+              स्मार्ट डिजिटल QR हजेरी आणि सुलभ मासिक बिलिंग!
+            </p>
+
+            {/* 3 Prominent Large-Target CTAs */}
+            <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 max-w-2xl mx-auto">
+              {/* WhatsApp Button */}
+              <a
+                href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डब्यासाठी%2Fमेससाठी%20नोंदणी%20करायची%20आहे."
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[52px] px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base rounded-2xl shadow-lg shadow-emerald-900/40 hover:shadow-xl transition-all flex items-center justify-center gap-2.5 group"
+              >
+                <PhoneCall className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                <span>व्हॉट्सअ‍ॅपवर नोंदवा</span>
+              </a>
+
+              {/* Instagram Button */}
+              <a
+                href="https://www.instagram.com/baramaticha_dabewala_mh16"
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[52px] px-6 py-3.5 bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:opacity-95 text-white font-bold text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2.5 group"
+              >
+                <Instagram className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                <span>Instagram (@mh16)</span>
+              </a>
+
+              {/* Login Button */}
+              <Link
+                to="/login"
+                className="min-h-[52px] px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-signboard-yellow hover:text-white font-black text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2.5 border border-signboard-yellow/30"
+              >
+                <LogIn className="w-5 h-5" />
+                <span>लॉगिन करा</span>
+              </Link>
+            </div>
+
+            {/* Highlights row */}
+            <div className="pt-6 border-t border-red-700/60 grid grid-cols-3 gap-2 sm:gap-4 text-center">
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-signboard-yellow">१००% ताजे</div>
+                <div className="text-[11px] sm:text-xs text-red-100">घरगुती मसाले व भाजी</div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-white">वेळेवर डबा</div>
+                <div className="text-[11px] sm:text-xs text-red-100">हॉस्टेल व रूमवर डिलिव्हरी</div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-signboard-yellow">स्मार्ट QR</div>
+                <div className="text-[11px] sm:text-xs text-red-100">कागदमुक्त हजेरी</div>
               </div>
             </div>
           </div>
@@ -148,126 +122,140 @@ export const HomePage = () => {
 
       {/* Services & Highlights Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <span className="text-xs font-extrabold text-emerald-600 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            Why Choose Baramati Messwala
+        <div className="text-center max-w-3xl mx-auto space-y-3">
+          <span className="text-xs font-black text-signboard-red dark:text-signboard-yellow uppercase tracking-widest bg-red-50 dark:bg-red-950/40 px-3.5 py-1.5 rounded-full border border-red-200 dark:border-red-900/50">
+            आमची वैशिष्ट्ये व सेवा
           </span>
-          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl">
-            Everything You Need For A Healthy & Hassle-Free Routine
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            आरोग्यदायी व चवदार जेवणाची हमी
           </h2>
-          <p className="text-slate-600 text-base">
-            Designed specifically for VP College, Agriculture College, and Vidyanagari students as well as local professionals in Baramati.
+          <p className="text-slate-600 dark:text-slate-400 text-base">
+            विद्या प्रतिष्ठान, ॲग्रिकल्चर कॉलेज, विद्यानगरी व बारामती परिसरातील सर्व विद्यार्थी व नोकरदारांसाठी खास सोय.
           </p>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          <div className="bg-white p-7 rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+        <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 hover:border-signboard-red transition-all space-y-3 group">
+            <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/60 text-signboard-red flex items-center justify-center group-hover:bg-signboard-red group-hover:text-white transition-colors">
               <ChefHat className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-900 text-lg">Pure Home Taste</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Cooked with love using traditional Maharashtrian recipes, pure cooking oils, and zero artificial preservatives.
+            <h3 className="font-bold text-slate-900 dark:text-white text-lg">आईच्या हातची अस्सल चव</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              पारंपरिक महाराष्ट्रीयन चव, शुद्ध शेंगदाणा/सोयाबीन तेल व कृत्रिम रंगांशिवाय बनवलेले सात्त्विक जेवण.
             </p>
           </div>
 
-          <div className="bg-white p-7 rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center group-hover:bg-teal-600 group-hover:text-white transition-colors">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 hover:border-signboard-red transition-all space-y-3 group">
+            <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-colors">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-900 text-lg">Hygiene & RO Water</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Daily sanitized dining halls, stainless steel cutlery, hairnets for kitchen staff, and RO purified drinking water.
+            <h3 className="font-bold text-slate-900 dark:text-white text-lg">स्वच्छता व RO पाणी</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              दररोज सॅनिटाईझ केलेला किचन परिसर, स्टेनलेस स्टील थाळ्या आणि पिण्यासाठी १००% शुद्ध RO पाणी.
             </p>
           </div>
 
-          <div className="bg-white p-7 rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 hover:border-signboard-red transition-all space-y-3 group">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
               <QrCode className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-900 text-lg">Smart QR Attendance</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              No paper registers. Scan your QR code right from your smartphone or let the counter staff scan it in 1 second.
+            <h3 className="font-bold text-slate-900 dark:text-white text-lg">स्मार्ट QR हजेरी</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              कोणतीही वही किंवा कागद नको! तुमच्या मोबाईलवरील QR कोड फक्त १ सेकंदात स्कॅन करून जेवणाचा आनंद घ्या.
             </p>
           </div>
 
-          <div className="bg-white p-7 rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:bg-purple-600 group-hover:text-white transition-colors">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 hover:border-signboard-red transition-all space-y-3 group">
+            <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center group-hover:bg-purple-600 group-hover:text-white transition-colors">
               <Calendar className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-900 text-lg">Meal Skip & Pause</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Going home for holidays? Request a subscription pause or meal skip from your dashboard and save your meal credits.
+            <h3 className="font-bold text-slate-900 dark:text-white text-lg">सुट्टी (Leave) सूट</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              गावी जाताना ॲपमधून थेट सुट्टी नोंदवा; मंजूर सुट्टीचे पैसे मासिक बिलातून आपोआप वजा केले जातात.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Today's Food Menu Section (Live Data from DB) */}
-      <section className="bg-slate-100/60 py-20 border-y border-slate-200/80">
+      {/* Today's Food Menu Section (Live Data from DB + Skeletons) */}
+      <section className="bg-slate-50 dark:bg-slate-900/50 py-16 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-12">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10">
             <div>
-              <span className="text-xs font-extrabold text-emerald-600 uppercase tracking-widest">Fresh Kitchen Schedule</span>
-              <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Today's Delicious Menu</h2>
-              <p className="text-sm text-slate-600 mt-1">Prepared fresh three times daily at Baramati Messwala.</p>
+              <span className="text-xs font-black text-signboard-red uppercase tracking-widest">दैनिक स्वयंपाक वेळापत्रक</span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">आजचा रुचकर मेनू</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">बारामतीचा डबेवाला स्वयंपाकघरात दररोज ताजे अन्न तयार होते.</p>
             </div>
             <Link
               to="/menu"
-              className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700 hover:text-emerald-800 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-sm"
+              className="inline-flex items-center gap-2 text-sm font-bold text-signboard-red hover:text-signboard-darkRed bg-white dark:bg-slate-800 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm"
             >
-              <span>View Full Weekly Schedule</span>
+              <span>संपूर्ण आठवड्याचा मेनू पहा</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {todayMenu.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {loading ? (
+              // Loading Skeletons
+              [1, 2, 3].map((n) => (
+                <div key={n} className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 animate-pulse space-y-4">
+                  <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-full" />
+                  <div className="h-5 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
+                  <div className="space-y-2 pt-2">
+                    <div className="h-4 w-full bg-slate-100 dark:bg-slate-700/60 rounded" />
+                    <div className="h-4 w-5/6 bg-slate-100 dark:bg-slate-700/60 rounded" />
+                    <div className="h-4 w-4/6 bg-slate-100 dark:bg-slate-700/60 rounded" />
+                  </div>
+                  <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded pt-2" />
+                </div>
+              ))
+            ) : todayMenu.length > 0 ? (
               todayMenu.map((m) => (
-                <div key={m.id} className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div key={m.id} className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-                        m.mealType === 'BREAKFAST' ? 'bg-orange-100 text-orange-700' :
-                        m.mealType === 'LUNCH' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+                      <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
+                        m.mealType === 'BREAKFAST' ? 'bg-orange-100 text-orange-800' :
+                        m.mealType === 'LUNCH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
                       }`}>
-                        {m.mealType}
+                        {m.mealType === 'BREAKFAST' ? 'सकाळचा नाश्ता' : m.mealType === 'LUNCH' ? 'दुपारचे जेवण' : 'रात्रीचे जेवण'}
                       </span>
                       {m.isSpecial && (
-                        <span className="px-2.5 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-md flex items-center gap-1">
+                        <span className="px-2.5 py-1 bg-amber-100 text-amber-900 text-xs font-bold rounded-md flex items-center gap-1">
                           <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          Special Feast
+                          खास बेत
                         </span>
                       )}
                     </div>
-                    <h3 className="text-lg font-bold text-slate-900 mb-2">{m.title}</h3>
-                    <p className="text-xs text-slate-500 mb-4">{m.description}</p>
-                    <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{m.title}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{m.description}</p>
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                       {Array.isArray(m.items) ? m.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                        <div key={idx} className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                           <span>{item}</span>
                         </div>
                       )) : (
-                        <div className="text-xs text-slate-700">{m.items}</div>
+                        <div className="text-xs text-slate-700 dark:text-slate-300">{m.items}</div>
                       )}
                     </div>
                   </div>
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       {m.mealType === 'BREAKFAST' ? '07:30 - 10:00' : m.mealType === 'LUNCH' ? '12:00 - 15:00' : '19:30 - 22:30'}
                     </span>
-                    <span className="font-semibold text-emerald-600">Freshly Cooked</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">गरमागरम व ताजे</span>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="col-span-3 text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <div className="col-span-3 text-center py-12 bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
                 <Utensils className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-slate-600">Today's menu is being prepared by our head chef!</p>
-                <Link to="/menu" className="mt-3 inline-block text-xs font-bold text-emerald-600 hover:underline">
-                  Check weekly menu schedule →
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">आजचा मेनू शेफकडून अपडेट होत आहे!</p>
+                <Link to="/menu" className="mt-3 inline-block text-xs font-bold text-signboard-red hover:underline">
+                  आठवड्याचे मेनू वेळापत्रक पहा →
                 </Link>
               </div>
             )}
@@ -275,124 +263,140 @@ export const HomePage = () => {
         </div>
       </section>
 
-      {/* Subscription Plans Preview Section */}
+      {/* Subscription Plans Section (Live Data + Skeletons) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-          <span className="text-xs font-extrabold text-emerald-600 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            Affordable Memberships
+        <div className="text-center max-w-3xl mx-auto space-y-3 mb-12">
+          <span className="text-xs font-black text-signboard-red dark:text-signboard-yellow uppercase tracking-widest bg-red-50 dark:bg-red-950/40 px-3.5 py-1.5 rounded-full border border-red-200 dark:border-red-900/50">
+            परवडणारे मासिक प्लॅन्स
           </span>
-          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl">
-            Transparent Mess Plans For Every Budget
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            विद्यार्थी व कर्मचाऱ्यांसाठी पारदर्शक दर
           </h2>
-          <p className="text-slate-600 text-base">
-            No hidden charges. Enjoy unlimited chapatis, special Sunday feasts, and easy digital payments.
+          <p className="text-slate-600 dark:text-slate-400 text-base">
+            कोणतेही लपलेले शुल्क नाही. गरमागरम चपात्या, रविवारी गोड बेत आणि सोयीस्कर ऑनलाईन पेमेंट.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {plans.map((p, index) => (
-            <div
-              key={p.id}
-              className={`bg-white rounded-3xl p-8 border flex flex-col justify-between transition-all ${
-                index === 0
-                  ? 'border-emerald-500 shadow-xl shadow-emerald-500/10 ring-2 ring-emerald-500/20 relative'
-                  : 'border-slate-200 shadow-sm hover:shadow-md'
-              }`}
-            >
-              {index === 0 && (
-                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-xs font-black uppercase tracking-wider px-3.5 py-1 rounded-full">
-                  Most Popular
-                </span>
-              )}
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">{p.name}</h3>
-                <p className="text-xs text-slate-500 mt-2 mb-6 min-h-[32px]">{p.description}</p>
-                <div className="flex items-baseline gap-1 mb-6 pb-6 border-b border-slate-100">
-                  <span className="text-4xl font-extrabold text-slate-900">₹{Number(p.price).toFixed(0)}</span>
-                  <span className="text-sm font-semibold text-slate-500">/ {p.durationDays} days</span>
-                </div>
-
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {loading ? (
+            // Plan Skeletons
+            [1, 2, 3].map((n) => (
+              <div key={n} className="bg-white dark:bg-slate-800 rounded-3xl p-8 border border-slate-200 dark:border-slate-700 animate-pulse space-y-6">
+                <div className="h-6 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
+                <div className="h-10 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
                 <div className="space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Included In This Plan:</div>
-                  {p.includedMeals.map((meal) => (
-                    <div key={meal} className="flex items-center gap-2.5 text-sm text-slate-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <span className="font-medium">Daily {meal.charAt(0) + meal.slice(1).toLowerCase()}</span>
-                    </div>
-                  ))}
-                  <div className="flex items-center gap-2.5 text-sm text-slate-700">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span className="font-medium">Digital QR Code & Dashboard</span>
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-700/60 rounded" />
+                  <div className="h-4 w-5/6 bg-slate-100 dark:bg-slate-700/60 rounded" />
+                  <div className="h-4 w-4/6 bg-slate-100 dark:bg-slate-700/60 rounded" />
+                </div>
+                <div className="h-12 w-full bg-slate-200 dark:bg-slate-700 rounded-xl" />
+              </div>
+            ))
+          ) : (
+            plans.map((p, index) => (
+              <div
+                key={p.id}
+                className={`bg-white dark:bg-slate-800 rounded-3xl p-7 sm:p-8 border flex flex-col justify-between transition-all ${
+                  index === 0
+                    ? 'border-signboard-red shadow-xl shadow-red-900/10 ring-2 ring-signboard-red/30 relative'
+                    : 'border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md'
+                }`}
+              >
+                {index === 0 && (
+                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-signboard-red text-signboard-yellow text-xs font-black uppercase tracking-wider px-4 py-1 rounded-full shadow-md">
+                    सर्वात लोकप्रिय प्लॅन
+                  </span>
+                )}
+                <div>
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white">{p.name}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 mb-6 min-h-[32px]">{p.description}</p>
+                  <div className="flex items-baseline gap-1 mb-6 pb-6 border-b border-slate-100 dark:border-slate-700">
+                    <span className="text-4xl font-black text-slate-900 dark:text-white">₹{Number(p.price).toFixed(0)}</span>
+                    <span className="text-sm font-bold text-slate-500 dark:text-slate-400">/ {p.durationDays} दिवस</span>
                   </div>
-                  <div className="flex items-center gap-2.5 text-sm text-slate-700">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span className="font-medium">Weekly Sunday Sweet Feast</span>
+
+                  <div className="space-y-3">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">समाविष्ट फायदे:</div>
+                    {p.includedMeals.map((meal) => (
+                      <div key={meal} className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="font-semibold">दररोज {meal === 'LUNCH' ? 'दुपारचे जेवण' : meal === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता'}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="font-medium">डिजिटल QR कोड व पर्सनल डॅशबोर्ड</span>
+                    </div>
+                    <div className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="font-medium">रविवारी खास गोड बेत (Sweet Feast)</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="mt-8 pt-6 border-t border-slate-100">
-                <Link
-                  to="/register"
-                  className={`w-full py-3.5 text-center text-sm font-bold rounded-xl block transition-all ${
-                    index === 0
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/30'
-                      : 'bg-slate-900 hover:bg-slate-800 text-white'
-                  }`}
-                >
-                  Subscribe Now
-                </Link>
+                <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-700">
+                  <Link
+                    to="/register"
+                    className={`w-full py-3.5 text-center text-sm font-bold rounded-xl block transition-all min-h-[48px] flex items-center justify-center ${
+                      index === 0
+                        ? 'bg-signboard-red hover:bg-signboard-darkRed text-white shadow-md shadow-red-900/30'
+                        : 'bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white'
+                    }`}
+                  >
+                    प्लॅन निवडा / नोंदणी करा
+                  </Link>
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </section>
 
-      {/* Student Testimonials */}
-      <section className="bg-slate-900 text-white py-20">
+      {/* Customer Testimonials in Marathi */}
+      <section className="bg-slate-900 text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-16">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest">Loved by Students</span>
-            <h2 className="text-3xl font-bold tracking-tight">What Our Regular Members Say</h2>
+          <div className="text-center max-w-2xl mx-auto space-y-2 mb-12">
+            <span className="text-xs font-black text-signboard-yellow uppercase tracking-widest">विद्यार्थी व ग्राहकांचे अनुभव</span>
+            <h2 className="text-3xl font-black tracking-tight">ग्राहकांचा विश्वास हीच आमची ताकद</h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-slate-800/80 p-7 rounded-2xl border border-slate-700 space-y-4">
-              <div className="flex text-amber-400">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-slate-800/80 p-6 rounded-2xl border border-slate-700 space-y-3">
+              <div className="flex text-signboard-yellow">
                 {'★'.repeat(5)}
               </div>
               <p className="text-sm text-slate-300 italic leading-relaxed">
-                "Staying away from home in Baramati, good food was my biggest worry. Baramati Messwala's chapati is so soft and dal tastes just like my mother's cooking. The QR scanner attendance is super fast!"
+                "हॉस्टेलवर राहताना घरच्या जेवणाची खूप आठवण यायची. 'बारामतीचा डबेवाला' मुळे गरमागरम चपात्या आणि घरगुती डाळ-भाताची सोय झाली. QR कोड स्कॅनिंग खूप फास्ट आहे!"
               </p>
               <div>
-                <h4 className="text-sm font-bold text-white">Amit Patil</h4>
-                <p className="text-xs text-slate-400">VP College of Engineering</p>
+                <h4 className="text-sm font-bold text-white">अमित पाटील</h4>
+                <p className="text-xs text-slate-400">विद्या प्रतिष्ठान अभियांत्रिकी कॉलेज</p>
               </div>
             </div>
 
-            <div className="bg-slate-800/80 p-7 rounded-2xl border border-slate-700 space-y-4">
-              <div className="flex text-amber-400">
+            <div className="bg-slate-800/80 p-6 rounded-2xl border border-slate-700 space-y-3">
+              <div className="flex text-signboard-yellow">
                 {'★'.repeat(5)}
               </div>
               <p className="text-sm text-slate-300 italic leading-relaxed">
-                "The MessMate web app is amazing. I can check today's menu from my phone before leaving hostel, track my bills, and pause my meals when I go home for weekends without paying extra."
+                "डबा वेळेवर रूमवर पोहोचतो. गावी जाताना ॲपवरून सुट्टी टाकली की बिलातून पैसे आपोआप कट होतात. खूप प्रामाणिक आणि पारदर्शक कारभार आहे."
               </p>
               <div>
-                <h4 className="text-sm font-bold text-white">Rohit Deshmukh</h4>
-                <p className="text-xs text-slate-400">Agricultural College Student</p>
+                <h4 className="text-sm font-bold text-white">रोहित देशमुख</h4>
+                <p className="text-xs text-slate-400">ॲग्रिकल्चर कॉलेज विद्यार्थी</p>
               </div>
             </div>
 
-            <div className="bg-slate-800/80 p-7 rounded-2xl border border-slate-700 space-y-4">
-              <div className="flex text-amber-400">
+            <div className="bg-slate-800/80 p-6 rounded-2xl border border-slate-700 space-y-3">
+              <div className="flex text-signboard-yellow">
                 {'★'.repeat(5)}
               </div>
               <p className="text-sm text-slate-300 italic leading-relaxed">
-                "Cleanliness and hygiene here are unmatched. RO purified water, clean stainless steel plates, and courteous staff. Best mess in Vidyanagari area hands down!"
+                "स्वच्छता आणि चव दोन्ही नंबर १ आहेत. मेसची जागा अगदी स्वच्छ असते आणि पिण्याचे पाणी RO चे आहे. बारामतीमधील सर्वोत्तम डबेवाला!"
               </p>
               <div>
-                <h4 className="text-sm font-bold text-white">Priya Kulkarni</h4>
-                <p className="text-xs text-slate-400">Hostel Student, Baramati</p>
+                <h4 className="text-sm font-bold text-white">प्रिया कुलकर्णी</h4>
+                <p className="text-xs text-slate-400">विद्यानगरी, बारामती</p>
               </div>
             </div>
           </div>
@@ -401,28 +405,31 @@ export const HomePage = () => {
 
       {/* Direct Contact Callout */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 rounded-3xl p-8 sm:p-12 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-8">
+        <div className="bg-signboard-red rounded-3xl p-8 sm:p-12 text-white shadow-2xl border-2 border-signboard-yellow flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center md:text-left">
-            <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Ready to Taste Delicious Home Food?</h3>
-            <p className="text-emerald-100 max-w-xl text-sm leading-relaxed">
-              Visit our mess today at Shriram Chowk, Pipeline Road, Ahilyanagar or connect directly on WhatsApp to start your 7-day trial or monthly subscription.
+            <span className="px-3.5 py-1 bg-signboard-yellow text-slate-950 font-black text-xs rounded-full uppercase">
+              शाखा नं. १९ | बारामती
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-black tracking-tight">आजच रुचकर घरगुती डब्याची नोंदणी करा!</h3>
+            <p className="text-red-100 max-w-xl text-sm leading-relaxed">
+              थेट व्हॉट्सअ‍ॅपवर संपर्क साधा किंवा ऑनलाईन नोंदणी करून तुमची मेस सुरू करा.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+          <div className="flex flex-col sm:flex-row gap-3.5 shrink-0 w-full sm:w-auto">
             <a
-              href="https://wa.me/919209184035?text=Hello%20Baramati%20Messwala,%20I%20want%20to%20register"
+              href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डब्यासाठी%20नोंदणी%20करायची%20आहे."
               target="_blank"
               rel="noreferrer"
-              className="px-6 py-3.5 bg-white text-emerald-800 font-bold rounded-xl shadow hover:bg-emerald-50 transition-colors flex items-center justify-center gap-2 text-sm"
+              className="min-h-[48px] px-6 py-3.5 bg-signboard-yellow text-slate-950 font-black rounded-xl shadow-lg hover:bg-yellow-400 transition-colors flex items-center justify-center gap-2 text-sm"
             >
-              <PhoneCall className="w-4 h-4 text-emerald-600" />
-              <span>WhatsApp: +91 92091 84035</span>
+              <PhoneCall className="w-4 h-4 text-slate-950" />
+              <span>व्हॉट्सअ‍ॅप: +91 92091 84035</span>
             </a>
             <Link
               to="/register"
-              className="px-6 py-3.5 bg-emerald-900/60 hover:bg-emerald-900 text-white font-bold rounded-xl border border-emerald-400/30 transition-colors flex items-center justify-center text-sm"
+              className="min-h-[48px] px-6 py-3.5 bg-slate-950 hover:bg-slate-900 text-white font-bold rounded-xl border border-signboard-yellow/40 transition-colors flex items-center justify-center text-sm"
             >
-              Online Registration
+              नवीन ग्राहक नोंदणी
             </Link>
           </div>
         </div>

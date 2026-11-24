@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Utensils, Menu, X, PhoneCall, User, Shield, LogOut } from 'lucide-react';
+import { Utensils, Menu, X, PhoneCall, User, LogOut, Instagram } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const Navbar = () => {
@@ -9,11 +9,11 @@ export const Navbar = () => {
   const { user, logout, isAdmin, isCustomer } = useAuth();
 
   const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'About', path: '/about' },
-    { name: 'Daily Menu', path: '/menu' },
-    { name: 'Plans & Pricing', path: '/plans' },
-    { name: 'Contact', path: '/contact' },
+    { name: 'मुख्यपृष्ठ', path: '/' },
+    { name: 'आजचा मेनू', path: '/menu' },
+    { name: 'मेस व डबा प्लॅन्स', path: '/plans' },
+    { name: 'आमच्याबद्दल', path: '/about' },
+    { name: 'संपर्क', path: '/contact' },
   ];
 
   const getDashboardLink = () => {
@@ -23,33 +23,35 @@ export const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <header className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          {/* Brand Logo */}
+          {/* Brand Logo - Baramaticha Dabewala */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              <Utensils className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-xl bg-signboard-red flex flex-col items-center justify-center text-white shadow-md shadow-red-600/30 group-hover:scale-105 transition-transform border border-signboard-yellow/40">
+              <span className="text-[10px] font-black tracking-tight text-signboard-yellow leading-none">शाखा १९</span>
+              <Utensils className="w-5 h-5 text-white mt-0.5" />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-xl tracking-tight text-slate-900">Baramati</span>
-                <span className="font-extrabold text-xl tracking-tight text-emerald-600">Messwala</span>
+              <div className="flex items-center gap-2">
+                <span className="font-black text-xl tracking-tight text-slate-900 dark:text-white font-marathi">बारामतीचा डबेवाला</span>
               </div>
-              <p className="text-xs text-slate-500 font-medium tracking-wide">Manage Your Mess, The Smart Way!</p>
+              <p className="text-xs text-signboard-red font-bold tracking-wide font-marathi">
+                मोजकेच पण, चांगलं जेवण...
+              </p>
             </div>
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden md:flex items-center gap-7">
             {navLinks.map((link) => {
               const isActive = location.pathname === link.path;
               return (
                 <Link
                   key={link.name}
                   to={link.path}
-                  className={`text-sm font-semibold transition-colors ${
-                    isActive ? 'text-emerald-600' : 'text-slate-600 hover:text-emerald-600'
+                  className={`text-sm font-bold font-marathi transition-colors ${
+                    isActive ? 'text-signboard-red' : 'text-slate-600 dark:text-slate-300 hover:text-signboard-red'
                   }`}
                 >
                   {link.name}
@@ -59,30 +61,40 @@ export const Navbar = () => {
           </nav>
 
           {/* Action CTAs */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-3">
             <a
-              href="https://wa.me/919822334455?text=Hello%20Baramati%20Messwala,%20I%20am%20interested%20in%20your%20mess%20subscription"
+              href="https://www.instagram.com/baramaticha_dabewala_mh16"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors border border-emerald-200"
+              title="Instagram: baramaticha_dabewala_mh16"
+              className="p-2 text-pink-600 hover:bg-pink-50 dark:hover:bg-pink-950/40 rounded-xl transition-colors border border-pink-200 dark:border-pink-900/50"
             >
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>WhatsApp Us</span>
+              <Instagram className="w-4 h-4" />
+            </a>
+
+            <a
+              href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 text-xs font-bold px-3.5 py-2.5 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors border border-emerald-300 font-marathi"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+              <span>व्हॉट्सअ‍ॅप संपर्क</span>
             </a>
 
             {user ? (
               <div className="flex items-center gap-2">
                 <Link
                   to={getDashboardLink()}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm shadow-emerald-600/30 transition-all hover:shadow-md"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-signboard-red hover:bg-signboard-darkRed text-white text-sm font-bold rounded-xl shadow-sm shadow-red-600/30 transition-all hover:shadow-md font-marathi"
                 >
-                  <User className="w-4 h-4" />
-                  <span>Dashboard</span>
+                  <User className="w-4 h-4 text-signboard-yellow" />
+                  <span>डॅशबोर्ड</span>
                 </Link>
                 <button
                   onClick={logout}
                   title="Logout"
-                  className="p-2 text-slate-400 hover:text-red-600 rounded-lg transition-colors hover:bg-red-50"
+                  className="p-2.5 text-slate-400 hover:text-red-600 rounded-xl transition-colors hover:bg-red-50 dark:hover:bg-slate-800"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -90,9 +102,9 @@ export const Navbar = () => {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-all hover:shadow"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-sm transition-all hover:shadow font-marathi"
               >
-                <span>Login</span>
+                <span>लॉगिन करा</span>
               </Link>
             )}
           </div>
@@ -101,7 +113,8 @@ export const Navbar = () => {
           <div className="flex md:hidden items-center gap-2">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-slate-600 hover:text-slate-900 focus:outline-none"
+              className="p-3 text-slate-700 dark:text-slate-200 hover:text-signboard-red focus:outline-none min-h-[48px] min-w-[48px] flex items-center justify-center"
+              aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -111,42 +124,51 @@ export const Navbar = () => {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3">
+        <div className="md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-6 space-y-3">
           {navLinks.map((link) => (
             <Link
               key={link.name}
               to={link.path}
               onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-base font-semibold text-slate-700 hover:text-emerald-600"
+              className="block py-3 text-base font-bold text-slate-800 dark:text-slate-200 hover:text-signboard-red font-marathi min-h-[48px] flex items-center"
             >
               {link.name}
             </Link>
           ))}
-          <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2.5">
             <a
-              href="https://wa.me/919822334455"
+              href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 w-full py-2.5 text-sm font-semibold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200"
+              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-emerald-800 bg-emerald-50 rounded-xl border border-emerald-300 font-marathi min-h-[48px]"
             >
-              <PhoneCall className="w-4 h-4" />
-              WhatsApp Enquiry
+              <PhoneCall className="w-4 h-4 text-emerald-600" />
+              व्हॉट्सअ‍ॅपवर चौकशी करा
+            </a>
+            <a
+              href="https://www.instagram.com/baramaticha_dabewala_mh16"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-pink-700 bg-pink-50 rounded-xl border border-pink-200 font-marathi min-h-[48px]"
+            >
+              <Instagram className="w-4 h-4 text-pink-600" />
+              Instagram (@baramaticha_dabewala_mh16)
             </a>
             {user ? (
               <Link
                 to={getDashboardLink()}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full py-2.5 text-sm font-semibold text-white bg-emerald-600 rounded-lg"
+                className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-signboard-red rounded-xl font-marathi min-h-[48px]"
               >
-                Go to Dashboard
+                डॅशबोर्डवर जा
               </Link>
             ) : (
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full py-2.5 text-sm font-semibold text-white bg-slate-900 rounded-lg"
+                className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-slate-900 rounded-xl font-marathi min-h-[48px]"
               >
-                Login / Register
+                लॉगिन / नोंदणी करा
               </Link>
             )}
           </div>
