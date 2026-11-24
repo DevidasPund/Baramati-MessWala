@@ -1,5 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, ShieldCheck, IndianRupee, Clock, Smartphone, MapPin, Building, HeartHandshake } from 'lucide-react';
+import {
+  Settings,
+  Save,
+  ShieldCheck,
+  IndianRupee,
+  Clock,
+  Smartphone,
+  MapPin,
+  Building,
+  HeartHandshake,
+  Database,
+  RefreshCw,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 
@@ -33,6 +45,19 @@ export const SettingsPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+
+  const handleManualBackup = async () => {
+    setBackingUp(true);
+    try {
+      const res = await api.post('/admin/backup/now');
+      toast.success(res.message || 'डेटाबॅकअप यशस्वीरित्या पूर्ण झाला!');
+    } catch (err) {
+      toast.error(err.message || 'बॅकअप घेण्यात अडचण आली.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -339,6 +364,38 @@ export const SettingsPage = () => {
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-mono"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Database Backup & Safety */}
+        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+              <Database className="w-4 h-4 text-emerald-600" />
+              <span>डेटा सुरक्षितता व ऑटो-बॅकअप (Data Backup & Safety)</span>
+            </div>
+            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              दररोज ०२:०० AM सक्रिय
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed font-medium">
+            दररोज रात्री ०२:०० वाजता (IST) सर्व ग्राहक, सबस्क्रिप्शन, हजेरी व पेमेंट डेटाचा स्वयंचलित सुरक्षित बॅकअप घेतला जातो. सिस्टीम मागील १४ बॅकअप सुरक्षित ठेवते.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-200/80 gap-3">
+            <div className="text-xs text-slate-700 font-semibold">
+              <span>स्थानिक व क्लाऊड डेटाबॅकअप फाईल तयार करा:</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleManualBackup}
+              disabled={backingUp}
+              className="px-5 py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer min-h-[40px]"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${backingUp ? 'animate-spin' : ''}`} />
+              <span>{backingUp ? 'बॅकअप तयार होत आहे...' : 'डेटाबॅकअप आत्ताच घ्या (Backup Now)'}</span>
+            </button>
           </div>
         </div>
 

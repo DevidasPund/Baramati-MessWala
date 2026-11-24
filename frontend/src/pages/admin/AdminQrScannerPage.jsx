@@ -20,10 +20,17 @@ import {
   Check,
   User,
   Clock,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import api from '../../services/api';
+import {
+  enqueueOfflineScan,
+  getPendingOfflineScans,
+  syncOfflineQueue,
+} from '../../utils/offlineQueue';
 
 // Audio chime using Web Audio API (zero external assets, 100% offline reliable)
 const playChime = (type = 'success') => {
@@ -72,6 +79,11 @@ export const AdminQrScannerPage = () => {
   const [hudMessage, setHudMessage] = useState(null);
   const [recentScans, setRecentScans] = useState([]);
 
+  // Offline Attendance Queue State
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [syncingOffline, setSyncingOffline] = useState(false);
+
   // Method A Mess Session State
   const [messSession, setMessSession] = useState(null);
   const [countdown, setCountdown] = useState(600); // 10 minutes
@@ -93,6 +105,64 @@ export const AdminQrScannerPage = () => {
     else if (hour >= 11 && hour < 16) setMealType('LUNCH');
     else setMealType('DINNER');
   }, []);
+
+  // Refresh offline queue count
+  const refreshOfflineCount = async () => {
+    try {
+      const pending = await getPendingOfflineScans();
+      setPendingOfflineCount(pending.length);
+    } catch (e) {
+      console.warn('Failed to read offline queue:', e);
+    }
+  };
+
+  useEffect(() => {
+    refreshOfflineCount();
+
+    const handleOnline = async () => {
+      setIsOnline(true);
+      toast.success('इंटरनेट पुन्हा सुरू झाले. ऑफलाइन हजेरी सिंक करत आहे...');
+      try {
+        setSyncingOffline(true);
+        const res = await syncOfflineQueue(api);
+        if (res.syncedCount > 0) {
+          toast.success(`${res.syncedCount} ऑफलाइन हजेरी यशस्वीरित्या सिंक केली!`);
+        }
+        await refreshOfflineCount();
+      } catch (e) {
+        toast.error('ऑफलाइन हजेरी सिंक करताना अडचण आली.');
+      } finally {
+        setSyncingOffline(false);
+      }
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+      toast('इंटरनेट बंद आहे. ऑफलाइन मोड चालू केला.', { icon: '📴' });
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const handleManualSync = async () => {
+    if (pendingOfflineCount === 0) return;
+    setSyncingOffline(true);
+    try {
+      const res = await syncOfflineQueue(api);
+      toast.success(`${res.syncedCount} हजेरी सिंक झाल्या!`);
+      await refreshOfflineCount();
+    } catch (err) {
+      toast.error('सिंक करताना अडचण आली.');
+    } finally {
+      setSyncingOffline(false);
+    }
+  };
 
   // Fetch Mess Session for Method A
   const fetchMessSession = async () => {
@@ -284,6 +354,45 @@ export const AdminQrScannerPage = () => {
 
       setManualToken('');
     } catch (err) {
+      const isNetworkFail = !navigator.onLine || err.message?.includes('Network Error') || err.message?.includes('timeout') || err.message?.includes('काहीतरी त्रुटी आली');
+
+      if (isNetworkFail) {
+        try {
+          await enqueueOfflineScan({
+            qrToken: token,
+            mealType,
+            date: new Date().toISOString().split('T')[0],
+          });
+          playChime('success');
+          setPendingOfflineCount((prev) => prev + 1);
+          setRecentScans((prev) => [
+            {
+              id: Date.now(),
+              name: 'ऑफलाइन हजेरी नोंदवली',
+              code: 'ऑफलाइन',
+              plan: 'रांगेत सेव्ह केले (इंटरनेट आल्यावर सिंक होईल)',
+              mealType,
+              time: new Date().toLocaleTimeString('mr-IN'),
+              success: true,
+            },
+            ...prev.slice(0, 9),
+          ]);
+          if (isRapid) {
+            setHudMessage({
+              type: 'success',
+              text: '📴 ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर आपोआप सिंक होईल.',
+            });
+            setTimeout(() => setHudMessage(null), 2500);
+          } else {
+            toast.success('ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर सिंक होईल.');
+          }
+          setManualToken('');
+          return;
+        } catch (queueErr) {
+          console.error('Failed to save to offline queue', queueErr);
+        }
+      }
+
       playChime('error');
       const errorMsg = err.message || 'हजेरी पडताळणी अयशस्वी';
 
@@ -321,6 +430,27 @@ export const AdminQrScannerPage = () => {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto font-sans pb-10">
+      {/* Offline Pending Queue Notice */}
+      {pendingOfflineCount > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs animate-in fade-in">
+          <div className="flex items-center gap-2.5 text-amber-950 font-bold">
+            <WifiOff className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p>{pendingOfflineCount} हजेरी ऑफलाइन स्थानिक मेमरीमध्ये साठवली आहे.</p>
+              <p className="text-[11px] font-normal text-amber-800">इंटरनेट सुरू होताच ही हजेरी आपोआप सर्व्हरवर सिंक होईल.</p>
+            </div>
+          </div>
+          <button
+            onClick={handleManualSync}
+            disabled={syncingOffline || !isOnline}
+            className="w-full sm:w-auto px-4 py-2 bg-[#d6112b] hover:bg-[#b50e24] text-white font-bold rounded-xl shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingOffline ? 'animate-spin' : ''}`} />
+            <span>{syncingOffline ? 'सिंक होत आहे...' : 'आताच सिंक करा'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Mode Switcher Banner */}
       <div className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
         <button

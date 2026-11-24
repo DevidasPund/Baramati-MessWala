@@ -94,10 +94,10 @@ api.interceptors.response.use(
     toast.dismiss('server-cold-start');
 
     if (status === 401) {
-      if (!window.location.pathname.includes('/login')) {
-        localStorage.removeItem('messmate_token');
-        localStorage.removeItem('messmate_user');
-        window.location.href = '/login';
+      localStorage.removeItem('messmate_token');
+      localStorage.removeItem('messmate_user');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('messmate:session-expired'));
       }
     }
 

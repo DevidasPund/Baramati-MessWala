@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import prisma from '../config/db.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { performDatabaseBackup } from '../utils/backupService.js';
 
 export const initCronJobs = () => {
   console.log('[Cron Jobs] Initializing automated background schedulers...');
@@ -74,4 +75,19 @@ export const initCronJobs = () => {
       console.error('[Cron Job Error - Auto Expire]:', error);
     }
   });
+
+  // 3. Nightly Database Backup at 02:00 AM IST (keeps last 14 backups)
+  cron.schedule(
+    '0 2 * * *',
+    async () => {
+      try {
+        console.log('[Cron Job: 02:00 AM IST] Executing automated database backup...');
+        const backupResult = await performDatabaseBackup('NIGHTLY_CRON_0200_IST');
+        console.log(`[Cron Job: 02:00 AM IST] Backup completed successfully: ${backupResult.fileName}`);
+      } catch (err) {
+        console.error('[Cron Job Error - Nightly Database Backup]:', err);
+      }
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
 };

@@ -1,13 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { QrCode, Download, ShieldCheck, User, Maximize2, X } from 'lucide-react';
+import { QrCode, Download, ShieldCheck, User, Maximize2, X, WifiOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+
+const CACHE_KEY = 'messmate_cached_customer_qr';
 
 export const CustomerQrCodePage = () => {
   const { user } = useAuth();
   const customer = user?.customer;
   const [fullscreen, setFullscreen] = useState(false);
+  const [cachedQr, setCachedQr] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CACHE_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  // Automatically cache customer QR info in localStorage for 100% offline access
+  useEffect(() => {
+    if (customer?.qrToken) {
+      const dataToSave = {
+        name: customer.name,
+        customerCode: customer.customerCode,
+        qrToken: customer.qrToken,
+        cachedAt: Date.now(),
+      };
+      localStorage.setItem(CACHE_KEY, JSON.stringify(dataToSave));
+      setCachedQr(dataToSave);
+    }
+  }, [customer]);
+
+  const activeData = customer?.qrToken ? customer : cachedQr;
+  const isFromCache = !customer?.qrToken && Boolean(cachedQr?.qrToken);
 
   const handleDownload = () => {
     const svg = document.getElementById('my-personal-qr');
@@ -22,7 +49,7 @@ export const CustomerQrCodePage = () => {
       ctx.drawImage(img, 0, 0);
       const pngFile = canvas.toDataURL('image/png');
       const downloadLink = document.createElement('a');
-      downloadLink.download = `${customer?.customerCode || 'Baramati_Messwala'}_QR.png`;
+      downloadLink.download = `${activeData?.customerCode || 'Baramaticha_Dabewala'}_QR.png`;
       downloadLink.href = pngFile;
       downloadLink.click();
       toast.success('QR कोड फोन गॅलरीमध्ये सेव्ह केला!');
@@ -41,31 +68,38 @@ export const CustomerQrCodePage = () => {
         </p>
       </div>
 
+      {isFromCache && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold">
+          <WifiOff className="w-4 h-4 text-amber-600" />
+          <span>ऑफलाइन मोड: कॅश केलेला QR पास उपलब्ध आहे</span>
+        </div>
+      )}
+
       <div className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200 shadow-xl text-center space-y-5">
         <div className="space-y-1 pb-4 border-b border-slate-100">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-bold mb-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-[#d6112b] rounded-full text-xs font-bold mb-2 border border-red-100">
             <User className="w-3.5 h-3.5" />
-            <span>बारामती मेसवाला सभासद</span>
+            <span>बारामतीचा डबेवाला सभासद</span>
           </div>
-          <h2 className="text-xl font-black text-slate-900">{customer?.name}</h2>
-          <p className="text-xs font-mono font-bold text-blue-600 tracking-wider">
-            {customer?.customerCode}
+          <h2 className="text-xl font-black text-slate-900">{activeData?.name || 'सभासद'}</h2>
+          <p className="text-xs font-mono font-bold text-[#d6112b] tracking-wider">
+            {activeData?.customerCode}
           </p>
         </div>
 
         {/* High resolution QR */}
         <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200 inline-block shadow-inner mx-auto relative group">
-          {customer?.qrToken ? (
+          {activeData?.qrToken ? (
             <QRCodeSVG
               id="my-personal-qr"
-              value={customer.qrToken}
+              value={activeData.qrToken}
               size={220}
               level="H"
               includeMargin={true}
             />
           ) : (
             <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400 font-medium">
-              QR कोड तयार होत आहे...
+              QR कोड लोड होत आहे...
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 import prisma from '../config/db.js';
 import { successResponse } from '../utils/response.js';
 import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
+import { performDatabaseBackup } from '../utils/backupService.js';
 
 export const getDashboardStats = async (req, res, next) => {
   try {
@@ -468,6 +469,17 @@ export const getDashboardStats = async (req, res, next) => {
         pendingComplaints,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin Manual Database Backup Trigger
+export const triggerManualBackup = async (req, res, next) => {
+  try {
+    const adminEmail = req.user?.email || 'admin';
+    const result = await performDatabaseBackup(`MANUAL_BY_${adminEmail}`);
+    return successResponse(res, 'डेटाबॅकअप यशस्वीरित्या पूर्ण झाला.', { backup: result });
   } catch (error) {
     next(error);
   }

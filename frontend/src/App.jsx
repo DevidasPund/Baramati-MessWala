@@ -8,6 +8,8 @@ import { Footer } from './components/public/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { AdminLayout } from './layouts/AdminLayout';
 import { CustomerLayout } from './layouts/CustomerLayout';
+import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
+import { SessionExpiredModal } from './components/common/SessionExpiredModal';
 
 // Public Pages (Lazy)
 const HomePage = lazy(() => import('./pages/public/HomePage').then((m) => ({ default: m.HomePage })));
@@ -73,9 +75,11 @@ function App() {
   return (
     <>
       <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
-      <Suspense fallback={<PageLoadingFallback />}>
-        <Routes>
-          {/* Public Website */}
+      <SessionExpiredModal />
+      <ChunkErrorBoundary>
+        <Suspense fallback={<PageLoadingFallback />}>
+          <Routes>
+            {/* Public Website */}
           <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
           <Route path="/about" element={<PublicLayout><AboutPage /></PublicLayout>} />
           <Route path="/menu" element={<PublicLayout><MenuPage /></PublicLayout>} />
@@ -145,8 +149,9 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-    </>
-  );
+    </ChunkErrorBoundary>
+  </>
+);
 }
 
 export default App;
