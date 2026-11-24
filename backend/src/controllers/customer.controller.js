@@ -4,6 +4,7 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { sanitizeTenDigitPhone } from '../utils/phoneSanitizer.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -105,24 +106,50 @@ export const getCustomerById = async (req, res, next) => {
 
 export const createCustomer = async (req, res, next) => {
   try {
-    const { name, phone, email, address, emergencyContact, status = 'ACTIVE', planId, initialPaymentMethod, notes } = req.body;
+    const { 
+      name, 
+      phone, 
+      email, 
+      address, 
+      emergencyContact, 
+      status = 'ACTIVE', 
+      planId, 
+      initialPaymentMethod, 
+      notes,
+      initialPin,
+      deliveryRoute,
+    } = req.body;
 
     if (!name || !phone) {
       return errorResponse(res, 'Customer name and phone number are required.', 400);
     }
 
-    const cleanPhone = phone.trim();
+    const tenDigit = sanitizeTenDigitPhone(phone) || phone.trim().replace(/\D/g, '').slice(-10);
+    if (!tenDigit || tenDigit.length !== 10) {
+      return errorResponse(res, 'कृपया वैध १०-अंकी भारतीय मोबाईल नंबर प्रविष्ट करा.', 400);
+    }
+    const cleanPhone = tenDigit;
     const cleanEmail = (email || `${cleanPhone}@baramatimesswala.com`).toLowerCase().trim();
 
     // Prevent duplicate phone
-    const existingPhone = await prisma.customer.findUnique({ where: { phone: cleanPhone } });
+    const existingPhone = await prisma.customer.findFirst({ 
+      where: { 
+        OR: [
+          { phone: cleanPhone },
+          { phone: { contains: cleanPhone } },
+        ]
+      } 
+    });
     if (existingPhone) {
       return errorResponse(res, 'A customer with this phone number already exists.', 409);
     }
 
-    // Default password for customer
-    const rawPassword = 'Pass@' + cleanPhone.slice(-4);
-    const passwordHash = await bcrypt.hash(rawPassword, 10);
+    // 4-digit PIN setup: Owner specified or defaults to last 4 digits of phone
+    const pinString = (initialPin && /^\d{4}$/.test(String(initialPin).trim()))
+      ? String(initialPin).trim()
+      : cleanPhone.slice(-4);
+
+    const passwordHash = await bcrypt.hash(pinString, 10);
 
     const count = await prisma.customer.count();
     const customerCode = `BMW-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
@@ -142,14 +169,17 @@ export const createCustomer = async (req, res, next) => {
         data: {
           userId: user.id,
           customerCode,
-          name,
+          name: name.trim(),
           phone: cleanPhone,
           email: cleanEmail,
-          address,
-          emergencyContact,
+          address: address?.trim() || null,
+          emergencyContact: emergencyContact?.trim() || null,
           status,
           qrToken,
-          notes,
+          notes: notes?.trim() || null,
+          initialPin: pinString,
+          deliveryRoute: deliveryRoute?.trim() || null,
+          mustChangePassword: true,
         },
       });
 
@@ -225,7 +255,7 @@ export const createCustomer = async (req, res, next) => {
         }
       }
 
-      return { user, customer, subscription, invoice, tempPassword: rawPassword };
+      return { user, customer, subscription, invoice, tempPassword: pinString };
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, 'CREATE_CUSTOMER', 'Customer', result.customer.id, { customerCode }, req);

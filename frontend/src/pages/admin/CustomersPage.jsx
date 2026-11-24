@@ -38,6 +38,8 @@ export const CustomersPage = () => {
     planId: '',
     initialPaymentMethod: 'UPI',
     status: 'ACTIVE',
+    initialPin: '',
+    deliveryRoute: '',
   });
 
   // Delete Confirmation State
@@ -100,6 +102,8 @@ export const CustomersPage = () => {
         planId: plans[0]?.id || '',
         initialPaymentMethod: 'UPI',
         status: 'ACTIVE',
+        initialPin: '',
+        deliveryRoute: '',
       });
       fetchCustomers();
     } catch (err) {
@@ -460,6 +464,36 @@ export const CustomersPage = () => {
                   onChange={(e) => setNewCustomer({ ...newCustomer, emergencyContact: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    सुरुवातीचा ४-अंकी लॉगिन पिन
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={4}
+                    placeholder="उदा. 1234 (ऐच्छिक)"
+                    value={newCustomer.initialPin}
+                    onChange={(e) => setNewCustomer({ ...newCustomer, initialPin: e.target.value.replace(/\D/g, '') })}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-mono tracking-widest"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-0.5">रिकामे ठेवल्यास फोनचे शेवटचे ४ अंक राहतील</p>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    डबा वितरण रूट / वसतिगृह
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="उदा. विद्या प्रतिष्ठान / MIDC"
+                    value={newCustomer.deliveryRoute}
+                    onChange={(e) => setNewCustomer({ ...newCustomer, deliveryRoute: e.target.value })}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

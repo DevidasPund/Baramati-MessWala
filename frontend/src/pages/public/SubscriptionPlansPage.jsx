@@ -114,13 +114,13 @@ export const SubscriptionPlansPage = () => {
                       Subscribe & Join
                     </Link>
                     <a
-                      href={`https://wa.me/919822334455?text=Hi%20Baramati%20Messwala,%20I%20want%20to%20know%20more%20about%20the%20${encodeURIComponent(p.name)}`}
+                      href={`https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20${encodeURIComponent(p.name)}%20प्लॅनबद्दल%20माहिती%20हवी%20आहे.`}
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full py-2.5 text-center text-xs font-semibold rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors border border-emerald-200 flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 text-center text-xs font-bold rounded-xl text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors border border-emerald-300 flex items-center justify-center gap-1.5 font-marathi min-h-[44px]"
                     >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      <span>WhatsApp Enquiry</span>
+                      <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>व्हॉट्सअ‍ॅपवर माहिती मिळवा</span>
                     </a>
                   </div>
                 </div>

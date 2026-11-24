@@ -87,7 +87,7 @@ export const InitialPasswordChangeModal = ({ isOpen }) => {
           <div>
             <span className="font-bold block text-blue-950 mb-0.5">महत्त्वाची सूचना:</span>
             <p className="leading-relaxed font-medium">
-              तुमचा सुरुवातीचा पासवर्ड तुमचा मोबाइल नंबर आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदला.
+              तुमचा सुरुवातीचा पासवर्ड तुमचा मोबाइल नंबर किंवा मालकाने सेट केलेला ४-अंकी पिन आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदलणे अनिवार्य आहे.
             </p>
           </div>
         </div>
@@ -97,7 +97,7 @@ export const InitialPasswordChangeModal = ({ isOpen }) => {
           {/* Current Password */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              सध्याचा पासवर्ड / PIN (तुमचा मोबाइल नंबर) *
+              सध्याचा पासवर्ड / ४-अंकी पिन *
             </label>
             <div className="relative flex items-center">
               <input

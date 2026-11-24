@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { buildWhatsAppUrl } from '../../utils/phone';
 
 export const BillingInvoicesPage = () => {
   const [invoices, setInvoices] = useState([]);
@@ -85,26 +86,25 @@ export const BillingInvoicesPage = () => {
 
   const handleSendWhatsApp = (inv) => {
     const rawPhone = inv.customer?.phone || '';
-    const phone = rawPhone.replace(/\D/g, '');
-    if (!phone) {
-      toast.error('ग्राहकाचा मोबाईल नंबर उपलब्ध नाही');
-      return;
-    }
-    const cleanPhone = phone.length === 10 ? `91${phone}` : phone;
     const monthName = getMonthNameMarathi(inv.billingMonth);
     const text = `नमस्कार ${inv.customer?.name || 'सभासद'} जी,
 
-बारामती मेसवाला कडून आपले ${monthName} ${inv.billingYear} चे मासिक मेस बिल:
+बारामतीचा डबेवाला (शाखा नं. १९) कडून आपले ${monthName} ${inv.billingYear} चे मासिक मेस बिल:
 📄 इनव्हॉइस क्र: ${inv.invoiceNumber}
 💰 एकूण बिल: ₹${Number(inv.totalAmount).toLocaleString('en-IN')}
 ⚠️ बाकी रक्कम: ₹${Number(inv.balanceDue).toLocaleString('en-IN')}
 📅 देय तारीख: ${inv.dueDate ? new Date(inv.dueDate).toLocaleDateString('mr-IN') : 'लवकरच'}
 
-कृपया आपले बिल Google Pay / PhonePe (UPI) द्वारे किंवा मेस काऊंटरवर रोख भरून सहकार्य करावे.
+कृपया आपले बिल Google Pay / PhonePe (UPI) द्वारे किंवा काऊंटरवर रोख भरून सहकार्य करावे.
 धन्यवाद!
-- बारामती मेसवाला`;
+- बारामतीचा डबेवाला (शाखा नं. १९)`;
 
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    const waUrl = buildWhatsAppUrl(rawPhone, text);
+    if (!waUrl || waUrl === '#') {
+      toast.error('ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही');
+      return;
+    }
+    window.open(waUrl, '_blank');
   };
 
   return (

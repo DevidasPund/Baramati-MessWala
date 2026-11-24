@@ -38,6 +38,7 @@ import {
 } from 'recharts';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { buildWhatsAppUrl } from '../../utils/phone';
 
 export const AdminDashboardPage = () => {
   const navigate = useNavigate();
@@ -218,25 +219,24 @@ export const AdminDashboardPage = () => {
   // 6b. Send 1-Click WhatsApp Reminder to individual customer
   const handleSendCustomerWhatsApp = (cust) => {
     const rawPhone = cust.phone || '';
-    const phone = rawPhone.replace(/\D/g, '');
-    if (!phone) {
-      alert('ग्राहकाचा मोबाईल नंबर उपलब्ध नाही.');
-      return;
-    }
-    const cleanPhone = phone.length === 10 ? `91${phone}` : phone;
     const text = `नमस्कार ${cust.customerName || 'सभासद'} जी,
 
-बारामती मेसवाला कडून आपले चालू मेस बिल:
+बारामतीचा डबेवाला (शाखा नं. १९) कडून आपले चालू मेस बिल:
 👤 ग्राहक कोड: ${cust.customerCode || ''}
 🍲 मेस प्लॅन: ${cust.planName || 'नियमित मेस'}
 ⚠️ बाकी रक्कम: ₹${Number(cust.balanceDue || 0).toLocaleString('en-IN')}
 📅 देय तारीख: ${cust.dueDate ? new Date(cust.dueDate).toLocaleDateString('mr-IN') : 'लवकरच'}
 
-कृपया आपले मेस बिल Google Pay / PhonePe (UPI) किंवा मेस काऊंटरवर जमा करून सहकार्य करावे.
+कृपया आपले मेस बिल Google Pay / PhonePe (UPI) किंवा काऊंटरवर जमा करून सहकार्य करावे.
 धन्यवाद!
-- बारामती मेसवाला`;
+- बारामतीचा डबेवाला (शाखा नं. १९)`;
 
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    const waUrl = buildWhatsAppUrl(rawPhone, text);
+    if (!waUrl || waUrl === '#') {
+      alert('ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही.');
+      return;
+    }
+    window.open(waUrl, '_blank');
   };
 
   // Loading Skeleton
