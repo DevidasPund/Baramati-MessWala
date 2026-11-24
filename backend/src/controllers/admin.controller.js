@@ -1,10 +1,14 @@
 import prisma from '../config/db.js';
 import { successResponse } from '../utils/response.js';
+import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
 
 export const getDashboardStats = async (req, res, next) => {
   try {
+    const todayStr = getTodayIST();
+    const startOfToday = getStartOfDayIST(todayStr);
+    const endOfToday = getEndOfDayIST(todayStr);
+
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
     const currentMonth = today.getMonth() + 1;
     const currentYear = today.getFullYear();
 
@@ -68,11 +72,11 @@ export const getDashboardStats = async (req, res, next) => {
         _sum: { amount: true },
       }),
 
-      // 5b. Today's actual verified revenue aggregate (Cash + UPI received today)
+      // 5b. Today's actual verified revenue aggregate (Cash + UPI received today in Asia/Kolkata)
       prisma.payment.aggregate({
         where: {
           status: 'VERIFIED',
-          createdAt: { gte: today },
+          createdAt: { gte: startOfToday, lte: endOfToday },
         },
         _sum: { amount: true },
       }),

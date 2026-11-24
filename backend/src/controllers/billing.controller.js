@@ -113,45 +113,126 @@ export const generateMonthlyBills = async (req, res, next) => {
         }
       });
 
-      const totalAmount = subscriptionAmount + extraMealCharges + guestMealCharges;
-      const count = await prisma.invoice.count();
-      const invoiceNumber = `INV-${billingYear}-${String(count + 1).padStart(4, '0')}`;
-
-      const invoice = await prisma.invoice.create({
-        data: {
-          invoiceNumber,
+      // 1. Calculate approved MEAL_SKIP leaves in this billing period for rebate deduction
+      const approvedLeaves = await prisma.mealRequest.findMany({
+        where: {
           customerId: cust.id,
-          subscriptionId: activeSub ? activeSub.id : null,
-          billingMonth,
-          billingYear,
-          periodStart,
-          periodEnd,
-          subscriptionAmount,
-          extraMealCharges,
-          guestMealCharges,
-          totalAmount,
-          paidAmount: 0.00,
-          balanceDue: totalAmount,
-          status: 'PENDING',
-          isApprovedByAdmin: true,
-          dueDate: invoiceDueDate,
-          items: {
-            create: invoiceLineItems,
-          },
-        },
-        include: {
-          items: true,
-          customer: { select: { id: true, name: true, customerCode: true, phone: true } },
+          requestType: 'MEAL_SKIP',
+          status: 'APPROVED',
+          startDate: { gte: periodStart, lte: periodEnd },
         },
       });
 
-      // Link extra meals to this invoice
-      if (extraMeals.length > 0) {
-        await prisma.extraMeal.updateMany({
-          where: { id: { in: extraMeals.map((m) => m.id) } },
-          data: { invoiceId: invoice.id },
+      const leavesCount = approvedLeaves.length;
+      let leaveRebateAmount = 0;
+      let perMealRate = 0;
+
+      if (activeSub && activeSub.plan && leavesCount > 0) {
+        const durationDays = activeSub.plan.durationDays || 30;
+        const mealsPerDay = Math.max(1, activeSub.plan.includedMeals?.length || 1);
+        const totalPlannedMeals = durationDays * mealsPerDay;
+        perMealRate = Math.round(Number(activeSub.amount) / totalPlannedMeals) || 60;
+        leaveRebateAmount = leavesCount * perMealRate;
+
+        invoiceLineItems.push({
+          description: `मेस सुट्टी परतावा (Rebate: ${leavesCount} meals skipped @ ₹${perMealRate})`,
+          itemType: 'DISCOUNT',
+          quantity: leavesCount,
+          unitPrice: -perMealRate,
+          amount: -leaveRebateAmount,
+          date: periodEnd,
         });
       }
+
+      // Gross amount after applying leave discount
+      const grossAmount = Math.max(0, subscriptionAmount + extraMealCharges + guestMealCharges - leaveRebateAmount);
+
+      // 2. Auto-apply customer's unallocated advance balance
+      const currentAdvance = Number(cust.advanceBalance || 0);
+      const advanceApplied = Math.min(currentAdvance, grossAmount);
+      const finalBalanceDue = Math.max(0, grossAmount - advanceApplied);
+      const invoiceStatus = finalBalanceDue <= 0 ? 'PAID' : (advanceApplied > 0 ? 'PARTIALLY_PAID' : 'PENDING');
+
+      if (advanceApplied > 0) {
+        invoiceLineItems.push({
+          description: `अगाऊ जमा रक्कम समायोजन (Advance Balance Applied)`,
+          itemType: 'ADJUSTMENT',
+          quantity: 1,
+          unitPrice: -advanceApplied,
+          amount: -advanceApplied,
+          date: new Date(),
+        });
+      }
+
+      const invoice = await prisma.$transaction(async (tx) => {
+        // Atomically deduct advance balance from customer if applied
+        if (advanceApplied > 0) {
+          await tx.customer.update({
+            where: { id: cust.id },
+            data: { advanceBalance: { decrement: advanceApplied } },
+          });
+        }
+
+        const count = await tx.invoice.count();
+        const invoiceNumber = `INV-${billingYear}-${String(count + 1).padStart(4, '0')}`;
+
+        const inv = await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            customerId: cust.id,
+            subscriptionId: activeSub ? activeSub.id : null,
+            billingMonth,
+            billingYear,
+            periodStart,
+            periodEnd,
+            subscriptionAmount,
+            extraMealCharges,
+            guestMealCharges,
+            discountAmount: leaveRebateAmount,
+            totalAmount: grossAmount,
+            paidAmount: advanceApplied,
+            balanceDue: finalBalanceDue,
+            status: invoiceStatus,
+            isApprovedByAdmin: true,
+            dueDate: invoiceDueDate,
+            items: {
+              create: invoiceLineItems,
+            },
+          },
+          include: {
+            items: true,
+            customer: { select: { id: true, name: true, customerCode: true, phone: true } },
+          },
+        });
+
+        // Record a verified payment for the advance applied
+        if (advanceApplied > 0) {
+          const payCount = await tx.payment.count();
+          const paymentNumber = `PAY-${billingYear}-${String(payCount + 1).padStart(4, '0')}`;
+          await tx.payment.create({
+            data: {
+              paymentNumber,
+              invoiceId: inv.id,
+              customerId: cust.id,
+              amount: advanceApplied,
+              paymentMethod: 'CASH',
+              status: 'VERIFIED',
+              verifiedAt: new Date(),
+              notes: 'मागील अगाऊ (Advance) जमा रकमेतून आपोआप वजावट',
+            },
+          });
+        }
+
+        // Link extra meals to this invoice
+        if (extraMeals.length > 0) {
+          await tx.extraMeal.updateMany({
+            where: { id: { in: extraMeals.map((m) => m.id) } },
+            data: { invoiceId: inv.id },
+          });
+        }
+
+        return inv;
+      });
 
       generatedInvoices.push(invoice);
 

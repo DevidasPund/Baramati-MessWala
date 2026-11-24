@@ -41,5 +41,7 @@ firebase-adminsdk*.json
 *.crt
 
 # Database Backups & Dumps
-backups/*.dump
-backups/*.sql
+backups/
+backend/backups/
+*.dump
+*.sql

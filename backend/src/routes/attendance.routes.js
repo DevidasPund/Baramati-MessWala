@@ -7,6 +7,7 @@ import {
   deleteAttendance,
   getAttendanceList,
   exportAttendanceExcel,
+  bulkSyncAttendance,
 } from '../controllers/attendance.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 
@@ -17,8 +18,9 @@ router.get('/mess-qr-session', authenticate, getActiveMessQrSession);
 router.post('/scan-mess-qr', authenticate, scanMessQrByCustomer);
 router.post('/scan/mess-qr', authenticate, scanMessQrByCustomer);
 
-// Staff Scans Customer QR (Method B)
+// Staff Scans Customer QR (Method B) & Offline Bulk Sync
 router.post('/scan-customer-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), scanCustomerQrByStaff);
+router.post('/bulk-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), bulkSyncAttendance);
 
 // List & Manual operations
 router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), getAttendanceList);

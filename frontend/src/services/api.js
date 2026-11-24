@@ -75,8 +75,11 @@ api.interceptors.response.use(
       error.message?.includes('timeout') ||
       error.message?.includes('Network Error');
 
-    // Auto-retry cold start errors up to 2 times
-    if (isColdStartError && config && (!config.__retryCount || config.__retryCount < 2)) {
+    const isSafeMethod = (config?.method || 'get').toUpperCase() === 'GET';
+
+    // Auto-retry cold start errors up to 2 times STRICTLY for safe GET requests
+    // Non-GET requests (POST, PUT, DELETE) are never auto-retried to guarantee idempotency
+    if (isSafeMethod && isColdStartError && config && (!config.__retryCount || config.__retryCount < 2)) {
       config.__retryCount = (config.__retryCount || 0) + 1;
       toast.loading(`सर्व्हर कनेक्ट करत आहे... (प्रयत्न ${config.__retryCount}/2)`, {
         id: 'server-cold-start',

@@ -22,6 +22,25 @@ export const createPayment = async (req, res, next) => {
       return errorResponse(res, 'Customer not found', 404);
     }
 
+    // Check Idempotency Key to prevent duplicate charges on retry
+    const rawIdempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
+    const idempotencyKey = rawIdempotencyKey ? String(rawIdempotencyKey).trim() : null;
+
+    if (idempotencyKey) {
+      const existingPayment = await prisma.payment.findUnique({
+        where: { idempotencyKey },
+        include: { invoice: true },
+      });
+      if (existingPayment) {
+        return successResponse(
+          res,
+          'Payment already processed (Idempotent response).',
+          { payment: existingPayment, isIdempotent: true },
+          200
+        );
+      }
+    }
+
     let invoice = null;
     if (invoiceId) {
       invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
@@ -47,6 +66,7 @@ export const createPayment = async (req, res, next) => {
           amount: Number(amount),
           paymentMethod,
           transactionRef,
+          idempotencyKey: idempotencyKey || null,
           screenshotUrl,
           status: initialStatus,
           verifiedById: isAdmin ? req.user.id : null,
@@ -55,20 +75,40 @@ export const createPayment = async (req, res, next) => {
         },
       });
 
-      // If verified immediately by Admin, update invoice balance
-      if (isAdmin && invoice) {
-        const newPaidAmount = Number(invoice.paidAmount) + Number(amount);
-        const newBalance = Math.max(0, Number(invoice.totalAmount) - newPaidAmount);
-        const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+      // If verified immediately by Admin, update invoice balance and credit any excess
+      if (isAdmin) {
+        if (invoice) {
+          const balance = Number(invoice.balanceDue);
+          const payAmt = Number(amount);
+          const excess = Math.max(0, payAmt - balance);
+          const appliedToInvoice = Math.min(payAmt, balance);
+          const newPaidAmount = Number(invoice.paidAmount) + appliedToInvoice;
+          const newBalance = Math.max(0, balance - appliedToInvoice);
+          const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
 
-        await tx.invoice.update({
-          where: { id: invoice.id },
-          data: {
-            paidAmount: newPaidAmount,
-            balanceDue: newBalance,
-            status: newStatus,
-          },
-        });
+          await tx.invoice.update({
+            where: { id: invoice.id },
+            data: {
+              paidAmount: newPaidAmount,
+              balanceDue: newBalance,
+              status: newStatus,
+            },
+          });
+
+          // Credit excess to customer advanceBalance
+          if (excess > 0) {
+            await tx.customer.update({
+              where: { id: targetCustomerId },
+              data: { advanceBalance: { increment: excess } },
+            });
+          }
+        } else {
+          // General unallocated payment credited to advanceBalance
+          await tx.customer.update({
+            where: { id: targetCustomerId },
+            data: { advanceBalance: { increment: Number(amount) } },
+          });
+        }
       }
 
       return payment;
@@ -131,21 +171,40 @@ export const verifyPayment = async (req, res, next) => {
         },
       });
 
-      // When verified, update the invoice balance safely
-      if (status === 'VERIFIED' && payment.invoice) {
-        const inv = payment.invoice;
-        const newPaidAmount = Number(inv.paidAmount) + Number(payment.amount);
-        const newBalance = Math.max(0, Number(inv.totalAmount) - newPaidAmount);
-        const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+      // When verified, update the invoice balance safely and credit any excess
+      if (status === 'VERIFIED') {
+        if (payment.invoice) {
+          const inv = payment.invoice;
+          const balance = Number(inv.balanceDue);
+          const payAmt = Number(payment.amount);
+          const excess = Math.max(0, payAmt - balance);
+          const appliedToInvoice = Math.min(payAmt, balance);
+          const newPaidAmount = Number(inv.paidAmount) + appliedToInvoice;
+          const newBalance = Math.max(0, balance - appliedToInvoice);
+          const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
 
-        await tx.invoice.update({
-          where: { id: inv.id },
-          data: {
-            paidAmount: newPaidAmount,
-            balanceDue: newBalance,
-            status: newStatus,
-          },
-        });
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              paidAmount: newPaidAmount,
+              balanceDue: newBalance,
+              status: newStatus,
+            },
+          });
+
+          if (excess > 0) {
+            await tx.customer.update({
+              where: { id: payment.customerId },
+              data: { advanceBalance: { increment: excess } },
+            });
+          }
+        } else {
+          // General unallocated payment verified -> credit advanceBalance
+          await tx.customer.update({
+            where: { id: payment.customerId },
+            data: { advanceBalance: { increment: Number(payment.amount) } },
+          });
+        }
       }
 
       return updatedPayment;

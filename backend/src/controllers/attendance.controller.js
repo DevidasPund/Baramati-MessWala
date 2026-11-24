@@ -3,36 +3,23 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { generateExcelBuffer } from '../utils/excelExport.js';
+import {
+  getTodayIST,
+  getStartOfDayIST,
+  getEndOfDayIST,
+  getCurrentMealTypeIST,
+} from '../utils/timezone.js';
 
-// Helper: Determine current active meal based on time and settings
+// Helper: Determine current active meal based on IST time and business settings
 export const getCurrentMealType = async () => {
   const settings = await prisma.businessSettings.findUnique({ where: { id: 'default' } });
-  const now = new Date();
-  const currentHoursMinutes = now.toTimeString().slice(0, 5); // "HH:MM"
-
-  if (settings) {
-    if (currentHoursMinutes >= settings.breakfastStartTime && currentHoursMinutes <= settings.breakfastEndTime) {
-      return 'BREAKFAST';
-    }
-    if (currentHoursMinutes >= settings.lunchStartTime && currentHoursMinutes <= settings.lunchEndTime) {
-      return 'LUNCH';
-    }
-    if (currentHoursMinutes >= settings.dinnerStartTime && currentHoursMinutes <= settings.dinnerEndTime) {
-      return 'DINNER';
-    }
-  }
-
-  // Fallback defaults
-  const hour = now.getHours();
-  if (hour >= 6 && hour < 11) return 'BREAKFAST';
-  if (hour >= 11 && hour < 16) return 'LUNCH';
-  return 'DINNER';
+  return getCurrentMealTypeIST(settings);
 };
 
 // Generate Dynamic Mess QR Session (Method A)
 export const getActiveMessQrSession = async (req, res, next) => {
   try {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
     const mealType = req.query.mealType || (await getCurrentMealType());
 
     // Clean up expired sessions
@@ -127,10 +114,10 @@ export const processAttendanceRecord = async ({
   }
 
   // 2. Verify active subscription
-  // Normalize boundary timestamps based on dateStr to eliminate timezone skew
-  const [dYear, dMonth, dDay] = (dateStr || new Date().toISOString().split('T')[0]).split('-').map(Number);
-  const startOfDay = new Date(Date.UTC(dYear, dMonth - 1, dDay, 0, 0, 0, 0));
-  const endOfDay = new Date(Date.UTC(dYear, dMonth - 1, dDay, 23, 59, 59, 999));
+  // Normalize boundary timestamps based on dateStr in Asia/Kolkata timezone
+  const effectiveDateStr = dateStr || getTodayIST();
+  const startOfDay = getStartOfDayIST(effectiveDateStr);
+  const endOfDay = getEndOfDayIST(effectiveDateStr);
 
   const activeSubscription = await prisma.subscription.findFirst({
     where: {
@@ -251,7 +238,7 @@ export const scanMessQrByCustomer = async (req, res, next) => {
       return errorResponse(res, 'मेस QR कोड कालबाह्य किंवा अवैध आहे. कृपया स्क्रीनवरील थेट QR स्कॅन करा.', 400);
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
     const result = await processAttendanceRecord({
       customer,
       mealType: session.mealType,
@@ -308,7 +295,7 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
       ? `Scanned by Staff: ${req.user.staff.name} (${req.user.staff.staffCode})`
       : 'Scanned via Scanner';
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
 
     const result = await processAttendanceRecord({
       customer,
@@ -527,5 +514,75 @@ export const exportAttendanceExcel = async (req, res, next) => {
     return res.send(buffer);
   } catch (error) {
     next(error);
+  }
+};
+
+// Bulk Sync Attendance from Offline Queue (Idempotent - Skips Duplicates)
+export const bulkSyncAttendance = async (req, res, next) => {
+  try {
+    const { scans } = req.body;
+    if (!Array.isArray(scans) || scans.length === 0) {
+      return errorResponse(res, 'No scans provided for bulk sync.', 400);
+    }
+
+    const results = [];
+    let syncedCount = 0;
+    let skippedCount = 0;
+
+    for (const scan of scans) {
+      const { qrToken, mealType, date, offlineId } = scan;
+      if (!qrToken || typeof qrToken !== 'string') continue;
+
+      const customer = await prisma.customer.findUnique({
+        where: { qrToken: qrToken.trim() },
+        include: {
+          user: { select: { id: true, email: true, role: true, isActive: true } },
+        },
+      });
+
+      if (!customer) {
+        results.push({ offlineId, status: 'REJECTED', reason: 'अवैध QR कोड' });
+        continue;
+      }
+
+      const targetDate = date || getTodayIST();
+      const targetMealType = mealType || (await getCurrentMealType());
+
+      const result = await processAttendanceRecord({
+        customer,
+        mealType: targetMealType,
+        dateStr: targetDate,
+        method: 'STAFF_SCANS_CUSTOMER',
+        staffId: req.user.staff?.id || null,
+        notes: 'ऑफलाइन स्कॅन सिंक (Offline Synced)',
+      });
+
+      if (result.allowed) {
+        syncedCount++;
+        results.push({
+          offlineId,
+          status: 'SYNCED',
+          customerName: customer.name,
+          attendanceId: result.attendance.id,
+        });
+      } else {
+        skippedCount++;
+        results.push({
+          offlineId,
+          status: 'SKIPPED',
+          reason: result.reason,
+          customerName: customer.name,
+        });
+      }
+    }
+
+    return successResponse(res, `ऑफलाइन हजेरी सिंक यशस्वी (${syncedCount} सिंक, ${skippedCount} वगळले)`, {
+      total: scans.length,
+      syncedCount,
+      skippedCount,
+      results,
+    });
+  } catch (err) {
+    next(err);
   }
 };

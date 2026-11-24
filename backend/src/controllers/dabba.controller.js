@@ -1,11 +1,12 @@
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
+import { getTodayIST } from '../utils/timezone.js';
 
 // Get daily dabba list for owner
 export const getDailyDabbaList = async (req, res, next) => {
   try {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
     const { date = todayStr, mealType = 'LUNCH' } = req.query;
 
     // Fetch approved customers

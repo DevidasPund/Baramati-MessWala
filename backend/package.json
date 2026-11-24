@@ -8,6 +8,8 @@
     "dev": "node src/server.js",
     "start": "node src/server.js",
     "build": "prisma generate",
+    "test": "node --test tests/billingMath.test.js",
+    "test:billing": "node --test tests/billingMath.test.js",
     "test:db": "node test-db-health.js",
     "test:qa": "node qa-audit-test.js",
     "prisma:generate": "prisma generate",
