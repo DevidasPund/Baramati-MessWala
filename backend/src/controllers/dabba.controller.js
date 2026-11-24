@@ -20,6 +20,7 @@ export const getDailyDabbaList = async (req, res, next) => {
         phone: true,
         customerCode: true,
         address: true,
+        deliveryRoute: true,
         subscriptions: {
           where: { status: 'ACTIVE' },
           take: 1,

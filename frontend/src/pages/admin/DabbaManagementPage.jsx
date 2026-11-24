@@ -15,9 +15,12 @@ import {
   Sparkles,
   ArrowRight,
   Filter,
+  Send,
+  MapPin,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { buildWhatsAppUrl } from '../../utils/phone';
 
 export const DabbaManagementPage = () => {
   const todayStr = new Date().toISOString().split('T')[0];
@@ -42,6 +45,7 @@ export const DabbaManagementPage = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedRoute, setSelectedRoute] = useState('ALL');
   const [correctionModal, setCorrectionModal] = useState({
     open: false,
     item: null,
@@ -146,14 +150,32 @@ export const DabbaManagementPage = () => {
     }
   };
 
-  const currentList = (data.lists[activeTab] || []).filter((item) => {
+  // Extract unique delivery routes for tab filtering
+  const rawList = data.lists[activeTab] || [];
+  const availableRoutes = ['ALL', ...Array.from(new Set(rawList.map((i) => i.customer?.deliveryRoute).filter(Boolean)))];
+
+  const currentList = rawList.filter((item) => {
     const cust = item.customer;
-    return (
+    const matchesSearch = (
       cust.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       cust.phone.includes(searchTerm) ||
       (cust.customerCode && cust.customerCode.toLowerCase().includes(searchTerm.toLowerCase()))
     );
+    const matchesRoute = selectedRoute === 'ALL' || cust.deliveryRoute === selectedRoute;
+    return matchesSearch && matchesRoute;
   });
+
+  // 1-Tap "डबा निघाला" WhatsApp Alert to Customer
+  const handleSendDabbaDispatched = (cust) => {
+    const mealLabel = selectedMeal === 'LUNCH' ? 'दुपारचा' : selectedMeal === 'DINNER' ? 'रात्रीचा' : 'सकाळचा';
+    const text = `नमस्कार ${cust.name} जी,\n\nबारामतीचा डबेवाला (शाखा नं. १९) कडून आपला आजचा ${mealLabel} डबा वितरणासाठी निघाला आहे! डबा काही वेळात पोहोचेल.\n\n- बारामतीचा डबेवाला`;
+    const waUrl = buildWhatsAppUrl(cust.phone, text);
+    if (!waUrl || waUrl === '#') {
+      toast.error('ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही.');
+      return;
+    }
+    window.open(waUrl, '_blank');
+  };
 
   return (
     <div className="space-y-4 font-sans">
@@ -302,10 +324,32 @@ export const DabbaManagementPage = () => {
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="ग्राहकाचे नाव किंवा मोबाइल नंबरने शोधा..."
+          placeholder="ग्राहकाचे नाव किंवा mobile number ने शोधा..."
           className="w-full pl-9 pr-3 py-2 bg-white border border-[#EAE3D2] rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#205D48]/30 shadow-xs"
         />
       </div>
+
+      {/* Route Filter Tabs */}
+      {availableRoutes.length > 1 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold scrollbar-none">
+          <span className="text-slate-400 text-[11px] shrink-0 font-medium mr-1 flex items-center gap-1">
+            <MapPin className="w-3.5 h-3.5" /> रूट:
+          </span>
+          {availableRoutes.map((route) => (
+            <button
+              key={route}
+              onClick={() => setSelectedRoute(route)}
+              className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap min-h-[36px] ${
+                selectedRoute === route
+                  ? 'bg-[#205D48] text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {route === 'ALL' ? 'सर्व रूट्स' : route}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Customer List (Mobile-Optimized Cards) */}
       {loading ? (
@@ -338,6 +382,12 @@ export const DabbaManagementPage = () => {
                       <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-bold">
                         {customer.customerCode}
                       </span>
+                      {customer.deliveryRoute && (
+                        <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                          <MapPin className="w-2.5 h-2.5" />
+                          {customer.deliveryRoute}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
                       <span>{customer.phone}</span>
@@ -375,8 +425,18 @@ export const DabbaManagementPage = () => {
                   </div>
                 )}
 
-                {/* 1-Click Action Buttons */}
+                {/* 1-Click Action Buttons & 1-Tap WhatsApp "डबा निघाला" */}
                 <div className="flex items-center gap-2 pt-1">
+                  {/* 1-Tap "डबा निघाला" WhatsApp Button */}
+                  <button
+                    onClick={() => handleSendDabbaDispatched(customer)}
+                    title="डबा निघाला WhatsApp मेसेज पाठवा"
+                    className="min-h-[42px] px-3 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-300 rounded-xl transition-all flex items-center gap-1.5 text-xs font-bold shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>डबा निघाला</span>
+                  </button>
+
                   {!isGiven && !isReturned && (
                     <button
                       disabled={actionLoading}
@@ -384,7 +444,7 @@ export const DabbaManagementPage = () => {
                       className="flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 bg-[#205D48] hover:bg-[#184837] active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>डबा दिला (हजेरी नोंदवा)</span>
+                      <span>डबा दिला (हजेरी)</span>
                     </button>
                   )}
 

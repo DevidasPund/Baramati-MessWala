@@ -63,8 +63,10 @@ export const CustomerLayout = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 pb-24 md:pb-8">
-      {/* Top Blue Navigation Bar (Inspired by Reference Screenshot Style) */}
-      <header className="sticky top-0 z-40 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white shadow-md">
+      {/* Top Blue Navigation Bar (Hidden on mobile dashboard to match screenshot pixel fidelity) */}
+      <header className={`sticky top-0 z-40 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white shadow-md ${
+        location.pathname === '/customer/dashboard' ? 'hidden md:block' : ''
+      }`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           {/* Left: MessMate Logo + Title */}
           <Link to="/customer/dashboard" className="flex items-center gap-3 group">
@@ -164,12 +166,16 @@ export const CustomerLayout = () => {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 lg:p-8">
+      <main className={`flex-1 max-w-6xl mx-auto w-full ${
+        location.pathname === '/customer/dashboard' ? 'p-0 sm:p-6' : 'p-4 sm:p-6 lg:p-8'
+      }`}>
         <Outlet />
       </main>
 
-      {/* Mobile-First Bottom Floating Navigation Bar (Touch targets >= 44px) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl px-2 py-1 pb-safe flex items-center justify-around h-16">
+      {/* Mobile-First Bottom Floating Navigation Bar (Touch targets >= 44px, hidden on /customer/dashboard) */}
+      <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl px-2 py-1 pb-safe flex items-center justify-around h-16 ${
+        location.pathname === '/customer/dashboard' ? 'hidden' : ''
+      }`}>
         {[
           { name: 'होम', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
           { name: 'माझी हजेरी', path: '/customer/dashboard?tab=attendance', tabParam: 'attendance', icon: CalendarCheck },

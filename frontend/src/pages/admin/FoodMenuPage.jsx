@@ -12,6 +12,10 @@ import {
   Coffee,
   Utensils,
   Moon,
+  ChefHat,
+  ShoppingBag,
+  Users,
+  Flame,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -19,6 +23,7 @@ import api from '../../services/api';
 export const FoodMenuPage = () => {
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [menus, setMenus] = useState([]);
+  const [rationData, setRationData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Modal State
@@ -38,11 +43,15 @@ export const FoodMenuPage = () => {
   const fetchMenus = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/menu', {
-        params: { date: selectedDate },
-      });
+      const [res, rationRes] = await Promise.all([
+        api.get('/menu', { params: { date: selectedDate } }),
+        api.get('/admin/ration-planner', { params: { date: selectedDate } }).catch(() => null),
+      ]);
       if (res?.data?.menus) {
         setMenus(res.data.menus);
+      }
+      if (rationRes?.data?.lunch) {
+        setRationData(rationRes.data);
       }
     } catch (err) {
       toast.error('मेनू माहिती लोड करण्यात अडचण आली');
@@ -163,6 +172,111 @@ export const FoodMenuPage = () => {
           </button>
         </div>
       </div>
+
+      {/* Daily Ration & Grocery Planner Card (Task 5) */}
+      {rationData && (
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-200/80 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <ChefHat className="w-5 h-5 text-emerald-600" />
+                <h2 className="text-base sm:text-lg font-black text-slate-900">
+                  दैनिक रेशन व स्वयंपाक नियोजन (Ration Planner)
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                सक्रिय सबस्क्रिप्शन वजा मंजूर सुट्ट्या आणि अतिरिक्त डबे यावर आधारित अंदाजित स्वयंपाक व कच्चा माल.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-bold bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-xl border border-emerald-200">
+              <Users className="w-4 h-4 text-emerald-600" />
+              <span>आजचे एकूण अंदाजित जेवण: {rationData.totalDay?.totalMeals || 0} थाळ्या</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Lunch Planner */}
+            <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-200/70 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm text-amber-900 flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-amber-600" />
+                  <span>दुपारचे जेवण (Lunch)</span>
+                </div>
+                <span className="text-sm font-black text-amber-950 bg-amber-100/80 px-2.5 py-0.5 rounded-lg">
+                  {rationData.lunch?.expectedDiners || 0} जण
+                </span>
+              </div>
+              <div className="text-[11px] text-amber-800 flex items-center justify-between border-b border-amber-200/40 pb-2">
+                <span>सक्रिय: {rationData.lunch?.activeSubscribers || 0}</span>
+                <span>सुट्टी (Skip): -{rationData.lunch?.approvedSkips || 0}</span>
+                <span>अतिरिक्त: +{rationData.lunch?.extraMeals || 0}</span>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
+                <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
+                  <div className="text-[10px] text-slate-500">गहू पीठ</div>
+                  <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.attaKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
+                  <div className="text-[10px] text-slate-500">तांदूळ</div>
+                  <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.riceKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
+                  <div className="text-[10px] text-slate-500">डाळ</div>
+                  <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.dalKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
+                  <div className="text-[10px] text-slate-500">भाजी</div>
+                  <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.veggiesKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
+                  <div className="text-[10px] text-slate-500">गोड तेल</div>
+                  <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.oilLiters || 0} L</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Dinner Planner */}
+            <div className="bg-indigo-50/60 rounded-2xl p-4 border border-indigo-200/70 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm text-indigo-900 flex items-center gap-1.5">
+                  <Moon className="w-4 h-4 text-indigo-600" />
+                  <span>रात्रीचे जेवण (Dinner)</span>
+                </div>
+                <span className="text-sm font-black text-indigo-950 bg-indigo-100/80 px-2.5 py-0.5 rounded-lg">
+                  {rationData.dinner?.expectedDiners || 0} जण
+                </span>
+              </div>
+              <div className="text-[11px] text-indigo-800 flex items-center justify-between border-b border-indigo-200/40 pb-2">
+                <span>सक्रिय: {rationData.dinner?.activeSubscribers || 0}</span>
+                <span>सुट्टी (Skip): -{rationData.dinner?.approvedSkips || 0}</span>
+                <span>अतिरिक्त: +{rationData.dinner?.extraMeals || 0}</span>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
+                <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
+                  <div className="text-[10px] text-slate-500">गहू पीठ</div>
+                  <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.attaKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
+                  <div className="text-[10px] text-slate-500">तांदूळ</div>
+                  <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.riceKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
+                  <div className="text-[10px] text-slate-500">डाळ</div>
+                  <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.dalKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
+                  <div className="text-[10px] text-slate-500">भाजी</div>
+                  <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.veggiesKg || 0} kg</div>
+                </div>
+                <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
+                  <div className="text-[10px] text-slate-500">गोड तेल</div>
+                  <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.oilLiters || 0} L</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Menus Grid */}
       {loading ? (

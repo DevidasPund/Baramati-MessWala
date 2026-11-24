@@ -156,6 +156,7 @@ app.get('/api/storage/secure-url', authenticate, async (req, res, next) => {
 // Domain Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/customer', customerRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/attendance', attendanceRoutes);

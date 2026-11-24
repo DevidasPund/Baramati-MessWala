@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { buildWhatsAppUrl } from '../utils/phoneSanitizer.js';
 
 // Get extra meal pricing from settings
 const getMealPrice = async (mealType, category) => {
@@ -122,11 +123,33 @@ export const createMealRequest = async (req, res, next) => {
         reason,
         status: 'PENDING',
       },
+      include: {
+        customer: true,
+      },
     });
 
     await logAudit(req.user.id, 'CREATE_MEAL_REQUEST', 'MealRequest', mealReq.id, req.body, req);
 
-    return successResponse(res, 'Request submitted to administration for review.', { request: mealReq }, 201);
+    // Generate WhatsApp alert to Owner (+91 92091 84035)
+    const ownerPhone = process.env.OWNER_PHONE || '9209184035';
+    const dateFormatted = start.toLocaleDateString('mr-IN');
+    const mealLabel = mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'संपूर्ण दिवस';
+    const alertMessage = `⚠️ नवीन सुट्टी / स्किप विनंती:
+👤 ग्राहक: ${mealReq.customer?.name || 'ग्राहक'} (${mealReq.customer?.phone || ''})
+🍽️ प्रकार: ${requestType === 'MEAL_SKIP' ? `${mealLabel} स्किप` : 'तात्पुरती मेस स्थगिती'}
+📅 तारीख: ${dateFormatted}
+📝 कारण: ${reason || 'दिलेले नाही'}
+
+कृपया ॲडमिन पोर्टलवर तपासा:
+https://baramati-messwala-1.onrender.com/admin/leave-requests
+- बारामतीचा डबेवाला सिस्टीम`;
+
+    const ownerWhatsAppAlertUrl = buildWhatsAppUrl(ownerPhone, alertMessage);
+
+    return successResponse(res, 'Request submitted to administration for review.', {
+      request: mealReq,
+      ownerWhatsAppAlertUrl,
+    }, 201);
   } catch (error) {
     next(error);
   }

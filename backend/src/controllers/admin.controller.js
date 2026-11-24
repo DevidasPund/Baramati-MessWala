@@ -484,3 +484,114 @@ export const triggerManualBackup = async (req, res, next) => {
     next(error);
   }
 };
+
+// Daily Ration Planner (Task 5: active subscriptions - approved skips + approved extras)
+export const getDailyRationPlanner = async (req, res, next) => {
+  try {
+    const todayStr = getTodayIST();
+    const dateStr = req.query.date || todayStr;
+    const startOfDay = getStartOfDayIST(dateStr);
+    const endOfDay = getEndOfDayIST(dateStr);
+
+    // 1. Find all active subscriptions overlapping targetDate
+    const subscriptions = await prisma.subscription.findMany({
+      where: {
+        status: 'ACTIVE',
+        startDate: { lte: endOfDay },
+        endDate: { gte: startOfDay },
+      },
+      include: { plan: true },
+    });
+
+    let activeLunch = 0;
+    let activeDinner = 0;
+
+    subscriptions.forEach((sub) => {
+      const meals = sub.plan?.includedMeals || ['LUNCH', 'DINNER'];
+      if (meals.includes('LUNCH')) activeLunch++;
+      if (meals.includes('DINNER')) activeDinner++;
+    });
+
+    // 2. Count approved skips for Lunch & Dinner
+    const skipsLunch = await prisma.mealRequest.count({
+      where: {
+        status: 'APPROVED',
+        requestType: 'MEAL_SKIP',
+        mealType: 'LUNCH',
+        startDate: { lte: endOfDay },
+        endDate: { gte: startOfDay },
+      },
+    });
+
+    const skipsDinner = await prisma.mealRequest.count({
+      where: {
+        status: 'APPROVED',
+        requestType: 'MEAL_SKIP',
+        mealType: 'DINNER',
+        startDate: { lte: endOfDay },
+        endDate: { gte: startOfDay },
+      },
+    });
+
+    // 3. Count approved extra meals
+    const extraMealsLunch = await prisma.extraMeal.aggregate({
+      where: {
+        status: 'APPROVED',
+        date: dateStr,
+        mealType: 'LUNCH',
+      },
+      _sum: { count: true },
+    });
+
+    const extraMealsDinner = await prisma.extraMeal.aggregate({
+      where: {
+        status: 'APPROVED',
+        date: dateStr,
+        mealType: 'DINNER',
+      },
+      _sum: { count: true },
+    });
+
+    const extraLunch = extraMealsLunch._sum.count || 0;
+    const extraDinner = extraMealsDinner._sum.count || 0;
+
+    const expectedLunch = Math.max(0, activeLunch - skipsLunch + extraLunch);
+    const expectedDinner = Math.max(0, activeDinner - skipsDinner + extraDinner);
+    const totalDayMeals = expectedLunch + expectedDinner;
+
+    // Standard raw material requirements per person
+    // Atta: 100g (3-4 chapatis), Rice: 120g, Dal: 50g, Veggies: 150g, Cooking Oil: 25ml
+    const calcIngredients = (count) => ({
+      diners: count,
+      attaKg: Number((count * 0.100).toFixed(2)),
+      riceKg: Number((count * 0.120).toFixed(2)),
+      dalKg: Number((count * 0.050).toFixed(2)),
+      veggiesKg: Number((count * 0.150).toFixed(2)),
+      oilLiters: Number((count * 0.025).toFixed(2)),
+    });
+
+    return successResponse(res, 'दैनिक रेशन व स्वयंपाक नियोजन प्राप्त झाले', {
+      date: dateStr,
+      lunch: {
+        activeSubscribers: activeLunch,
+        approvedSkips: skipsLunch,
+        extraMeals: extraLunch,
+        expectedDiners: expectedLunch,
+        ingredients: calcIngredients(expectedLunch),
+      },
+      dinner: {
+        activeSubscribers: activeDinner,
+        approvedSkips: skipsDinner,
+        extraMeals: extraDinner,
+        expectedDiners: expectedDinner,
+        ingredients: calcIngredients(expectedDinner),
+      },
+      totalDay: {
+        totalMeals: totalDayMeals,
+        totalIngredients: calcIngredients(totalDayMeals),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
