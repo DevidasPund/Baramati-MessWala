@@ -1,53 +1,131 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Phone, Lock, Eye, EyeOff, Loader2, Clock, UtensilsCrossed } from 'lucide-react';
+import {
+  Phone,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Loader2,
+  Clock,
+  UtensilsCrossed,
+  ShieldCheck,
+  UserCheck,
+  AlertCircle,
+  ArrowLeft,
+  Globe,
+  Sparkles,
+  CheckCircle2,
+  MessageCircle,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const LoginPage = () => {
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [roleTab, setRoleTab] = useState('CUSTOMER'); // 'CUSTOMER' | 'ADMIN'
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Pending approval notice modal
+  // Pending approval notice modal for newly registered customers
   const [pendingNotice, setPendingNotice] = useState(null);
 
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { toggleLang, isMarathi } = useLanguage();
 
-  // Unified Mobile Number + Password / PIN Login (Owner & Customer)
+  // Load remembered identifier on mount
+  useEffect(() => {
+    const savedIdentifier = localStorage.getItem('messmate_remembered_identifier');
+    if (savedIdentifier) {
+      setIdentifier(savedIdentifier);
+      setRememberMe(true);
+      if (savedIdentifier.includes('@')) {
+        setRoleTab('ADMIN');
+      }
+    }
+  }, []);
+
+  // Handle Login Submit
   const handleLogin = async (e) => {
     e.preventDefault();
-    const cleanPhone = phoneNumber.replace(/[^0-9]/g, '');
+    setErrorMessage('');
 
-    if (cleanPhone.length !== 10) {
-      toast.error('कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.');
+    const cleanInput = identifier.trim();
+
+    if (!cleanInput) {
+      const msg = isMarathi
+        ? 'कृपया आपला मोबाइल नंबर किंवा ईमेल प्रविष्ट करा.'
+        : 'Please enter your mobile number or email.';
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
     if (!password) {
-      toast.error('कृपया आपला पासवर्ड किंवा PIN प्रविष्ट करा.');
+      const msg = isMarathi
+        ? 'कृपया आपला पासवर्ड किंवा पिन प्रविष्ट करा.'
+        : 'Please enter your password or PIN.';
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
+    }
+
+    // If customer role tab, validate 10-digit phone
+    if (roleTab === 'CUSTOMER' && !cleanInput.includes('@')) {
+      const phoneDigits = cleanInput.replace(/[^0-9]/g, '');
+      if (phoneDigits.length !== 10) {
+        const msg = isMarathi
+          ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
+          : 'Please enter a valid 10-digit mobile number.';
+        setErrorMessage(msg);
+        toast.error(msg);
+        return;
+      }
     }
 
     setLoading(true);
 
     try {
+      const cleanPhone = cleanInput.replace(/[^0-9]/g, '');
       const res = await api.post('/auth/login', {
-        phone: cleanPhone,
-        emailOrPhone: cleanPhone,
+        emailOrPhone: cleanInput,
+        phone: cleanPhone || cleanInput,
         password: password,
       });
 
       if (res?.data?.token) {
-        login(res.data.token, res.data.user);
-        toast.success(`स्वागत आहे, ${res.data.user.customer?.name || 'वापरकर्ता'}!`);
+        // Handle Remember Me (stores only the identifier, never the password)
+        if (rememberMe) {
+          localStorage.setItem('messmate_remembered_identifier', cleanInput);
+        } else {
+          localStorage.removeItem('messmate_remembered_identifier');
+        }
 
-        // Automatic Role Redirection: OWNER (SUPER_ADMIN/ADMIN) vs CUSTOMER
+        login(res.data.token, res.data.user);
+
+        const welcomeName =
+          res.data.user.customer?.name ||
+          (res.data.user.role === 'SUPER_ADMIN' || res.data.user.role === 'ADMIN'
+            ? 'व्यवस्थापक (Admin)'
+            : 'वापरकर्ता');
+
+        toast.success(
+          isMarathi
+            ? `स्वागत आहे, ${welcomeName}!`
+            : `Welcome, ${welcomeName}!`
+        );
+
+        // Role-based redirection: ADMIN/SUPER_ADMIN -> /admin/dashboard, STAFF -> /admin/attendance, CUSTOMER -> /customer/dashboard
         if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
           navigate('/admin/dashboard');
+        } else if (res.data.user.role === 'STAFF') {
+          navigate('/admin/attendance');
         } else {
           navigate('/customer/dashboard');
         }
@@ -61,7 +139,12 @@ export const LoginPage = () => {
           message: resp.message,
         });
       } else {
-        toast.error(resp?.message || 'मोबाइल नंबर किंवा पासवर्ड चुकीचा आहे.');
+        const fallbackMsg = isMarathi
+          ? 'मोबाइल नंबर/ईमेल किंवा पासवर्ड चुकीचा आहे.'
+          : 'Invalid mobile number/email or password.';
+        const apiMsg = resp?.message || fallbackMsg;
+        setErrorMessage(apiMsg);
+        toast.error(apiMsg);
       }
     } finally {
       setLoading(false);
@@ -69,102 +152,227 @@ export const LoginPage = () => {
   };
 
   const ownerPhone = import.meta.env.VITE_OWNER_PHONE || '9209184035';
-  const whatsappHelpUrl = `https://wa.me/91${ownerPhone}?text=${encodeURIComponent('नमस्कार, मी बारामतीचा डबेवाला ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.')}`;
+  const whatsappHelpUrl = `https://wa.me/91${ownerPhone}?text=${encodeURIComponent(
+    'नमस्कार, मी बारामतीचा डबेवाला (MessMate) ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.'
+  )}`;
 
   return (
     <div
-      className="min-h-screen w-full flex items-center justify-center p-3 sm:p-6 font-marathi select-none selection:bg-[#D70D2E] selection:text-white overflow-x-hidden"
+      className="min-h-screen w-full flex items-center justify-center p-3 sm:p-6 font-marathi select-none selection:bg-[#d6112b] selection:text-white overflow-x-hidden relative"
       style={{
-        background: 'radial-gradient(ellipse at 50% 20%, #4A200E 0%, #2B1208 55%, #180803 100%)',
+        background: 'radial-gradient(ellipse at 50% 15%, #4A200E 0%, #2B1208 55%, #180803 100%)',
       }}
     >
-      {/* Centered Login Card */}
-      <div className="w-full max-w-[420px] bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[26px] overflow-hidden shadow-2xl shadow-black/50 border border-[#9B521F]/30 transition-all">
+      {/* Subtle food aroma / warm culinary ambient glows */}
+      <div className="absolute top-10 left-10 w-72 h-72 rounded-full bg-[#ffc933]/10 blur-3xl pointer-events-none" />
+      <div className="absolute bottom-10 right-10 w-80 h-80 rounded-full bg-[#d6112b]/15 blur-3xl pointer-events-none" />
+
+      {/* Main Card Container */}
+      <div className="w-full max-w-[430px] bg-white dark:bg-[#1E0E07] rounded-[24px] sm:rounded-[28px] overflow-hidden shadow-2xl shadow-black/60 border border-[#9B521F]/40 transition-all relative z-10">
+        
         {/* ========================================================
-            TOP BRAND HEADER: Dark Brown Gradient (#6A3216 to #2B1208)
+            TOP BAR: Navigation Back & Language Switcher
+           ======================================================== */}
+        <div className="bg-[#381A0B] px-4 py-2.5 flex items-center justify-between border-b border-amber-900/30 text-xs">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-amber-200/90 hover:text-white transition-colors font-bold font-marathi"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{isMarathi ? 'मुख्यपृष्ठ' : 'Back to Home'}</span>
+          </Link>
+
+          <button
+            onClick={toggleLang}
+            title={isMarathi ? 'Switch to English' : 'मराठीमध्ये बदला'}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/30 hover:bg-black/50 text-amber-200 border border-amber-500/30 transition-colors font-bold text-[11px]"
+          >
+            <Globe className="w-3 h-3 text-[#ffc933]" />
+            <span>{isMarathi ? 'English' : 'मराठी'}</span>
+          </button>
+        </div>
+
+        {/* ========================================================
+            BRAND HEADER: Dark Brown Gradient with Golden Highlights
            ======================================================== */}
         <section
-          className="relative min-h-[190px] sm:min-h-[210px] p-5 sm:p-6 flex flex-col items-center justify-center text-center text-white overflow-hidden"
+          className="relative min-h-[195px] sm:min-h-[210px] p-5 sm:p-6 flex flex-col items-center justify-center text-center text-white overflow-hidden"
           style={{
-            background: 'linear-gradient(180deg, #6A3216 0%, #2B1208 100%)',
+            background: 'linear-gradient(180deg, #5A2710 0%, #2B1208 100%)',
           }}
         >
-          {/* Subtle warm lighting/glow behind the logo */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-full bg-[#FFC533]/15 blur-2xl pointer-events-none" />
+          {/* Subtle warm halo behind emblem */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full bg-[#ffc933]/15 blur-2xl pointer-events-none" />
 
-          {/* Logo Emblem: Yellow circular badge with red border & utensil symbol */}
+          {/* Official Logo or Circular Emblem Badge */}
           <div className="relative mb-2 shrink-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FFC533] border-[3px] border-[#D70D2E] shadow-md flex items-center justify-center transition-transform hover:scale-105">
-              <UtensilsCrossed className="w-7 h-7 sm:w-8 sm:h-8 text-[#D70D2E]" strokeWidth={2.5} />
+            <div className="relative w-16 h-16 flex items-center justify-center">
+              <img
+                src="/images/baramati-logo.png"
+                alt="बारामतीचा डबेवाला"
+                className="w-16 h-16 object-contain drop-shadow-md"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  if (e.currentTarget.nextElementSibling) {
+                    e.currentTarget.nextElementSibling.style.display = 'flex';
+                  }
+                }}
+              />
+              {/* Fallback emblem with utensils icon if logo file is pending upload */}
+              <div
+                style={{ display: 'none' }}
+                className="w-15 h-15 rounded-full bg-[#ffc933] border-[3px] border-[#d6112b] shadow-lg flex-col items-center justify-center transition-transform hover:scale-105"
+              >
+                <UtensilsCrossed className="w-7 h-7 text-[#d6112b]" strokeWidth={2.5} />
+              </div>
             </div>
-            {/* Subtle thin halo outline */}
-            <div className="absolute -inset-1 rounded-full border border-[#FFC533]/40 pointer-events-none" />
           </div>
 
-          {/* Marathi Business Name */}
-          <h1 className="text-3xl sm:text-[34px] font-black text-white tracking-wide drop-shadow-md leading-none mt-1">
-            डबेवाला
+          {/* Business Name & App Title */}
+          <h1 className="text-2xl sm:text-[28px] font-black text-white tracking-tight drop-shadow-md leading-tight mt-1 font-marathi">
+            बारामतीचा डबेवाला
           </h1>
 
-          {/* Subtitle */}
-          <p className="text-xs sm:text-sm font-bold text-amber-100 tracking-normal mt-1">
-            बारामतीचा डबेवाला
-          </p>
-
-          {/* Tagline in Golden Yellow */}
-          <p className="text-[11px] sm:text-xs font-semibold text-[#FFC533] italic mt-0.5">
-            "मोजकेच पण, चांगले जेवण..."
-          </p>
-
-          {/* Small Branch Badge */}
-          <div className="mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#D70D2E] text-white border border-[#FFC533]/40 shadow-xs">
-            शाखा नं. ११
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-xs sm:text-sm font-bold text-amber-100 font-sans tracking-wide">
+              MessMate
+            </span>
+            <span className="text-amber-400/60">•</span>
+            <span className="inline-block px-2 py-0.2 text-[10px] font-black bg-[#d6112b] text-white rounded border border-[#ffc933]/50 shadow-xs font-marathi">
+              शाखा नं. १९
+            </span>
           </div>
+
+          {/* Tagline */}
+          <p className="text-xs sm:text-[13px] font-bold text-[#ffc933] italic mt-1 font-marathi">
+            "{isMarathi ? 'घरगुती चव, विश्वासाची सेवा!' : 'Homestyle Taste, Trusted Service!'}"
+          </p>
         </section>
 
         {/* ========================================================
-            LOGIN SECTION: Pure White Background (#FFFFFF)
+            LOGIN FORM SECTION: Warm Cream / Clean Modern Card
            ======================================================== */}
-        <section className="p-5 sm:p-7 bg-white dark:bg-slate-900">
-          <div className="text-center mb-5">
-            <h2 className="text-xl sm:text-[22px] font-extrabold text-gray-900 dark:text-white leading-tight">
-              लॉगिन करा
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-              मोबाइल नंबर व पिन टाका
-            </p>
+        <section className="p-5 sm:p-7 bg-[#FFFDF9] dark:bg-[#1E0E07]">
+          
+          {/* Role Switcher Tabs */}
+          <div className="grid grid-cols-2 p-1 bg-[#FAF6ED] dark:bg-[#2B140A] rounded-xl border border-[#E8DFD0] dark:border-[#3E1D0E] mb-5">
+            <button
+              type="button"
+              onClick={() => {
+                setRoleTab('CUSTOMER');
+                setErrorMessage('');
+              }}
+              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
+                roleTab === 'CUSTOMER'
+                  ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'ग्राहक लॉगिन' : 'Customer'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setRoleTab('ADMIN');
+                setErrorMessage('');
+              }}
+              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
+                roleTab === 'ADMIN'
+                  ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'व्यवस्थापक (Admin)' : 'Admin / Staff'}</span>
+            </button>
           </div>
 
-          {/* PRIMARY FORM: MOBILE NUMBER + PASSWORD / PIN */}
+          {/* Inline Error Banner if error exists */}
+          {errorMessage && (
+            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {/* PRIMARY LOGIN FORM */}
           <form onSubmit={handleLogin} className="space-y-4">
-            {/* Input 1: Mobile Number */}
+            
+            {/* Input 1: Identifier (Mobile Number or Email) */}
             <div>
+              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1.5 font-marathi">
+                {roleTab === 'CUSTOMER'
+                  ? (isMarathi ? 'नोंदणीकृत मोबाइल नंबर' : 'Registered Mobile Number')
+                  : (isMarathi ? 'ईमेल किंवा मोबाइल नंबर' : 'Email or Mobile Number')}
+              </label>
+              
               <div className="relative flex items-center">
-                <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-gray-500 dark:text-gray-400">
-                  <Phone className="w-4 h-4 text-[#9B521F]" />
-                  <span className="text-xs font-bold text-gray-600 dark:text-gray-300 border-r border-gray-300 dark:border-slate-700 pr-1.5">
-                    +91
-                  </span>
-                </div>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={10}
-                  required
-                  autoComplete="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="मोबाइल नंबर"
-                  className="w-full pl-17 pr-4 h-[48px] sm:h-[52px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder-gray-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
-                />
+                {roleTab === 'CUSTOMER' ? (
+                  <>
+                    <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-stone-500">
+                      <Phone className="w-4 h-4 text-[#9B521F]" />
+                      <span className="text-xs font-bold text-stone-600 dark:text-stone-400 border-r border-stone-300 dark:border-stone-700 pr-1.5 font-sans">
+                        +91
+                      </span>
+                    </div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={10}
+                      required
+                      autoComplete="tel"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value.replace(/[^0-9]/g, ''))}
+                      placeholder={isMarathi ? '१०-अंकी मोबाइल नंबर' : '10-digit mobile number'}
+                      className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-400">
+                      {identifier.includes('@') ? (
+                        <Mail className="w-4 h-4 text-[#9B521F]" />
+                      ) : (
+                        <Phone className="w-4 h-4 text-[#9B521F]" />
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder={isMarathi ? 'admin@baramatimesswala.com किंवा फोन' : 'Email or mobile number'}
+                      className="w-full pl-10 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all"
+                    />
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Input 2: PIN / Password */}
+            {/* Input 2: Password / PIN */}
             <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-stone-700 dark:text-stone-300 font-marathi">
+                  {roleTab === 'CUSTOMER'
+                    ? (isMarathi ? 'पिन किंवा पासवर्ड' : 'PIN or Password')
+                    : (isMarathi ? 'पासवर्ड' : 'Password')}
+                </label>
+                
+                {/* Forgot Password Link */}
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-bold text-[#d6112b] hover:text-[#b50e24] dark:text-[#ffc933] transition-colors font-marathi"
+                >
+                  {isMarathi ? 'पासवर्ड विसरलात?' : 'Forgot Password?'}
+                </Link>
+              </div>
+
               <div className="relative flex items-center">
-                <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-400">
+                <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-400">
                   <Lock className="w-4 h-4 text-[#9B521F]" />
                 </div>
                 <input
@@ -173,94 +381,115 @@ export const LoginPage = () => {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="पिन / पासवर्ड"
-                  className="w-full pl-10 pr-11 h-[48px] sm:h-[52px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder-gray-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
+                  placeholder={
+                    roleTab === 'CUSTOMER'
+                      ? (isMarathi ? 'आपला पासवर्ड किंवा पिन टाका' : 'Enter PIN or password')
+                      : (isMarathi ? 'व्यवस्थापक पासवर्ड टाका' : 'Enter admin password')
+                  }
+                  className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none transition-colors"
-                  aria-label={showPassword ? 'पासवर्ड लपवा' : 'पासवर्ड दाखवा'}
+                  className="absolute right-2.5 p-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 focus:outline-none transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Login Button: Deep Red (#D70D2E), Full width */}
+            {/* Options Row: Remember Me Checkbox */}
+            <div className="flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-stone-600 dark:text-stone-300 font-marathi">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded text-[#d6112b] border-stone-300 focus:ring-[#d6112b] cursor-pointer"
+                />
+                <span>{isMarathi ? 'लॉगिन माहिती लक्षात ठेवा' : 'Remember me'}</span>
+              </label>
+
+              {roleTab === 'CUSTOMER' && (
+                <span className="text-[11px] text-stone-400 font-marathi">
+                  पहिला पिन: आपला मोबाइल नं.
+                </span>
+              )}
+            </div>
+
+            {/* Login Submit Button */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[48px] sm:h-[50px] bg-[#D70D2E] hover:bg-[#b50a24] active:scale-[0.99] text-white font-extrabold text-base rounded-xl transition-all shadow-md shadow-[#D70D2E]/25 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full h-[48px] sm:h-[50px] bg-[#d6112b] hover:bg-[#b50e24] active:scale-[0.99] text-white font-black text-base rounded-xl transition-all shadow-md shadow-red-950/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer font-marathi"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>लॉगिन होत आहे...</span>
+                  <span>{isMarathi ? 'लॉगिन होत आहे...' : 'Logging in...'}</span>
                 </>
               ) : (
-                <span>लॉगिन →</span>
+                <span>{isMarathi ? 'लॉगिन करा →' : 'Login →'}</span>
               )}
             </button>
           </form>
 
-          {/* Forgot Password Section: WhatsApp Contact */}
-          <div className="mt-4 text-center">
+          {/* New Customer Registration CTA */}
+          <div className="mt-5 pt-4 border-t border-stone-200/60 dark:border-stone-800/60 text-center font-marathi">
+            <p className="text-xs text-stone-600 dark:text-stone-400">
+              {isMarathi ? 'आपण बारामती मेसचे नवीन ग्राहक आहात?' : 'New to Baramati Messwala?'}
+            </p>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-[#d6112b] hover:text-[#b50e24] dark:text-[#ffc933] mt-1 transition-colors"
+            >
+              <span>{isMarathi ? 'नवीन डबा / मेस नोंदणी करा' : 'Register as a New Customer'}</span>
+              <span>→</span>
+            </Link>
+          </div>
+
+          {/* WhatsApp Direct Help Link */}
+          <div className="mt-3 text-center">
             <a
               href={whatsappHelpUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 text-xs sm:text-[13px] font-bold text-[#1E7E34] dark:text-emerald-400 hover:text-[#155724] dark:hover:text-emerald-300 transition-colors py-1 group"
+              className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:text-emerald-900 transition-colors py-1 group font-marathi"
             >
-              {/* WhatsApp Icon */}
-              <svg
-                viewBox="0 0 24 24"
-                className="w-4 h-4 fill-[#25D366] group-hover:scale-110 transition-transform shrink-0"
-              >
-                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.694.075-2.001-.466-1.558-.646-2.551-2.227-2.629-2.331-.077-.104-.633-.843-.633-1.609 0-.766.401-1.144.544-1.301.144-.157.313-.196.417-.196.104 0 .209.001.3.006.096.004.225-.036.35.267.13.315.445 1.085.484 1.164.039.078.065.17.013.274-.052.105-.078.17-.156.262-.078.092-.164.205-.235.275-.078.079-.16.164-.069.32.091.157.406.67 871 1.084.598.532 1.103.697 1.26.775.156.079.248.066.339-.039.092-.105.391-.457.495-.613.104-.157.209-.131.348-.079.139.053.882.416 1.034.492.152.079.253.118.29.183.037.066.037.38-.107.785z"/>
-                <path d="M12.012 2c-5.506 0-9.989 4.478-9.99 9.984 0 1.761.459 3.479 1.332 4.992l-1.414 5.163 5.289-1.387c1.464.799 3.112 1.22 4.778 1.221h.005c5.505 0 9.988-4.478 9.989-9.985 0-5.507-4.483-9.988-9.989-9.988zm0 18.243h-.004c-1.492 0-2.956-.401-4.232-1.158l-.304-.18-3.146.825.839-3.067-.198-.315c-.833-1.326-1.273-2.871-1.272-4.464.001-4.548 3.702-8.249 8.256-8.249 4.551 0 8.251 3.701 8.252 8.249 0 4.548-3.701 8.249-8.252 8.249z"/>
-              </svg>
-              <span>पिन विसरलात? मालकांशी संपर्क करा</span>
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
+              <span>{isMarathi ? 'पिन विसरलात किंवा अडचण? व्हॉट्सअ‍ॅपवर मदत मिळवा' : 'Need help? Contact on WhatsApp'}</span>
             </a>
           </div>
 
-          {/* New Customer Registration Link */}
-          <div className="mt-3 text-center">
-            <Link
-              to="/register"
-              className="text-xs font-semibold text-gray-500 hover:text-[#D70D2E] dark:text-gray-400 dark:hover:text-[#FFC533] transition-colors"
-            >
-              नवीन ग्राहक आहात? <span className="underline font-bold">येथे नोंदणी करा →</span>
-            </Link>
-          </div>
-
-          {/* Footer Studio Credit & Branch */}
-          <div className="mt-5 pt-4 border-t border-gray-100 dark:border-slate-800 text-center">
-            <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 font-normal">
-              शाखा नं. ११ | बारामती • Poster: Gaurav GFX Studio
+          {/* Footer Branch Badge */}
+          <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/50 text-center">
+            <p className="text-[11px] text-stone-400 dark:text-stone-500 font-marathi">
+              शाखा नं. १९, बारामती • सुरक्षित मेस व्यवस्थापन प्रणाली
             </p>
           </div>
+
         </section>
       </div>
 
       {/* PENDING APPROVAL MODAL (Preserved from existing functionality) */}
       {pendingNotice && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-sm w-full space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 text-center animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-14 h-14 bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 rounded-2xl flex items-center justify-center mx-auto">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-stone-900 rounded-3xl p-6 sm:p-8 max-w-sm w-full space-y-4 shadow-2xl border border-stone-200 dark:border-stone-800 text-center animate-in fade-in zoom-in-95 duration-200 font-marathi">
+            <div className="w-14 h-14 bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 rounded-2xl flex items-center justify-center mx-auto shadow-md">
               <Clock className="w-8 h-8" />
             </div>
 
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+            <h3 className="text-lg font-black text-stone-900 dark:text-white">
               नोंदणी मंजुरीच्या प्रतीक्षेत!
             </h3>
 
-            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
               {pendingNotice.message ||
                 'आपली नोंदणी यशस्वीरीत्या प्राप्त झाली आहे. मेस मालकाच्या मंजुरीनंतर आपले खाते सुरू केले जाईल.'}
             </p>
 
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <div className="bg-stone-50 dark:bg-stone-800/60 p-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs text-stone-700 dark:text-stone-300 space-y-1 text-left">
               <div>
                 ग्राहक: <span className="font-bold">{pendingNotice.name || 'ग्राहक'}</span>
               </div>
@@ -275,7 +504,7 @@ export const LoginPage = () => {
             <button
               type="button"
               onClick={() => setPendingNotice(null)}
-              className="w-full h-11 bg-[#D70D2E] hover:bg-[#b50a24] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="w-full h-11 bg-[#d6112b] hover:bg-[#b50e24] text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer"
             >
               समजले (Close)
             </button>
