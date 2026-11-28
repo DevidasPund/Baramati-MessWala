@@ -178,3 +178,62 @@ To keep the server awake and prevent Supabase from pausing:
 >   1. Log into Admin Dashboard -> Settings -> Database Backups.
 >   2. Download the latest `.json` backup file to external offline storage (Google Drive, external SSD).
 >   3. Verify that the file size is non-zero and JSON parses cleanly.
+
+---
+
+## 7. Production Environment Variables on Render
+
+Ensure the following environment variables are set in the Render Dashboard (**Environment Settings** for `messmate-backend`):
+
+| Variable | Required | Description | Example / Recommended Value |
+|---|---|---|---|
+| `NODE_ENV` | Yes | Environment mode | `production` |
+| `FRONTEND_URL` | **Yes (Fatal if missing)** | URL of the frontend for generating reset links & CORS | `https://baramati-messwala.onrender.com` |
+| `PORT` | Yes | Port assigned by Render | `10000` (or leave default) |
+| `DATABASE_URL` | Yes | Connection string to Supabase PostgreSQL (pooler) | `postgresql://postgres:[PASSWORD]@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?sslmode=require` |
+| `DIRECT_URL` | Yes | Direct connection string for Prisma migrations | `postgresql://postgres:[PASSWORD]@db.kaiimhojwfgefbkiwzkm.supabase.co:5432/postgres?sslmode=require` |
+| `JWT_SECRET` | Yes | Secret key for signing customer & admin JWT tokens | Minimum 32-character random string |
+| `EMAIL_PROVIDER` | No | HTTPS transactional email provider (`resend` or `brevo`) | `resend` (default) |
+| `EMAIL_API_KEY` | Optional | API Key for Resend or Brevo (no SMTP required) | `re_123456789...` or `xkeysib-...` |
+| `EMAIL_FROM` | Optional | Verified sender email address | `Baramati Messwala <onboarding@resend.dev>` or `Baramati Messwala <noreply@baramatimesswala.com>` |
+| `WHATSAPP_ENABLED` | No (Default `false`) | Toggle for Meta WhatsApp Cloud API | `false` (keep disabled until template approved) |
+| `WHATSAPP_ACCESS_TOKEN` | Optional | Meta WhatsApp Business System User Access Token | Meta Developer Portal |
+| `WHATSAPP_PHONE_NUMBER_ID` | Optional | Meta WhatsApp Phone Number ID | Meta Developer Portal |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | Optional | Meta WhatsApp Business Account ID | Meta Developer Portal |
+| `WHATSAPP_RESET_TEMPLATE` | Optional | Name of approved Meta utility template | `messmate_password_reset` |
+| `WHATSAPP_TEMPLATE_LANG` | Optional | Language code of approved template | `mr` (Marathi) or `en_US` |
+
+> [!NOTE]
+> **Delivery Hierarchy**: When a customer requests password recovery:
+> 1. If the customer has an email and `EMAIL_API_KEY` is configured, an HTTPS transactional email is sent first.
+> 2. Otherwise, if `WHATSAPP_ENABLED=true` and tokens are set, an approved WhatsApp template message is dispatched.
+> 3. If neither provider is active, the system shows an honest notice directing the customer to contact the mess owner directly via WhatsApp/phone.
+
+---
+
+## 8. Meta WhatsApp Template Approval Procedure
+
+Meta WhatsApp Cloud API **strictly prohibits** sending free-form text (`type: 'text'`) for business-initiated notifications. Password recovery messages sent to customers who have not messaged the business within the last 24 hours **must use a pre-approved Meta Template Message (`type: 'template'`)**.
+
+### Required Template Configuration in Meta Business Manager:
+1. Navigate to: **Meta for Developers -> Your App -> WhatsApp -> Message Templates -> Create Template**.
+2. **Category**: `Utility` (or `Authentication`).
+3. **Template Name**: `messmate_password_reset` (matches `WHATSAPP_RESET_TEMPLATE`).
+4. **Language**: `Marathi` (mr) and/or `English (US)` (en_US).
+5. **Header**: None.
+6. **Body Text**:
+   ```text
+   नमस्कार {{1}},
+   आपल्या बारामतीचा डबेवाला खात्याचा पासवर्ड / पिन रीसेट करण्यासाठी खालील बटणावर क्लिक करा.
+   ही लिंक {{2}} मिनिटांसाठी वैध आहे. जर ही विनंती आपण केली नसेल तर दुर्लक्ष करा.
+   ```
+   - Variable `{{1}}`: Customer Name (e.g. `Rahul Patil`).
+   - Variable `{{2}}`: Validity duration in minutes (e.g. `15`).
+7. **Button**:
+   - **Type**: `Dynamic URL`.
+   - **Button Text**: `नवीन पासवर्ड सेट करा`.
+   - **Website URL**: `https://baramati-messwala.onrender.com/reset-password?token={{1}}`.
+   - Variable `{{1}}`: Raw 32-byte reset token.
+8. **Submit for Review**: Meta typically auto-approves utility templates within 5 to 60 minutes.
+9. **Production Activation**:
+   Once approved by Meta, set `WHATSAPP_ENABLED=true` in Render environment variables. The codebase already implements the template call (`type: 'template'`, name: `messmate_password_reset`, parameters: name, duration, button URL token).

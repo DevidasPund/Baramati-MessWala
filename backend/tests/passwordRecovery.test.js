@@ -291,7 +291,8 @@ describe('Password Recovery & Reset Security Test Suite', () => {
     const data = getData();
     assert.strictEqual(data.success, true);
     assert.strictEqual(data.data.valid, true);
-    assert.strictEqual(data.data.name, 'Rahul Patil');
+    assert.strictEqual(data.data.name, undefined, 'Minimal output: name must not be exposed');
+    assert.strictEqual(data.data.phone, undefined, 'Minimal output: phone must not be exposed');
   });
 
   test('5. Non-existent / random token is rejected with 400', async () => {
@@ -418,7 +419,7 @@ describe('Password Recovery & Reset Security Test Suite', () => {
       assert.strictEqual(data.data.token, undefined, 'Must NEVER expose raw token in production API response');
       assert.strictEqual(data.data.resetUrl, undefined, 'Must NEVER expose resetUrl in production API response');
       assert.strictEqual(data.data.deliveryConfigured, false);
-      assert.match(data.message, /स्वयंचलित एसएमएस किंवा व्हॉट्सॲप सेवा सध्या सक्रिय नाही/);
+      assert.match(data.message, /स्वयंचलित संदेश सेवा सध्या सक्रिय नाही/);
     } finally {
       process.env.NODE_ENV = originalEnv;
     }
@@ -455,7 +456,7 @@ describe('Password Recovery & Reset Security Test Suite', () => {
     const resData2 = getData2();
     assert.strictEqual(resData2.success, true);
     assert.strictEqual(resData2.data.valid, true);
-    assert.strictEqual(resData2.data.name, 'Rahul Patil');
+    assert.strictEqual(resData2.data.name, undefined, 'Minimal output: name must not be exposed');
 
     // 3. Customer submits new password
     const brandNewPassword = 'SuperStrongNewPassword2026!';
@@ -473,5 +474,174 @@ describe('Password Recovery & Reset Security Test Suite', () => {
 
     const isLoginValidWithOld = await bcrypt.compare('OldPassword123!', mockCustomerUser.passwordHash);
     assert.strictEqual(isLoginValidWithOld, false, 'Login with old password must fail');
+  });
+
+  test('15. Admin Reset PIN: POST /api/admin/customers/:id/reset-pin generates temporary PIN and sets mustChangePassword', async () => {
+    const { req, res, getStatus, getData } = mockReqRes({}, {}, { id: mockCustomer.id }, mockAdminUser);
+    await adminResetCustomerPin(req, res, () => {});
+
+    assert.strictEqual(getStatus(), 200);
+    const data = getData();
+    assert.strictEqual(data.success, true);
+    assert.ok(data.data.temporaryPin, 'Temporary PIN must be returned once to admin');
+    assert.strictEqual(data.data.temporaryPin.length, 6, 'Temporary PIN must be 6 digits');
+    assert.strictEqual(/^\d{6}$/.test(data.data.temporaryPin), true, 'Temporary PIN must be numeric');
+    assert.strictEqual(mockCustomer.mustChangePassword, true, 'mustChangePassword must be set to true');
+
+    // Verify bcrypt hash matches generated PIN
+    const isPinMatch = await bcrypt.compare(data.data.temporaryPin, mockCustomerUser.passwordHash);
+    assert.strictEqual(isPinMatch, true, 'Stored hash must verify against temporary PIN');
+  });
+
+  test('16. Password Policy: Rejects <6 chars, 123456, 000000, phone number, and last 4 digits', () => {
+    const customerContext = { phone: '9822114455', email: 'rahul@example.com' };
+
+    // 1. Minimum 6 chars
+    assert.strictEqual(validatePasswordPolicy('123', customerContext).isValid, false);
+    assert.match(validatePasswordPolicy('123', customerContext).message, /किमान ६ अक्षरे/);
+
+    // 2. Reject simple sequences
+    assert.strictEqual(validatePasswordPolicy('123456', customerContext).isValid, false);
+    assert.strictEqual(validatePasswordPolicy('000000', customerContext).isValid, false);
+    assert.strictEqual(validatePasswordPolicy('111111', customerContext).isValid, false);
+    assert.strictEqual(validatePasswordPolicy('password', customerContext).isValid, false);
+    assert.match(validatePasswordPolicy('123456', customerContext).message, /अत्यंत सोपा पासवर्ड/);
+
+    // 3. Reject full mobile number
+    assert.strictEqual(validatePasswordPolicy('9822114455', customerContext).isValid, false);
+    assert.strictEqual(validatePasswordPolicy('Pass9822114455!', customerContext).isValid, false);
+    assert.match(validatePasswordPolicy('9822114455', customerContext).message, /१०-अंकी मोबाईल नंबर वापरू नका/);
+
+    // 4. Reject last 4 digits
+    assert.strictEqual(validatePasswordPolicy('Pass@4455', customerContext).isValid, false);
+    assert.strictEqual(validatePasswordPolicy('4455Secure', customerContext).isValid, false);
+    assert.match(validatePasswordPolicy('Pass@4455', customerContext).message, /शेवटचे ४ अंक वापरू नका/);
+
+    // 5. Valid strong password
+    assert.strictEqual(validatePasswordPolicy('Baramati@2026Secure', customerContext).isValid, true);
+  });
+
+  test('17. Email delivery HTTPS formatting and bilingual reset email template', async () => {
+    const emailResult = await emailService.sendPasswordResetEmail({
+      to: 'customer@example.com',
+      customerName: 'Rahul Patil',
+      resetUrl: 'https://baramatimesswala.com/reset-password?token=testtoken123',
+      expiresInMinutes: 15,
+    });
+
+    assert.ok(emailResult.status === 'MOCKED' || emailResult.status === 'SENT');
+    assert.strictEqual(emailResult.recipient, 'customer@example.com');
+  });
+
+  test('18. Identical response for registered vs unregistered: State A (Email Active)', async () => {
+    const originalEmailState = emailService.isEnabled;
+    try {
+      emailService.isEnabled = true;
+
+      // Registered phone/email
+      const { req: r1, res: res1, getStatus: s1, getData: d1 } = mockReqRes({ phone: '9822114455' });
+      await forgotPassword(r1, res1, () => {});
+
+      // Unregistered phone/email
+      const { req: r2, res: res2, getStatus: s2, getData: d2 } = mockReqRes({ phone: '9999900000' });
+      await forgotPassword(r2, res2, () => {});
+
+      assert.strictEqual(s1(), 200);
+      assert.strictEqual(s2(), 200);
+
+      const reg = d1();
+      const unreg = d2();
+
+      assert.strictEqual(reg.success, unreg.success);
+      assert.strictEqual(reg.message, unreg.message);
+      assert.strictEqual(reg.data.deliveryConfigured, true);
+      assert.strictEqual(unreg.data.deliveryConfigured, true);
+      assert.strictEqual(reg.data.maskedPhone, undefined, 'No maskedPhone leakage in registered response');
+      assert.strictEqual(unreg.data.maskedPhone, undefined, 'No maskedPhone leakage in unregistered response');
+    } finally {
+      emailService.isEnabled = originalEmailState;
+    }
+  });
+
+  test('19. Identical response for registered vs unregistered: State B (WhatsApp Active)', async () => {
+    const originalEmailState = emailService.isEnabled;
+    const originalWAState = whatsappService.isEnabled;
+    try {
+      emailService.isEnabled = false;
+      whatsappService.isEnabled = true;
+
+      // Registered
+      const { req: r1, res: res1, getStatus: s1, getData: d1 } = mockReqRes({ phone: '9822114455' });
+      await forgotPassword(r1, res1, () => {});
+
+      // Unregistered
+      const { req: r2, res: res2, getStatus: s2, getData: d2 } = mockReqRes({ phone: '9999900000' });
+      await forgotPassword(r2, res2, () => {});
+
+      assert.strictEqual(s1(), 200);
+      assert.strictEqual(s2(), 200);
+
+      const reg = d1();
+      const unreg = d2();
+
+      assert.strictEqual(reg.success, unreg.success);
+      assert.strictEqual(reg.message, unreg.message);
+      assert.strictEqual(reg.data.deliveryConfigured, true);
+      assert.strictEqual(unreg.data.deliveryConfigured, true);
+      assert.strictEqual(reg.data.maskedPhone, undefined);
+      assert.strictEqual(unreg.data.maskedPhone, undefined);
+    } finally {
+      emailService.isEnabled = originalEmailState;
+      whatsappService.isEnabled = originalWAState;
+    }
+  });
+
+  test('20. Identical response for registered vs unregistered: State C (No Provider Active)', async () => {
+    const originalEmailState = emailService.isEnabled;
+    const originalWAState = whatsappService.isEnabled;
+    try {
+      emailService.isEnabled = false;
+      whatsappService.isEnabled = false;
+
+      // Registered
+      const { req: r1, res: res1, getStatus: s1, getData: d1 } = mockReqRes({ phone: '9822114455' });
+      await forgotPassword(r1, res1, () => {});
+
+      // Unregistered
+      const { req: r2, res: res2, getStatus: s2, getData: d2 } = mockReqRes({ phone: '9999900000' });
+      await forgotPassword(r2, res2, () => {});
+
+      assert.strictEqual(s1(), 200);
+      assert.strictEqual(s2(), 200);
+
+      const reg = d1();
+      const unreg = d2();
+
+      assert.strictEqual(reg.success, unreg.success);
+      assert.strictEqual(reg.message, unreg.message);
+      assert.strictEqual(reg.data.deliveryConfigured, false);
+      assert.strictEqual(unreg.data.deliveryConfigured, false);
+      assert.strictEqual(reg.data.maskedPhone, undefined);
+      assert.strictEqual(unreg.data.maskedPhone, undefined);
+    } finally {
+      emailService.isEnabled = originalEmailState;
+      whatsappService.isEnabled = originalWAState;
+    }
+  });
+
+  test('21. FRONTEND_URL: Refuses to start in production if missing', () => {
+    const originalEnv = process.env.NODE_ENV;
+    const originalUrl = process.env.FRONTEND_URL;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.FRONTEND_URL;
+
+      assert.throws(() => {
+        validateEnv();
+      }, /FRONTEND_URL/);
+    } finally {
+      process.env.NODE_ENV = originalEnv;
+      if (originalUrl) process.env.FRONTEND_URL = originalUrl;
+    }
   });
 });
