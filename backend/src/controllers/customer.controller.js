@@ -626,6 +626,22 @@ export const ownerResetCustomerPassword = async (req, res, next) => {
 // PIXEL-FAITHFUL CUSTOMER DASHBOARD CONTROLLERS
 // ==========================================
 
+/**
+ * Helper to calculate total expected meals in a month based on subscription plan's included meals.
+ * - Lunch only: 1 meal/day (1x)
+ * - Dinner only: 1 meal/day (1x)
+ * - Lunch + Dinner: 2 meals/day (2x)
+ * - Breakfast + Lunch + Dinner: 3 meals/day (3x)
+ */
+export const calculateTotalMeals = (includedMeals, durationDays, daysInMonth = 30) => {
+  let mealsPerDay = 2;
+  if (Array.isArray(includedMeals) && includedMeals.length > 0) {
+    mealsPerDay = includedMeals.length;
+  }
+  const totalDays = durationDays || daysInMonth;
+  return totalDays * mealsPerDay;
+};
+
 // 1. GET /api/customer/dashboard (with ?month=11&year=2026 support)
 export const getCustomerDashboard = async (req, res, next) => {
   try {
@@ -711,8 +727,8 @@ export const getCustomerDashboard = async (req, res, next) => {
 
     // Plan progress calculation
     let planName = activeSub?.plan?.name || 'Lunch + Dinner plan';
-    let daysLeft = 9;
-    let progressPercent = 70;
+    let daysLeft = 0;
+    let progressPercent = 0;
     if (activeSub?.startDate && activeSub?.endDate) {
       const start = new Date(activeSub.startDate).getTime();
       const end = new Date(activeSub.endDate).getTime();
@@ -820,8 +836,12 @@ export const getCustomerDashboard = async (req, res, next) => {
       'July', 'August', 'September', 'October', 'November', 'December'
     ];
     const monthName = monthNames[targetMonth - 1];
-    const eatenCount = calendarDays.filter((d) => d.status === 'ATE').length;
-    const totalMonthMeals = (activeSub?.plan?.durationDays || daysInMonth) * 2;
+    const eatenCount = monthlyAttendances.length;
+    const mealsPerDay = (Array.isArray(activeSub?.plan?.includedMeals) && activeSub.plan.includedMeals.length > 0)
+      ? activeSub.plan.includedMeals.length
+      : 2;
+    const totalDays = activeSub?.plan?.durationDays || daysInMonth;
+    const totalMonthMeals = totalDays * mealsPerDay;
 
     return successResponse(res, 'Customer dashboard data fetched', {
       customer: {
@@ -873,7 +893,7 @@ export const getCustomerDashboard = async (req, res, next) => {
         monthName,
         year: targetYear,
         eatenCount,
-        totalMeals: totalMonthMeals || 50,
+        totalMeals: totalMonthMeals,
         todayDayNumber,
         days: calendarDays,
       },

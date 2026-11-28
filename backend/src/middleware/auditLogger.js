@@ -2,7 +2,7 @@ import prisma from '../config/db.js';
 
 export const logAudit = async (userId, action, entity, entityId, details = null, req = null) => {
   try {
-    const ipAddress = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress) : null;
+    const ipAddress = req ? (req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || null) : null;
     await prisma.auditLog.create({
       data: {
         userId,

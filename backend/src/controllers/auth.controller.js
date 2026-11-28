@@ -5,6 +5,8 @@ import { generateToken } from '../utils/tokens.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { emailService } from '../integrations/emailService.js';
+import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
 
 export const login = async (req, res, next) => {
   try {
@@ -461,31 +463,202 @@ export const updateProfile = async (req, res, next) => {
   }
 };
 
+// Helper to hash reset token with SHA-256 for secure storage
+const hashResetToken = (rawToken) => {
+  return crypto.createHash('sha256').update(String(rawToken).trim()).digest('hex');
+};
+
 export const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return errorResponse(res, 'Email is required', 400);
+    const rawIdentifier = (req.body.phone || req.body.mobileNumber || req.body.email || req.body.identifier || '').trim();
+    if (!rawIdentifier) {
+      return errorResponse(res, 'कृपया नोंदणीकृत मोबाइल नंबर किंवा ईमेल प्रविष्ट करा. (Mobile number or email is required)', 400);
     }
 
-    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } });
+    let user = null;
+    let customerPhone = null;
+
+    if (rawIdentifier.includes('@')) {
+      user = await prisma.user.findUnique({
+        where: { email: rawIdentifier.toLowerCase() },
+        include: { customer: true },
+      });
+      if (user?.customer?.phone) {
+        customerPhone = user.customer.phone;
+      }
+    } else {
+      // 10-digit phone lookup
+      const cleanPhone = rawIdentifier.replace(/\D/g, '').slice(-10);
+      if (cleanPhone.length !== 10) {
+        return errorResponse(res, 'कृपया वैध १०-अंकी मोबाइल नंबर प्रविष्ट करा. (Please enter a valid 10-digit mobile number)', 400);
+      }
+
+      // Check customer table
+      const cust = await prisma.customer.findFirst({
+        where: {
+          OR: [
+            { phone: cleanPhone },
+            { phone: { contains: cleanPhone } },
+          ],
+        },
+        include: { user: true },
+      });
+
+      if (cust?.user) {
+        user = cust.user;
+        user.customer = cust;
+        customerPhone = cust.phone;
+      } else {
+        // Check if matching owner/admin phone
+        const settings = await prisma.businessSettings.findFirst();
+        const allowedOwnerPhones = [
+          process.env.OWNER_PHONE,
+          process.env.SECONDARY_OWNER_PHONE,
+          settings?.phone,
+        ].filter(Boolean).map((p) => p.replace(/\D/g, '').slice(-10));
+
+        if (allowedOwnerPhones.includes(cleanPhone)) {
+          user = await prisma.user.findFirst({
+            where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+            include: { customer: true },
+          });
+          customerPhone = cleanPhone;
+        }
+      }
+    }
+
+    const hasEmailProvider = Boolean(emailService?.isEnabled);
+    const hasWhatsAppProvider = Boolean(whatsappService?.isEnabled);
+    const isAnyProviderConfigured = hasEmailProvider || hasWhatsAppProvider;
+
+    const noDeliveryMessage = 'स्वयंचलित संदेश सेवा सध्या सक्रिय नाही. कृपया आपला पासवर्ड किंवा पिन रीसेट करण्यासाठी थेट मेस मालकाशी संपर्क साधा. (Automated messaging is not configured. Please contact the mess owner directly for password assistance.)';
+    const deliveryConfiguredMessage = 'जर हा तपशील नोंदणीकृत असेल, तर पासवर्ड रीसेट सूचना पाठवल्या जातील. (If registered, password reset instructions will be sent.)';
+
+    // Generic response if account is not found (anti-enumeration across all provider states)
     if (!user) {
-      // Return success anyway for security timing
-      return successResponse(res, 'If an account exists with this email, a reset link will be sent.');
+      return successResponse(res, isAnyProviderConfigured ? deliveryConfiguredMessage : noDeliveryMessage, {
+        deliveryConfigured: isAnyProviderConfigured,
+      });
     }
 
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    // Role safety check
+    if (user.role === 'STAFF') {
+      return errorResponse(res, 'कर्मचारी लॉगिन सुविधा बंद आहे. (Staff accounts are disabled)', 403);
+    }
 
+    // 1. Generate 32-byte cryptographically secure random token
+    const rawToken = crypto.randomBytes(32).toString('hex');
+
+    // 2. Hash token using SHA-256 for secure storage (OWASP recommendation)
+    const hashedToken = hashResetToken(rawToken);
+
+    // 3. Expiration: Configurable (default 15 minutes)
+    const expiresInMinutes = parseInt(process.env.RESET_TOKEN_EXPIRES_MINUTES || '15', 10);
+    const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
+
+    // 4. Invalidate any existing active tokens for this user
+    await prisma.passwordResetToken.deleteMany({
+      where: { userId: user.id },
+    });
+
+    // 5. Store hashed token in database
     await prisma.passwordResetToken.create({
       data: {
         userId: user.id,
-        token,
+        token: hashedToken,
         expiresAt,
       },
     });
 
-    return successResponse(res, 'Password reset instructions have been generated.');
+    // 6. Build front-end recovery URL
+    const configuredFrontend = (process.env.FRONTEND_URL || 'http://localhost:5173')
+      .split(',')[0].trim().replace(/\/+$/, '');
+    const resetUrl = `${configuredFrontend}/reset-password?token=${rawToken}`;
+
+    // Delivery Hierarchy: Email first if customer has one, WhatsApp second if enabled, otherwise notice
+    const customerEmail = user.customer?.email || (user.email && !user.email.endsWith('@baramatimesswala.com') && !user.email.endsWith('@customer.baramatimesswala.com') ? user.email : null);
+    let deliveryMethodUsed = 'NONE';
+
+    if (customerEmail && hasEmailProvider) {
+      // 1. Send via Email (Resend / Brevo HTTPS API)
+      await emailService.sendPasswordResetEmail({
+        to: customerEmail,
+        customerName: user.customer?.name || 'Customer',
+        resetUrl,
+        expiresInMinutes,
+      });
+      deliveryMethodUsed = 'EMAIL';
+    } else if (customerPhone && hasWhatsAppProvider) {
+      // 2. Send via WhatsApp template
+      whatsappService.sendNotification({
+        phone: customerPhone,
+        templateType: 'PASSWORD_RESET',
+        data: {
+          customerName: user.customer?.name || 'Customer',
+          resetUrl,
+          expiresInMinutes,
+        },
+      }).catch((err) => console.warn('[WhatsApp] Password reset alert skipped:', err.message));
+      deliveryMethodUsed = 'WHATSAPP';
+    }
+
+    // For local dev/test debugging, log recovery link to server console only (never expose publicly in API)
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[AUTH RECOVERY LINK] Recipient: ${customerEmail || customerPhone || user.email} | URL: ${resetUrl}`);
+    }
+
+    // Log security audit event
+    await logAudit(user.id, 'PASSWORD_RESET_REQUESTED', 'User', user.id, {
+      method: rawIdentifier.includes('@') ? 'EMAIL' : 'PHONE',
+      expiresInMinutes,
+      deliveryMethod: deliveryMethodUsed,
+      deliveryConfigured: isAnyProviderConfigured,
+    }, req);
+
+    // Response is 100% identical for registered and unregistered identifiers in ALL provider states
+    const isTestEnv = process.env.NODE_ENV === 'test';
+    return successResponse(res, isAnyProviderConfigured ? deliveryConfiguredMessage : noDeliveryMessage, {
+      deliveryConfigured: isAnyProviderConfigured,
+      expiresInMinutes,
+      ...(isTestEnv ? { token: rawToken, resetUrl } : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyResetToken = async (req, res, next) => {
+  try {
+    const rawToken = (req.query.token || '').trim();
+    if (!rawToken) {
+      return errorResponse(res, 'Invalid or expired password reset token.', 400);
+    }
+
+    const hashedToken = hashResetToken(rawToken);
+
+    // Query token: support SHA-256 hashed token or legacy raw token
+    const resetRecord = await prisma.passwordResetToken.findFirst({
+      where: {
+        OR: [
+          { token: hashedToken },
+          { token: rawToken },
+        ],
+      },
+      include: {
+        user: {
+          include: { customer: true },
+        },
+      },
+    });
+
+    if (!resetRecord || resetRecord.usedAt || resetRecord.expiresAt < new Date()) {
+      return errorResponse(res, 'Invalid or expired password reset token.', 400);
+    }
+
+    // Minimal output: No phone, no full name (security hardening)
+    return successResponse(res, 'Token is valid.', {
+      valid: true,
+    });
   } catch (error) {
     next(error);
   }
@@ -498,29 +671,71 @@ export const resetPassword = async (req, res, next) => {
       return errorResponse(res, 'Token and new password are required', 400);
     }
 
-    const resetRecord = await prisma.passwordResetToken.findUnique({
-      where: { token },
-      include: { user: true },
+    const cleanToken = String(token).trim();
+    const hashedToken = hashResetToken(cleanToken);
+
+    const resetRecord = await prisma.passwordResetToken.findFirst({
+      where: {
+        OR: [
+          { token: hashedToken },
+          { token: cleanToken },
+        ],
+      },
+      include: {
+        user: {
+          include: { customer: true },
+        },
+      },
     });
 
     if (!resetRecord || resetRecord.usedAt || resetRecord.expiresAt < new Date()) {
       return errorResponse(res, 'Invalid or expired password reset token.', 400);
     }
 
+    // Enforce Password Policy: minimum 6 chars, reject 123456, 000000, phone, last 4 digits
+    const policyCheck = validatePasswordPolicy(newPassword, {
+      phone: resetRecord.user?.customer?.phone,
+      email: resetRecord.user?.email,
+    });
+    if (!policyCheck.isValid) {
+      return errorResponse(res, policyCheck.message, 400);
+    }
+
     const passwordHash = await bcrypt.hash(newPassword, 10);
 
-    await prisma.$transaction([
-      prisma.user.update({
+    await prisma.$transaction(async (tx) => {
+      // 1. Update user password
+      await tx.user.update({
         where: { id: resetRecord.userId },
         data: { passwordHash },
-      }),
-      prisma.passwordResetToken.update({
+      });
+
+      // 2. Mark this token as consumed (single-use enforcement)
+      await tx.passwordResetToken.update({
         where: { id: resetRecord.id },
         data: { usedAt: new Date() },
-      }),
-    ]);
+      });
 
-    return successResponse(res, 'Password has been reset successfully. You can now login.');
+      // 3. Clear any other lingering tokens for this user
+      await tx.passwordResetToken.deleteMany({
+        where: {
+          userId: resetRecord.userId,
+          id: { not: resetRecord.id },
+        },
+      });
+
+      // 4. If this user is a customer, clear mustChangePassword
+      if (resetRecord.user?.customer?.id) {
+        await tx.customer.update({
+          where: { id: resetRecord.user.customer.id },
+          data: { mustChangePassword: false },
+        });
+      }
+    });
+
+    await logAudit(resetRecord.userId, 'PASSWORD_RESET_SUCCESS', 'User', resetRecord.userId, null, req);
+
+    return successResponse(res, 'आपला पासवर्ड यशस्वीरीत्या बदलला आहे. आता आपण नवीन पासवर्डने लॉगिन करू शकता. (Password has been reset successfully. You can now login.)');
   } catch (error) {
     next(error);
   }

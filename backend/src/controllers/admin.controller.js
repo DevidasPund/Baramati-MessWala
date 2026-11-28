@@ -1,7 +1,10 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import prisma from '../config/db.js';
-import { successResponse } from '../utils/response.js';
+import { successResponse, errorResponse } from '../utils/response.js';
 import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
 import { performDatabaseBackup } from '../utils/backupService.js';
+import { logAudit } from '../middleware/auditLogger.js';
 
 export const getDashboardStats = async (req, res, next) => {
   try {
@@ -590,6 +593,76 @@ export const getDailyRationPlanner = async (req, res, next) => {
         totalMeals: totalDayMeals,
         totalIngredients: calcIngredients(totalDayMeals),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Admin Reset Customer PIN: POST /api/admin/customers/:id/reset-pin
+ * - Generates cryptographically secure random 6-digit temporary PIN
+ * - Returned ONCE to the admin in the API response (to give to customer)
+ * - Stores ONLY the bcrypt hash in user.passwordHash (never plaintext)
+ * - Sets mustChangePassword = true on Customer
+ * - Clears any existing password reset tokens
+ * - Logs audit log with admin ID
+ */
+export const adminResetCustomerPin = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const customer = await prisma.customer.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+
+    if (!customer || !customer.user) {
+      return errorResponse(res, 'Customer or associated user account not found.', 404);
+    }
+
+    // Generate cryptographically random 6-digit temporary PIN
+    const temporaryPin = crypto.randomInt(100000, 999999).toString();
+    const passwordHash = await bcrypt.hash(temporaryPin, 10);
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Update user passwordHash
+      await tx.user.update({
+        where: { id: customer.user.id },
+        data: { passwordHash },
+      });
+
+      // 2. Set mustChangePassword = true
+      await tx.customer.update({
+        where: { id: customer.id },
+        data: { mustChangePassword: true },
+      });
+
+      // 3. Clear any active reset tokens
+      await tx.passwordResetToken.deleteMany({
+        where: { userId: customer.user.id },
+      });
+    });
+
+    await logAudit(
+      req.user.id,
+      'ADMIN_RESET_PIN',
+      'Customer',
+      customer.id,
+      {
+        customerCode: customer.customerCode,
+        customerPhone: customer.phone,
+        temporaryPinGenerated: true,
+      },
+      req
+    );
+
+    return successResponse(res, 'तात्पुरता ६-अंकी पिन तयार करण्यात आला आहे. हा पिन फक्त एकदाच दाखवला जाईल.', {
+      temporaryPin,
+      customerName: customer.name,
+      customerCode: customer.customerCode,
+      customerPhone: customer.phone,
+      mustChangePassword: true,
     });
   } catch (error) {
     next(error);

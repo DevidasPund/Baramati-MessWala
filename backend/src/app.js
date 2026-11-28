@@ -94,6 +94,7 @@ const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes window
   max: 5, // Strictly 5 failed attempts per window per IP+phone
   skipSuccessfulRequests: true,
+  validate: false,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
@@ -117,6 +118,7 @@ const phoneAuthLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour window
   max: 20, // 20 failed attempts per hour keyed strictly by phone
   skipSuccessfulRequests: true,
+  validate: false,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {

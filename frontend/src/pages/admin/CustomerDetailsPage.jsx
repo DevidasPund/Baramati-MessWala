@@ -18,6 +18,9 @@ import {
   CheckCircle2,
   AlertCircle,
   FileText,
+  KeyRound,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
@@ -28,6 +31,20 @@ export const CustomerDetailsPage = () => {
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('attendance');
+  const [pinModal, setPinModal] = useState({ open: false, pin: '', copied: false });
+
+  const handleResetPin = async () => {
+    if (!window.confirm(`${customer?.name} चा पासवर्ड/पिन रीसेट करायचा आहे का? नवीन तात्पुरता ६-अंकी पिन तयार होईल.`)) return;
+    try {
+      const res = await api.post(`/admin/customers/${id}/reset-pin`);
+      if (res?.data?.temporaryPin) {
+        setPinModal({ open: true, pin: res.data.temporaryPin, copied: false });
+        toast.success('नवीन तात्पुरता पिन तयार केला!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'पिन रीसेट करताना त्रुटी आली');
+    }
+  };
 
   const fetchCustomer = async () => {
     try {
@@ -118,6 +135,14 @@ export const CustomerDetailsPage = () => {
                 <p className="text-xs font-mono font-bold text-blue-600 mt-0.5">{customer.customerCode}</p>
               </div>
             </div>
+
+            <button
+              onClick={handleResetPin}
+              className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-[#D70D2E] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors border border-rose-200 shadow-xs cursor-pointer shrink-0"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>पिन रीसेट करा</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -437,6 +462,57 @@ export const CustomerDetailsPage = () => {
           )}
         </div>
       </div>
+
+      {/* Admin Temporary PIN Modal */}
+      {pinModal.open && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-slate-200 text-center">
+            <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto text-amber-600 border border-amber-200">
+              <KeyRound className="w-6 h-6" />
+            </div>
+
+            <div>
+              <h3 className="font-extrabold text-base text-slate-900">
+                नवीन तात्पुरता पिन (Temporary PIN)
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                हा पिन फक्त एकदाच दाखवला जाईल. कृपया हा पिन ग्राहकाला द्या.
+              </p>
+            </div>
+
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-center gap-3">
+              <span className="text-3xl font-mono font-black tracking-widest text-[#D70D2E]">
+                {pinModal.pin}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(pinModal.pin);
+                  setPinModal({ ...pinModal, copied: true });
+                  toast.success('पिन क्लिपबोर्डवर कॉपी केला!');
+                  setTimeout(() => setPinModal((prev) => ({ ...prev, copied: false })), 2000);
+                }}
+                className="p-2 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 transition-colors shadow-xs cursor-pointer"
+                title="पिन कॉपी करा"
+              >
+                {pinModal.copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
+
+            <div className="p-3 bg-amber-50 rounded-xl text-left border border-amber-200 text-[11px] text-amber-800 space-y-1">
+              <div className="font-bold">⚠️ महत्त्वाची सूचना:</div>
+              <div>ग्राहक जेव्हा पहिल्यांदा या पिनने लॉगिन करेल, तेव्हा सिस्टीम त्याला त्वरित नवीन सुरक्षित पासवर्ड सेट करण्यास सांगेल.</div>
+            </div>
+
+            <button
+              onClick={() => setPinModal({ open: false, pin: '', copied: false })}
+              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              पूर्ण झाले (Done)
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

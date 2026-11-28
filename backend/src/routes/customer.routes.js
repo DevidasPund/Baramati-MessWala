@@ -17,6 +17,7 @@ import {
   manualVerifyPhone,
   ownerResetCustomerPassword,
 } from '../controllers/customer.controller.js';
+import { adminResetCustomerPin } from '../controllers/admin.controller.js';
 import { authenticate, authorize, verifyCustomerOwnership } from '../middleware/auth.js';
 
 const router = Router();
@@ -41,5 +42,6 @@ router.post('/:id/regenerate-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN
 router.put('/:id/verify-status', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), verifyCustomerStatus);
 router.post('/:id/manual-verify-phone', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), manualVerifyPhone);
 router.post('/:id/reset-password', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), ownerResetCustomerPassword);
+router.post('/:id/reset-pin', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), adminResetCustomerPin);
 
 export default router;

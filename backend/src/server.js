@@ -21,6 +21,7 @@ const server = app.listen(PORT, () => {
   console.log(`====================================================`);
   console.log(`MessMate Server – Baramati Messwala Backend Running!`);
   console.log(`Port: ${PORT} | Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:5173'}`);
   console.log(`Database Host: ${dbHost}`);
   console.log(`Developer: Devidas Pund`);
   console.log(`API URL: http://localhost:${PORT}/api/health`);

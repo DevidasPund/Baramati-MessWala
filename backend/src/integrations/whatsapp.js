@@ -40,6 +40,9 @@ export class WhatsAppService {
       case 'ANNOUNCEMENT':
         return `📢 *Important Notice* - ${messName}\n\n${data.announcementTitle}\n\n${data.message}\n\n- Baramati Messwala Management`;
 
+      case 'PASSWORD_RESET':
+        return `🔐 *पासवर्ड रीसेट लिंक (Password Reset)* - ${messName}\n\nनमस्कार ${data.customerName},\nआपल्या खात्याचा पासवर्ड/पिन रीसेट करण्यासाठी खालील लिंकवर क्लिक करा:\n\n🔗 ${data.resetUrl}\n\n⏰ ही लिंक ${data.expiresInMinutes || 15} मिनिटांसाठी वैध आहे. जर ही विनंती आपण केली नसेल तर या मेसेजकडे दुर्लक्ष करा.`;
+
       case 'MENU_UPDATE':
         return `🍽️ *Today's Special Menu* - ${messName}\n\n${data.mealType}: *${data.title}*\nDishes: ${Array.isArray(data.items) ? data.items.join(', ') : data.items}\n\nEnjoy hot & fresh meals at Baramati Messwala!`;
 
@@ -69,12 +72,45 @@ export class WhatsAppService {
         }
 
         const url = `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`;
-        const payload = {
-          messaging_product: 'whatsapp',
-          to: formattedPhone,
-          type: 'text',
-          text: { preview_url: false, body: messageText },
-        };
+        const resetTokenOnly = (data?.resetUrl || '').split('token=')[1] || '';
+        const templateName = process.env.WHATSAPP_RESET_TEMPLATE || 'messmate_password_reset';
+
+        // Meta WhatsApp Cloud API requires pre-approved template calls for business-initiated notifications
+        const payload = templateType === 'PASSWORD_RESET'
+          ? {
+              messaging_product: 'whatsapp',
+              to: formattedPhone,
+              type: 'template',
+              template: {
+                name: templateName,
+                language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'mr' },
+                components: [
+                  {
+                    type: 'body',
+                    parameters: [
+                      { type: 'text', text: data?.customerName || 'Customer' },
+                      { type: 'text', text: String(data?.expiresInMinutes || 15) },
+                    ],
+                  },
+                  ...(resetTokenOnly
+                    ? [
+                        {
+                          type: 'button',
+                          sub_type: 'url',
+                          index: '0',
+                          parameters: [{ type: 'text', text: resetTokenOnly }],
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            }
+          : {
+              messaging_product: 'whatsapp',
+              to: formattedPhone,
+              type: 'text',
+              text: { preview_url: false, body: messageText },
+            };
 
         const res = await axios.post(url, payload, {
           headers: {

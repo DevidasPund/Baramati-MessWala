@@ -10,7 +10,10 @@ const envSchema = z.object({
   DIRECT_URL: z.string().optional(),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  FRONTEND_URL: z.string().default('http://localhost:5173'),
+  FRONTEND_URL: z.string().optional(),
+  EMAIL_PROVIDER: z.enum(['resend', 'brevo']).default('resend'),
+  EMAIL_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
   SUPABASE_URL: z.string().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -38,6 +41,14 @@ export const validateEnv = () => {
   }
 
   const envData = result.data;
+
+  // Refuse to start in production if FRONTEND_URL is missing
+  if (envData.NODE_ENV === 'production' && (!process.env.FRONTEND_URL || !process.env.FRONTEND_URL.trim())) {
+    console.error('\n❌ FATAL CONFIGURATION ERROR:');
+    console.error('FRONTEND_URL is mandatory in production environment.');
+    console.error('Refusing to start without a valid FRONTEND_URL environment variable.\n');
+    throw new Error('FRONTEND_URL is required in production environment.');
+  }
   const isStaging = envData.NODE_ENV === 'staging' || process.env.APP_ENV === 'staging';
   if (isStaging && envData.DATABASE_URL) {
     let dbHost = '';

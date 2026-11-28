@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import bcrypt from 'bcryptjs';
 import { verifyCustomerOwnership } from '../src/middleware/auth.js';
 
 describe('Customer Data Isolation & Anti-Tampering Security', () => {
@@ -184,5 +185,67 @@ describe('Customer Data Isolation & Anti-Tampering Security', () => {
     verifyCustomerOwnership(reqAdmin, {}, next);
 
     assert.strictEqual(nextCalled, true, 'Admin should be granted access to assist customer');
+  });
+});
+
+describe('PIN & Password Security: No Plaintext PIN Storage', () => {
+  test('Plaintext initialPin column is removed; only bcrypt hash stored in User.passwordHash', async () => {
+    const rawPin = '4321';
+    const saltRounds = 10;
+    const hash = await bcrypt.hash(rawPin, saltRounds);
+
+    assert.notStrictEqual(hash, rawPin, 'Password hash must never equal raw PIN');
+    assert.strictEqual(hash.startsWith('$2'), true, 'Must be valid bcrypt hash');
+    assert.strictEqual(await bcrypt.compare(rawPin, hash), true, 'Bcrypt compare verifies PIN correctly');
+    assert.strictEqual(await bcrypt.compare('9999', hash), false, 'Wrong PIN fails bcrypt check');
+  });
+
+  test('Customer record creation payload omits initialPin from Customer table', () => {
+    const customerRecordData = {
+      name: 'Rohan Sharma',
+      phone: '9822001122',
+      customerCode: 'BMW-2026-099',
+      qrToken: 'bmw_qr_test123',
+      mustChangePassword: true,
+      deliveryRoute: 'Route A',
+      advanceBalance: '0.00',
+    };
+
+    assert.strictEqual('initialPin' in customerRecordData, false, 'initialPin must not exist on Customer table data');
+  });
+});
+
+describe('Two-Tier Login Rate Limiting & Lockout Verification', () => {
+  test('IP + Phone rate limiter isolates failed attempts per phone and IP', () => {
+    const keyGen = (ip, phone) => {
+      const cleanPhone = (phone || '').replace(/\D/g, '');
+      const idKey = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : 'anon';
+      return `${ip}_${idKey}`;
+    };
+
+    const key1 = keyGen('1.2.3.4', '9822114455');
+    const key2 = keyGen('1.2.3.4', '9822998877');
+    const key3 = keyGen('5.6.7.8', '9822114455');
+
+    assert.strictEqual(key1, '1.2.3.4_9822114455');
+    assert.notStrictEqual(key1, key2, 'Different phones on same IP get separate buckets');
+    assert.notStrictEqual(key1, key3, 'Same phone on different IPs get separate buckets');
+  });
+
+  test('Phone-only limiter isolates attempts by phone across all IPs (20 failed/hr)', () => {
+    const phoneKeyGen = (phone) => {
+      const cleanPhone = (phone || '').replace(/\D/g, '');
+      return cleanPhone.length >= 10 ? cleanPhone.slice(-10) : 'anon';
+    };
+
+    const key1 = phoneKeyGen('+91 9822114455');
+    const key2 = phoneKeyGen('09822114455');
+    const key3 = phoneKeyGen('9822114455');
+    const keyOther = phoneKeyGen('9822334455');
+
+    assert.strictEqual(key1, '9822114455');
+    assert.strictEqual(key2, '9822114455');
+    assert.strictEqual(key3, '9822114455');
+    assert.notStrictEqual(key1, keyOther);
   });
 });

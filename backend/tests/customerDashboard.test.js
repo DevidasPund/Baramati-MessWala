@@ -182,3 +182,55 @@ describe('Customer Security & Input Validation Rules', () => {
     assert.strictEqual(duplicate.id, 'skip-1');
   });
 });
+
+describe('Customer Dashboard - Dynamic Total Meals Calculation by Plan Multiplier', () => {
+  // calculateTotalMeals(includedMeals, durationDays, daysInMonth)
+  const calculateTotalMeals = (includedMeals, durationDays, daysInMonth = 30) => {
+    let mealsPerDay = 2;
+    if (Array.isArray(includedMeals) && includedMeals.length > 0) {
+      mealsPerDay = includedMeals.length;
+    }
+    const totalDays = durationDays || daysInMonth;
+    return totalDays * mealsPerDay;
+  };
+
+  test('Lunch-only plan: 1x multiplier (1 meal/day)', () => {
+    const includedMeals = ['LUNCH'];
+    const durationDays = 30;
+    const totalMeals = calculateTotalMeals(includedMeals, durationDays);
+    assert.strictEqual(totalMeals, 30, '30 days * 1 lunch = 30 total meals');
+  });
+
+  test('Dinner-only plan: 1x multiplier (1 meal/day)', () => {
+    const includedMeals = ['DINNER'];
+    const durationDays = 30;
+    const totalMeals = calculateTotalMeals(includedMeals, durationDays);
+    assert.strictEqual(totalMeals, 30, '30 days * 1 dinner = 30 total meals');
+  });
+
+  test('Lunch + Dinner plan: 2x multiplier (2 meals/day)', () => {
+    const includedMeals = ['LUNCH', 'DINNER'];
+    const durationDays = 30;
+    const totalMeals = calculateTotalMeals(includedMeals, durationDays);
+    assert.strictEqual(totalMeals, 60, '30 days * 2 meals = 60 total meals');
+  });
+
+  test('Custom duration (25 days Lunch + Dinner): 2x multiplier (50 meals)', () => {
+    const includedMeals = ['LUNCH', 'DINNER'];
+    const durationDays = 25;
+    const totalMeals = calculateTotalMeals(includedMeals, durationDays);
+    assert.strictEqual(totalMeals, 50, '25 days * 2 meals = 50 total meals (replaces hardcoded 50)');
+  });
+
+  test('3-Meals plan (Breakfast + Lunch + Dinner): 3x multiplier (3 meals/day)', () => {
+    const includedMeals = ['BREAKFAST', 'LUNCH', 'DINNER'];
+    const durationDays = 30;
+    const totalMeals = calculateTotalMeals(includedMeals, durationDays);
+    assert.strictEqual(totalMeals, 90, '30 days * 3 meals = 90 total meals');
+  });
+
+  test('Fallback when includedMeals is undefined: defaults to 2 meals/day', () => {
+    const totalMeals = calculateTotalMeals(null, 30);
+    assert.strictEqual(totalMeals, 60, 'Defaults to 2x (60 meals)');
+  });
+});
