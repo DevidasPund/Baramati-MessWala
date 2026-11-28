@@ -1,5 +1,5 @@
 // MessMate Progressive Web App Service Worker
-const CACHE_NAME = 'messmate-v2';
+const CACHE_NAME = 'messmate-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
