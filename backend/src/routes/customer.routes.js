@@ -22,14 +22,14 @@ import { authenticate, authorize, verifyCustomerOwnership } from '../middleware/
 const router = Router();
 
 // Canonical Pixel-Faithful Customer Dashboard routes
-router.get('/dashboard', authenticate, getCustomerDashboard);
-router.get('/me/dashboard', authenticate, getCustomerDashboard); // Aliased canonical handler
-router.get('/my/dashboard', authenticate, getCustomerDashboard); // Aliased canonical handler
-router.get('/day/:date', authenticate, getDayDetails);
-router.post('/skip', authenticate, skipMealCustomer);
-router.post('/extra', authenticate, requestExtraCustomer);
-router.post('/feedback', authenticate, submitFeedbackCustomer);
-router.get('/bills/:month', authenticate, getCustomerBillByMonth);
+router.get('/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashboard);
+router.get('/me/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashboard); // Aliased canonical handler
+router.get('/my/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashboard); // Aliased canonical handler
+router.get('/day/:date', authenticate, verifyCustomerOwnership, getDayDetails);
+router.post('/skip', authenticate, verifyCustomerOwnership, skipMealCustomer);
+router.post('/extra', authenticate, verifyCustomerOwnership, requestExtraCustomer);
+router.post('/feedback', authenticate, verifyCustomerOwnership, submitFeedbackCustomer);
+router.get('/bills/:month', authenticate, verifyCustomerOwnership, getCustomerBillByMonth);
 router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getCustomers);
 router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), createCustomer);
 router.get('/:id', authenticate, verifyCustomerOwnership, getCustomerById);

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
-    "build": "prisma generate && prisma migrate deploy",
+    "build": "prisma generate",
     "test": "node --test tests/billingMath.test.js tests/customerDashboard.test.js tests/customerIsolation.test.js",
     "test:billing": "node --test tests/billingMath.test.js",
     "test:customer": "node --test tests/customerDashboard.test.js",

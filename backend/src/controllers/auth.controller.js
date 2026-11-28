@@ -115,13 +115,7 @@ export const login = async (req, res, next) => {
       }
     }
 
-    let isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      // Fallback: Check if matches customer's initialPin while mustChangePassword is true
-      if (user.customer?.initialPin && user.customer.mustChangePassword && String(password).trim() === user.customer.initialPin) {
-        isMatch = true;
-      }
-    }
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
       return errorResponse(res, 'Invalid email or password.', 401);
@@ -139,7 +133,6 @@ export const login = async (req, res, next) => {
       const cleanPhoneDigits = (user.customer.phone || '').replace(/[^0-9]/g, '').slice(-10);
       mustChangePassword = Boolean(
         user.customer.mustChangePassword ||
-        (user.customer.initialPin && (await bcrypt.compare(user.customer.initialPin, user.passwordHash))) ||
         (cleanPhoneDigits && (await bcrypt.compare(cleanPhoneDigits, user.passwordHash)))
       );
     }

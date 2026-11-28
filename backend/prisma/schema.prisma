@@ -192,7 +192,6 @@ model Customer {
   notes            String?
   advanceBalance   Decimal         @default(0.00) @db.Decimal(10, 2)
   deliveryRoute    String?
-  initialPin       String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 

@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Utensils, CheckCircle2, QrCode, ShieldCheck, Sparkles, 
-  ArrowRight, Star, Clock, ChefHat, Calendar, 
-  PhoneCall, Instagram, LogIn, Award, MapPin, Globe, Loader2 
+import {
+  Utensils, CheckCircle2, QrCode, ShieldCheck,
+  ArrowRight, ChefHat, Calendar,
+  PhoneCall, Instagram, LogIn, Award, Loader2
 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 
 export const HomePage = () => {
-  const { lang, toggleLang, isMarathi } = useLanguage();
+  const { isMarathi } = useLanguage();
   const [todayMenu, setTodayMenu] = useState([]);
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,23 +22,21 @@ export const HomePage = () => {
       const utcHours = now.getUTCHours();
       const utcMinutes = now.getUTCMinutes();
       const istTotalMinutes = (utcHours * 60 + utcMinutes + 330) % 1440; // 5:30 offset
-      const istHours = Math.floor(istTotalMinutes / 60);
-      const istMins = istTotalMinutes % 60;
 
       // Lunch window: 12:00 - 15:00 IST (720 to 900 mins)
       if (istTotalMinutes >= 720 && istTotalMinutes <= 900) {
         setServiceStatus(isMarathi ? '🟢 आता गरम दुपारचा डबा सुरू आहे (१२ ते ३)' : '🟢 Lunch Service Active (12 PM - 3 PM)');
-      } 
+      }
       // Dinner window: 19:30 - 22:30 IST (1170 to 1350 mins)
       else if (istTotalMinutes >= 1170 && istTotalMinutes <= 1350) {
         setServiceStatus(isMarathi ? '🟢 आता रात्रीचा डबा सुरू आहे (७:३० ते १०:३०)' : '🟢 Dinner Service Active (7:30 PM - 10:30 PM)');
-      } 
+      }
       else if (istTotalMinutes < 720) {
         setServiceStatus(isMarathi ? '⏰ पुढची सेवा: दुपार १२:०० वाजता' : '⏰ Next Service: Lunch at 12:00 PM');
-      } 
+      }
       else if (istTotalMinutes > 900 && istTotalMinutes < 1170) {
         setServiceStatus(isMarathi ? '⏰ पुढची सेवा: रात्री ७:३० वाजता' : '⏰ Next Service: Dinner at 7:30 PM');
-      } 
+      }
       else {
         setServiceStatus(isMarathi ? '⏰ उद्या सकाळी स्वयंपाक सुरू होईल' : '⏰ Service Resumes Tomorrow Morning');
       }
@@ -88,40 +86,22 @@ export const HomePage = () => {
   };
 
   return (
-    <div className="space-y-12 sm:space-y-20 pb-20 dark:bg-slate-950 font-sans transition-colors overflow-x-hidden w-full max-w-full">
+    <div className="space-y-12 sm:space-y-20 pb-20 bg-[#fff8ec] dark:bg-slate-950 font-sans transition-colors overflow-x-hidden w-full max-w-full">
       {/* ========================================================
           HERO SECTION: Signboard Red (#d6112b) + Yellow (#ffc933)
-          Mobile-first optimized: 360px, 390px, 412px fits fold
+          Light cream page background, no dark overlay or watermark
          ======================================================== */}
-      <section 
-        className="relative overflow-hidden pt-4 pb-8 sm:pt-10 sm:pb-20 border-b border-slate-200 dark:border-slate-800 bg-slate-950 text-white"
-        style={{
-          backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.90), rgba(15, 23, 42, 0.96)), url('/images/dabewala-poster.jpg')`,
-          backgroundPosition: 'center top',
-          backgroundSize: 'cover',
-          backgroundRepeat: 'no-repeat',
-        }}
-      >
+      <section className="relative overflow-hidden pt-4 pb-8 sm:pt-10 sm:pb-20 border-b border-amber-200 dark:border-slate-800 bg-[#fff8ec] dark:bg-slate-950 text-white">
         <div className="max-w-5xl mx-auto px-2.5 sm:px-6 lg:px-8 relative z-10 w-full">
           {/* Main Red Signboard Hero Box */}
           <div className="mx-auto w-full max-w-4xl bg-signboard-red text-white rounded-2xl sm:rounded-3xl p-3.5 min-[380px]:p-5 sm:p-10 shadow-2xl border-2 min-[380px]:border-4 border-signboard-yellow text-center space-y-3 sm:space-y-5 relative overflow-hidden box-border">
-            
-            {/* Top Row: Branch Badge + Language Toggle */}
-            <div className="flex items-center justify-between gap-2 max-w-md mx-auto">
+
+            {/* Top Row: Branch Badge (language toggle lives in the header only) */}
+            <div className="flex items-center justify-center max-w-md mx-auto">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-signboard-yellow text-slate-950 font-black text-[10px] min-[380px]:text-xs uppercase tracking-wider shadow-sm">
                 <Award className="w-3.5 h-3.5 text-signboard-red fill-signboard-red shrink-0" />
                 <span>{isMarathi ? 'शाखा नं. १९ | बारामती' : 'Branch No. 19 | Baramati'}</span>
               </div>
-
-              {/* Marathi / English Switcher */}
-              <button
-                onClick={toggleLang}
-                title={isMarathi ? 'Switch to English' : 'मराठीमध्ये बदला'}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/80 hover:bg-slate-950 text-signboard-yellow font-bold text-[11px] border border-signboard-yellow/50 transition-colors cursor-pointer"
-              >
-                <Globe className="w-3 h-3" />
-                <span>{isMarathi ? 'English' : 'मराठी'}</span>
-              </button>
             </div>
 
             {/* Main Brand Title */}
@@ -134,19 +114,19 @@ export const HomePage = () => {
               {isMarathi ? '"मोजकेच पण, चांगलं जेवण..."' : '"Select, but Quality Food..."'}
             </div>
 
-            {/* Dynamic Live Service Status (Replaces hardcoded static badge) */}
+            {/* Dynamic Live Service Status */}
             <div className="inline-block bg-slate-950/70 border border-signboard-yellow/40 rounded-full px-3 py-1 text-[11px] min-[380px]:text-xs font-semibold text-white/95">
               {serviceStatus}
             </div>
 
             {/* Description - Compact on mobile */}
-            <p className="text-xs min-[380px]:text-sm sm:text-base text-red-50 max-w-xl mx-auto font-medium leading-relaxed">
-              {isMarathi 
+            <p className="text-xs min-[380px]:text-sm sm:text-base text-white max-w-xl mx-auto font-medium leading-relaxed">
+              {isMarathi
                 ? 'घरपोच रुचकर डबा व स्वच्छ मेस व्यवस्था. विद्यार्थ्यांना व नोकरदारांना वेळेवर गरम जेवण, स्मार्ट QR हजेरी आणि पारदर्शक बिलिंग!'
                 : 'Doorstep hot tiffin delivery & hygienic mess service. Wholesome meals for students and professionals with instant QR attendance and easy billing.'}
             </p>
 
-            {/* 3 Prominent Large-Target CTAs - Grid of 3 side-by-side ensuring headline & all buttons fit above the fold at 360px-412px */}
+            {/* 3 Prominent Large-Target CTAs */}
             <div className="pt-2 grid grid-cols-3 gap-1.5 sm:gap-3 max-w-xl mx-auto w-full">
               {/* WhatsApp Button */}
               <a
@@ -180,21 +160,21 @@ export const HomePage = () => {
               </Link>
             </div>
 
-            {/* Quick Feature Highlights in Signboard */}
-            <div className="pt-3 border-t border-red-700/60 grid grid-cols-3 gap-1.5 min-[380px]:gap-2 text-center text-white">
+            {/* Quick Feature Highlights in Signboard (high contrast) */}
+            <div className="pt-3 border-t border-white/30 grid grid-cols-3 gap-1.5 min-[380px]:gap-2 text-center">
               <div>
                 <div className="text-sm min-[380px]:text-base sm:text-xl font-black text-signboard-yellow">
                   {isMarathi ? '१००% ताजे' : '100% Fresh'}
                 </div>
-                <div className="text-[10px] min-[380px]:text-[11px] text-red-100">
+                <div className="text-xs text-white">
                   {isMarathi ? 'घरगुती मसाले' : 'Homestyle Taste'}
                 </div>
               </div>
               <div>
-                <div className="text-sm min-[380px]:text-base sm:text-xl font-black text-white">
+                <div className="text-sm min-[380px]:text-base sm:text-xl font-black text-signboard-yellow">
                   {isMarathi ? 'वेळेवर डबा' : 'On-Time'}
                 </div>
-                <div className="text-[10px] min-[380px]:text-[11px] text-red-100">
+                <div className="text-xs text-white">
                   {isMarathi ? 'हॉस्टेल डिलिव्हरी' : 'Room Delivery'}
                 </div>
               </div>
@@ -202,7 +182,7 @@ export const HomePage = () => {
                 <div className="text-sm min-[380px]:text-base sm:text-xl font-black text-signboard-yellow">
                   {isMarathi ? 'स्मार्ट QR' : 'Smart QR'}
                 </div>
-                <div className="text-[10px] min-[380px]:text-[11px] text-red-100">
+                <div className="text-xs text-white">
                   {isMarathi ? 'कागदमुक्त हजेरी' : 'Attendance'}
                 </div>
               </div>
@@ -284,7 +264,7 @@ export const HomePage = () => {
             {isMarathi ? 'आरोग्यदायी व चवदार जेवणाची हमी' : 'Healthy, Hygienic & Tasty Meals'}
           </h2>
           <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm">
-            {isMarathi 
+            {isMarathi
               ? 'विद्या प्रतिष्ठान, ॲग्रिकल्चर कॉलेज, विद्यानगरी व बारामती परिसरातील सर्व विद्यार्थी व नोकरदारांसाठी खास सोय.'
               : 'Dedicated meal & tiffin services for students and staff across Vidyanagari and Baramati.'}
           </p>
@@ -299,7 +279,7 @@ export const HomePage = () => {
               {isMarathi ? 'आईच्या हातची अस्सल चव' : 'Authentic Homestyle Taste'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {isMarathi 
+              {isMarathi
                 ? 'पारंपरिक महाराष्ट्रीयन चव, शुद्ध शेंगदाणा/सोयाबीन तेल व कृत्रिम रंगांशिवाय बनवलेले सात्त्विक जेवण.'
                 : 'Traditional taste cooked in pure groundnut/soybean oil with zero artificial food colors.'}
             </p>
@@ -313,7 +293,7 @@ export const HomePage = () => {
               {isMarathi ? 'स्वच्छता व RO पाणी' : 'Cleanliness & RO Water'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {isMarathi 
+              {isMarathi
                 ? 'दररोज सॅनिटाईझ केलेला किचन परिसर, स्टेनलेस स्टील थाळ्या आणि पिण्यासाठी १००% शुद्ध RO पाणी.'
                 : 'Daily sanitized kitchen, food-grade stainless steel plates, and 100% purified RO drinking water.'}
             </p>
@@ -327,7 +307,7 @@ export const HomePage = () => {
               {isMarathi ? 'स्मार्ट QR हजेरी' : 'Smart QR Attendance'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {isMarathi 
+              {isMarathi
                 ? 'कोणतीही वही नको! मोबाईलवरील वैयक्तिक QR कोड फक्त १ सेकंदात स्कॅन करून जेवणाचा आनंद घ्या.'
                 : 'Paperless attendance in just 1 second using your personal mobile QR code.'}
             </p>
@@ -341,7 +321,7 @@ export const HomePage = () => {
               {isMarathi ? 'सुट्टी (Leave) सूट' : 'Meal Skip Bill Rebate'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {isMarathi 
+              {isMarathi
                 ? 'गावी जाताना ॲपमधून थेट सुट्टी नोंदवा; मंजूर सुट्टीचे पैसे मासिक बिलातून आपोआप वजा होतात.'
                 : 'Skip meals directly from your dashboard and get automatic rebates on your monthly invoice.'}
             </p>
@@ -361,7 +341,7 @@ export const HomePage = () => {
             {isMarathi ? 'विद्यार्थी व कर्मचाऱ्यांसाठी पारदर्शक दर' : 'Transparent Pricing for Everyone'}
           </h2>
           <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm">
-            {isMarathi 
+            {isMarathi
               ? 'कोणतेही लपलेले शुल्क नाही. गरमागरम चपात्या, रविवारी गोड बेत आणि सोयीस्कर ऑनलाईन पेमेंट.'
               : 'Zero hidden fees. Unlimited hot meals, Sunday sweet feasts, and UPI digital payments.'}
           </p>

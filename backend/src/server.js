@@ -10,9 +10,18 @@ import { initCronJobs } from './jobs/cronJobs.js';
 const PORT = process.env.PORT || 5000;
 
 const server = app.listen(PORT, () => {
+  let dbHost = 'unknown';
+  try {
+    const url = new URL((process.env.DATABASE_URL || '').replace(/^postgresql:\/\//, 'http://'));
+    dbHost = url.host;
+  } catch {
+    dbHost = 'unparseable';
+  }
+
   console.log(`====================================================`);
   console.log(`MessMate Server – Baramati Messwala Backend Running!`);
   console.log(`Port: ${PORT} | Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`Database Host: ${dbHost}`);
   console.log(`Developer: Devidas Pund`);
   console.log(`API URL: http://localhost:${PORT}/api/health`);
   console.log(`====================================================`);

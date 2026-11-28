@@ -5,7 +5,7 @@ dotenv.config();
 
 const envSchema = z.object({
   PORT: z.string().default('5000'),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  NODE_ENV: z.enum(['development', 'production', 'test', 'staging']).default('development'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DIRECT_URL: z.string().optional(),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
@@ -36,7 +36,28 @@ export const validateEnv = () => {
     });
     throw new Error('Invalid environment configuration. Check backend/.env');
   }
-  return result.data;
+
+  const envData = result.data;
+  const isStaging = envData.NODE_ENV === 'staging' || process.env.APP_ENV === 'staging';
+  if (isStaging && envData.DATABASE_URL) {
+    let dbHost = '';
+    try {
+      const url = new URL(envData.DATABASE_URL.replace(/^postgresql:\/\//, 'http://'));
+      dbHost = url.host;
+    } catch {
+      dbHost = envData.DATABASE_URL;
+    }
+    const isProductionHost = dbHost.includes('kaiimhojwfgefbkiwzkm.supabase.co');
+    if (isProductionHost) {
+      console.error('\n❌ FATAL SECURITY GUARD ABORT:');
+      console.error(`NODE_ENV is set to 'staging', but DATABASE_URL points to the PRODUCTION database host (${dbHost})!`);
+      console.error('Staging environment must point to an isolated staging database.');
+      console.error('Refusing to start.\n');
+      throw new Error('Staging environment cannot point to production database host');
+    }
+  }
+
+  return envData;
 };
 
 export default validateEnv;

@@ -92,7 +92,8 @@ app.use('/api/', apiLimiter);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes window
-  max: 5, // Strictly 5 attempts per window per phone and IP
+  max: 5, // Strictly 5 failed attempts per window per IP+phone
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
@@ -111,7 +112,29 @@ const authLimiter = rateLimit({
     });
   },
 });
-app.use('/api/auth/login', authLimiter);
+
+const phoneAuthLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour window
+  max: 20, // 20 failed attempts per hour keyed strictly by phone
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const rawIdentifier = (req.body?.phone || req.body?.identifier || req.body?.email || 'anonymous').trim().toLowerCase();
+    const cleanPhone = rawIdentifier.replace(/\D/g, '');
+    return cleanPhone.length >= 10 ? cleanPhone.slice(-10) : (cleanPhone || rawIdentifier);
+  },
+  handler: (req, res) => {
+    return res.status(429).json({
+      success: false,
+      message: 'या मोबाईल नंबरवर खूप जास्त अयशस्वी प्रयत्न झाले आहेत. सुरक्षेसाठी १ तासासाठी लॉगिन थांबवले आहे. (Too many failed attempts for this phone number. Please try again in 1 hour.)',
+      lockoutHours: 1,
+      retryAfterSeconds: 3600,
+    });
+  },
+});
+
+app.use('/api/auth/login', authLimiter, phoneAuthLimiter);
 
 // Static uploads directory (supports both local disk fallback & uploaded media)
 const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');

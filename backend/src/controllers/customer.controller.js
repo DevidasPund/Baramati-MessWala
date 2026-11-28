@@ -180,7 +180,6 @@ export const createCustomer = async (req, res, next) => {
           status,
           qrToken,
           notes: notes?.trim() || null,
-          initialPin: pinString,
           deliveryRoute: deliveryRoute?.trim() || null,
           mustChangePassword: true,
         },
