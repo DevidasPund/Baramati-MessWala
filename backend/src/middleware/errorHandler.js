@@ -5,8 +5,19 @@ export const errorHandler = (err, req, res, next) => {
 
   // Prisma unique constraint violation (P2002)
   if (err.code === 'P2002') {
-    const fields = err.meta?.target ? err.meta.target.join(', ') : 'field';
-    return errorResponse(res, `A record with this ${fields} already exists.`, 409, err);
+    const targets = Array.isArray(err.meta?.target) ? err.meta.target : [err.meta?.target].filter(Boolean);
+    const targetStr = targets.join(', ').toLowerCase();
+    
+    let friendlyMessage = `A record with this ${targets.join(', ') || 'field'} already exists.`;
+    if (targetStr.includes('phone')) {
+      friendlyMessage = 'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे. (An account with this phone number already exists.)';
+    } else if (targetStr.includes('email')) {
+      friendlyMessage = 'या ईमेल पत्त्यावर आधीच खाते अस्तित्वात आहे. (An account with this email already exists.)';
+    } else if (targetStr.includes('customercode')) {
+      friendlyMessage = 'हा ग्राहक कोड आधीच वापरात आहे. कृपया पुन्हा प्रयत्न करा. (A record with this customer code already exists. Please retry.)';
+    }
+    
+    return errorResponse(res, friendlyMessage, 409, err);
   }
 
   // Prisma record not found (P2025)

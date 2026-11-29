@@ -8,6 +8,7 @@ import { sanitizeTenDigitPhone } from '../utils/phoneSanitizer.js';
 import { getTodayIST, getCurrentHourIST, getStartOfDayIST, getEndOfDayIST, getCurrentHoursMinutesIST } from '../utils/timezone.js';
 import { getBusinessConfig, checkMealCutoffPassed } from '../utils/businessConfig.js';
 import { calculateCustomerBalance } from '../services/billingCalculator.js';
+import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -154,36 +155,36 @@ export const createCustomer = async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(pinString, 10);
 
-    const count = await prisma.customer.count();
-    const customerCode = `BMW-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
-    const qrToken = 'bmw_qr_' + crypto.randomBytes(16).toString('hex');
+    const result = await executeCustomerCreationWithRetry(async () => {
+      return await prisma.$transaction(async (tx) => {
+        const customerCode = await getNextCustomerCode(tx);
+        const qrToken = 'bmw_qr_' + crypto.randomBytes(16).toString('hex');
 
-    const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          email: cleanEmail,
-          passwordHash,
-          role: 'CUSTOMER',
-          isActive: true,
-        },
-      });
+        const user = await tx.user.create({
+          data: {
+            email: cleanEmail,
+            passwordHash,
+            role: 'CUSTOMER',
+            isActive: true,
+          },
+        });
 
-      const customer = await tx.customer.create({
-        data: {
-          userId: user.id,
-          customerCode,
-          name: name.trim(),
-          phone: cleanPhone,
-          email: cleanEmail,
-          address: address?.trim() || null,
-          emergencyContact: emergencyContact?.trim() || null,
-          status,
-          qrToken,
-          notes: notes?.trim() || null,
-          deliveryRoute: deliveryRoute?.trim() || null,
-          mustChangePassword: true,
-        },
-      });
+        const customer = await tx.customer.create({
+          data: {
+            userId: user.id,
+            customerCode,
+            name: name.trim(),
+            phone: cleanPhone,
+            email: cleanEmail,
+            address: address?.trim() || null,
+            emergencyContact: emergencyContact?.trim() || null,
+            status,
+            qrToken,
+            notes: notes?.trim() || null,
+            deliveryRoute: deliveryRoute?.trim() || null,
+            mustChangePassword: true,
+          },
+        });
 
       let subscription = null;
       let invoice = null;
@@ -257,10 +258,11 @@ export const createCustomer = async (req, res, next) => {
         }
       }
 
-      return { user, customer, subscription, invoice, tempPassword: pinString };
+      return { user, customer, subscription, invoice, tempPassword: pinString, customerCode: customer.customerCode };
     }, { maxWait: 15000, timeout: 35000 });
+  });
 
-    await logAudit(req.user.id, 'CREATE_CUSTOMER', 'Customer', result.customer.id, { customerCode }, req);
+    await logAudit(req.user.id, 'CREATE_CUSTOMER', 'Customer', result.customer.id, { customerCode: result.customer.customerCode }, req);
 
     whatsappService.sendNotification({
       customerId: result.customer.id,

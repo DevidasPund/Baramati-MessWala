@@ -7,6 +7,7 @@ import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { emailService } from '../integrations/emailService.js';
 import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
+import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 
 export const login = async (req, res, next) => {
   try {
@@ -175,6 +176,7 @@ export const registerCustomer = async (req, res, next) => {
       name,
       phone,
       email,
+      password,
       address,
       emergencyContact,
       planId,
@@ -182,122 +184,159 @@ export const registerCustomer = async (req, res, next) => {
       phoneVerified = false,
     } = req.body;
 
-    if (!name || !phone) {
-      return errorResponse(res, 'नाव आणि मोबाइल नंबर आवश्यक आहेत.', 400);
+    // 1. Full name validation (required, trimmed, min 2 characters)
+    if (!name || typeof name !== 'string' || name.trim().length < 2) {
+      return errorResponse(res, 'कृपया आपले पूर्ण नाव प्रविष्ट करा (किमान २ अक्षरे). (Full name is required, minimum 2 characters.)', 400);
     }
 
-    const cleanPhone = phone.trim();
-    const rawDigits = cleanPhone.replace(/[^0-9]/g, '');
+    // 2. Mobile number validation & normalization (10-digit Indian mobile starting with 6-9)
+    if (!phone || typeof phone !== 'string') {
+      return errorResponse(res, 'मोबाइल नंबर आवश्यक आहे. (Mobile number is required.)', 400);
+    }
+
+    const rawDigits = phone.replace(/[^0-9]/g, '');
     const tenDigitPhone = rawDigits.slice(-10);
 
-    if (tenDigitPhone.length !== 10) {
-      return errorResponse(res, 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.', 400);
+    if (tenDigitPhone.length !== 10 || !/^[6-9]\d{9}$/.test(tenDigitPhone)) {
+      return errorResponse(res, 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा). (Please enter a valid 10-digit Indian mobile number.)', 400);
     }
 
-    const cleanEmail = (email && email.trim())
-      ? email.toLowerCase().trim()
-      : `${tenDigitPhone}@customer.baramatimesswala.com`;
+    const cleanPhone = tenDigitPhone;
 
-    // Check existing phone
+    // 3. Email validation
+    let cleanEmail;
+    if (email && typeof email === 'string' && email.trim()) {
+      const emailTrimmed = email.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(emailTrimmed)) {
+        return errorResponse(res, 'कृपया वैध ईमेल पत्ता प्रविष्ट करा. (Please enter a valid email address.)', 400);
+      }
+      cleanEmail = emailTrimmed;
+    } else {
+      cleanEmail = `${cleanPhone}@customer.baramatimesswala.com`;
+    }
+
+    // 4. Password validation (custom password or default to 10-digit phone)
+    let passwordHash;
+    let mustChangePassword = true;
+
+    if (password && typeof password === 'string' && password.trim()) {
+      const policyResult = validatePasswordPolicy(password, { phone: cleanPhone, email: cleanEmail });
+      if (!policyResult.isValid) {
+        return errorResponse(res, policyResult.message, 400);
+      }
+      passwordHash = await bcrypt.hash(password.trim(), 10);
+      mustChangePassword = false;
+    } else {
+      // Default initial password is the 10-digit mobile number
+      passwordHash = await bcrypt.hash(cleanPhone, 10);
+      mustChangePassword = true;
+    }
+
+    // 5. Duplicate mobile detection across Customer and User records
     const existingPhone = await prisma.customer.findFirst({
       where: {
         OR: [
           { phone: cleanPhone },
-          { phone: { contains: tenDigitPhone } },
+          { phone: { contains: cleanPhone } },
         ],
       },
     });
     if (existingPhone) {
-      return errorResponse(res, 'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे.', 409);
+      return errorResponse(res, 'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे. कृपया लॉगिन करा किंवा दुसरा नंबर वापरा. (An account with this mobile number already exists.)', 409);
     }
 
-    // Check existing email
+    // 6. Duplicate email detection across User records
     const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingUser) {
-      return errorResponse(res, 'या ईमेलवर खाते अस्तित्वात आहे.', 409);
+      return errorResponse(res, 'या ईमेल पत्त्यावर आधीच खाते अस्तित्वात आहे. (An account with this email address already exists.)', 409);
     }
 
-    // Generate unique customer code
-    const count = await prisma.customer.count();
-    const customerCode = `BMW-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
-    const qrToken = 'bmw_qr_' + crypto.randomBytes(16).toString('hex');
+    // 7. Atomic customer code generation with collision retry
+    const result = await executeCustomerCreationWithRetry(async () => {
+      return await prisma.$transaction(async (tx) => {
+        // Generate monotonic, collision-safe customer code for current year
+        const customerCode = await getNextCustomerCode(tx);
+        const qrToken = 'bmw_qr_' + crypto.randomBytes(16).toString('hex');
 
-    // REQUIREMENT: For every newly registered customer, use their 10-digit mobile number as initial password
-    const initialPassword = tenDigitPhone;
-    const passwordHash = await bcrypt.hash(initialPassword, 10);
+        // Always force role to CUSTOMER regardless of any payload injection
+        const user = await tx.user.create({
+          data: {
+            email: cleanEmail,
+            passwordHash,
+            role: 'CUSTOMER',
+            isActive: true,
+          },
+        });
 
-    const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          email: cleanEmail,
-          passwordHash,
-          role: 'CUSTOMER',
-          isActive: true,
-        },
-      });
+        // Always set initial status to PENDING_APPROVAL per business workflow
+        const customer = await tx.customer.create({
+          data: {
+            userId: user.id,
+            customerCode,
+            name: name.trim(),
+            phone: cleanPhone,
+            email: cleanEmail,
+            address: address ? String(address).trim() : null,
+            emergencyContact: emergencyContact ? String(emergencyContact).replace(/[^0-9]/g, '').slice(-10) : null,
+            status: 'PENDING_APPROVAL',
+            mustChangePassword,
+            firebaseUid: firebaseUid || null,
+            phoneVerified: Boolean(phoneVerified || firebaseUid),
+            qrToken,
+          },
+        });
 
-      const customer = await tx.customer.create({
-        data: {
-          userId: user.id,
-          customerCode,
-          name,
-          phone: cleanPhone,
-          email: cleanEmail,
-          address,
-          emergencyContact,
-          status: 'PENDING_APPROVAL', // New registrations require Owner approval
-          mustChangePassword: true, // Forces initial password change upon first login
-          firebaseUid: firebaseUid || null,
-          phoneVerified: Boolean(phoneVerified || firebaseUid),
-          qrToken,
-        },
-      });
+        // Optional initial subscription plan selection
+        let initialSubscription = null;
+        if (planId) {
+          const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
+          if (plan) {
+            const startDate = new Date();
+            const endDate = new Date();
+            endDate.setDate(endDate.getDate() + plan.durationDays);
 
-      // If user selected an initial plan during registration
-      let initialSubscription = null;
-      if (planId) {
-        const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
-        if (plan) {
-          const startDate = new Date();
-          const endDate = new Date();
-          endDate.setDate(endDate.getDate() + plan.durationDays);
-
-          initialSubscription = await tx.subscription.create({
-            data: {
-              customerId: customer.id,
-              planId: plan.id,
-              startDate,
-              endDate,
-              amount: plan.price,
-              status: 'PENDING', // Pending owner approval & payment
-            },
-          });
+            initialSubscription = await tx.subscription.create({
+              data: {
+                customerId: customer.id,
+                planId: plan.id,
+                startDate,
+                endDate,
+                amount: plan.price,
+                status: 'PENDING',
+              },
+            });
+          }
         }
-      }
 
-      return { user, customer, initialSubscription };
-    }, { maxWait: 15000, timeout: 35000 });
+        return { user, customer, customerCode, initialSubscription };
+      }, { maxWait: 15000, timeout: 35000 });
+    });
 
     await logAudit(result.user.id, 'CUSTOMER_REGISTRATION_SUBMITTED', 'Customer', result.customer.id, {
-      customerCode,
+      customerCode: result.customerCode,
       phone: cleanPhone,
       status: 'PENDING_APPROVAL',
-      mustChangePassword: true,
+      mustChangePassword,
     }, req);
 
     return res.status(201).json({
       success: true,
       statusCode: 201,
-      message: 'आपली नोंदणी यशस्वीरीत्या प्राप्त झाली आहे. तुमचा सुरुवातीचा पासवर्ड तुमचा मोबाइल नंबर आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदला.',
+      message: 'आपली नोंदणी यशस्वीरीत्या प्राप्त झाली आहे. मेस व्यवस्थापकाच्या मंजुरीनंतर आपले खाते सुरू होईल. (Registration submitted successfully. Your account will be active once approved by mess management.)',
       customer: {
         id: result.customer.id,
         name: result.customer.name,
         phone: result.customer.phone,
+        email: result.customer.email,
         customerCode: result.customer.customerCode,
         status: result.customer.status,
-        mustChangePassword: true,
+        mustChangePassword: result.customer.mustChangePassword,
       },
-      initialPasswordNotice: 'तुमचा सुरुवातीचा पासवर्ड तुमचा मोबाइल नंबर आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदला.',
+      status: 'PENDING_APPROVAL',
+      initialPasswordNotice: mustChangePassword
+        ? 'तुमचा सुरुवातीचा पासवर्ड तुमचा १०-अंकी मोबाइल नंबर आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदला.'
+        : undefined,
       data: {
         customer: result.customer,
         user: { id: result.user.id, email: result.user.email, role: result.user.role },
