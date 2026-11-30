@@ -12,6 +12,7 @@ import {
   X,
   User,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { InitialPasswordChangeModal } from '../components/customer/InitialPasswordChangeModal';
 
@@ -47,6 +48,7 @@ export const CustomerLayout = () => {
 
   const handleLogout = () => {
     logout();
+    toast.success('यशस्वीरीत्या लॉगआउट झाले.');
     navigate('/login');
   };
 

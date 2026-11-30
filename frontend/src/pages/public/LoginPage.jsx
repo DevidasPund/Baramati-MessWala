@@ -77,9 +77,11 @@ export const LoginPage = () => {
     }
 
     // If customer role tab, validate 10-digit phone
+    let finalIdentifier = cleanInput;
     if (roleTab === 'CUSTOMER' && !cleanInput.includes('@')) {
       const phoneDigits = cleanInput.replace(/[^0-9]/g, '');
-      if (phoneDigits.length !== 10) {
+      const normalizedPhone = phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
+      if (normalizedPhone.length !== 10) {
         const msg = isMarathi
           ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
           : 'Please enter a valid 10-digit mobile number.';
@@ -87,22 +89,23 @@ export const LoginPage = () => {
         toast.error(msg);
         return;
       }
+      finalIdentifier = normalizedPhone;
     }
 
     setLoading(true);
 
     try {
-      const cleanPhone = cleanInput.replace(/[^0-9]/g, '');
+      const cleanPhone = finalIdentifier.replace(/[^0-9]/g, '').slice(-10);
       const res = await api.post('/auth/login', {
-        emailOrPhone: cleanInput,
-        phone: cleanPhone || cleanInput,
+        emailOrPhone: finalIdentifier,
+        phone: cleanPhone || finalIdentifier,
         password: password,
       });
 
       if (res?.data?.token) {
         // Handle Remember Me (stores only the identifier, never the password)
         if (rememberMe) {
-          localStorage.setItem('messmate_remembered_identifier', cleanInput);
+          localStorage.setItem('messmate_remembered_identifier', finalIdentifier);
         } else {
           localStorage.removeItem('messmate_remembered_identifier');
         }
@@ -138,10 +141,22 @@ export const LoginPage = () => {
           phone: resp.customer?.phone,
           message: resp.message,
         });
+      } else if (resp?.code === 'ACCOUNT_NOT_FOUND') {
+        const msg = isMarathi
+          ? 'या मोबाइल नंबरवर खाते आढळले नाही. कृपया नवीन नोंदणी करा.'
+          : 'No account found for this mobile number. Please register first.';
+        setErrorMessage(msg);
+        toast.error(msg);
+      } else if (resp?.code === 'INVALID_PASSWORD') {
+        const msg = isMarathi
+          ? 'प्रविष्ट केलेला पासवर्ड चुकीचा आहे. कृपया अचूक पासवर्ड टाका.'
+          : 'Incorrect password. Please enter the correct password.';
+        setErrorMessage(msg);
+        toast.error(msg);
       } else {
         const fallbackMsg = isMarathi
-          ? 'मोबाइल नंबर/ईमेल किंवा पासवर्ड चुकीचा आहे.'
-          : 'Invalid mobile number/email or password.';
+          ? 'लॉगिन अयशस्वी झाले. कृपया तपशील तपासा.'
+          : 'Login failed. Please check your details.';
         const apiMsg = resp?.message || fallbackMsg;
         setErrorMessage(apiMsg);
         toast.error(apiMsg);
@@ -321,11 +336,26 @@ export const LoginPage = () => {
                       type="tel"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={10}
+                      maxLength={15}
                       required
                       autoComplete="tel"
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/[^0-9]/g, '');
+                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                        setIdentifier(clean);
+                        if (errorMessage) setErrorMessage('');
+                      }}
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text');
+                        const digits = pasted.replace(/[^0-9]/g, '');
+                        if (digits) {
+                          e.preventDefault();
+                          const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                          setIdentifier(clean);
+                          if (errorMessage) setErrorMessage('');
+                        }
+                      }}
                       placeholder={isMarathi ? '१०-अंकी मोबाइल नंबर' : '10-digit mobile number'}
                       className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
                     />

@@ -438,20 +438,20 @@ export const AdminDashboardPage = () => {
         {/* KPI 1: एकूण सक्रिय ग्राहक */}
         <Link
           to="/admin/customers"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500">एकूण सक्रिय ग्राहक</span>
-            <div className="w-9 h-9 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Users className="w-4.5 h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
+          <div className="mt-2 sm:mt-2.5">
+            <div className="text-xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
               {kpis?.activeCustomers ?? kpis?.totalApprovedCustomers ?? 0}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px] text-stone-400 font-semibold">
-              <span>मंजूर: {kpis?.totalApprovedCustomers || 0} सदस्य</span>
+            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-400 font-semibold">
+              <span>मंजूर: {kpis?.totalApprovedCustomers || 0}</span>
               <span className="text-[#205D48] font-bold group-hover:translate-x-0.5 transition-transform">पहा →</span>
             </div>
           </div>
@@ -460,19 +460,19 @@ export const AdminDashboardPage = () => {
         {/* KPI 2: आजची हजेरी */}
         <Link
           to="/admin/attendance"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500">आजची हजेरी</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <CalendarCheck className="w-4.5 h-4.5 text-[#205D48]" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <CalendarCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#205D48]" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
+          <div className="mt-2 sm:mt-2.5">
+            <div className="text-xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
               {kpis?.todayAttendance ?? kpis?.todayTotalAttendance ?? 0}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px] text-stone-500 font-semibold">
+            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-500 font-semibold">
               <span>दुपारी: {kpis?.todayLunch || 0} | रात्री: {kpis?.todayDinner || 0}</span>
               <span className="text-[#205D48] font-bold group-hover:translate-x-0.5 transition-transform">तपशील →</span>
             </div>
@@ -482,19 +482,19 @@ export const AdminDashboardPage = () => {
         {/* KPI 3: या महिन्याची कमाई */}
         <Link
           to="/admin/billing"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs hover:border-emerald-600 hover:shadow-md transition-all flex flex-col justify-between min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-emerald-600 hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500">या महिन्याची कमाई</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <IndianRupee className="w-4.5 h-4.5 text-[#205D48]" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <IndianRupee className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#205D48]" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-900 tracking-tight">
+          <div className="mt-2 sm:mt-2.5">
+            <div className="text-xl sm:text-3xl font-black text-emerald-900 tracking-tight">
               ₹{Number(kpis?.monthlyCollection || kpis?.monthlyRevenue || 0).toLocaleString('en-IN')}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px] text-stone-400 font-semibold">
+            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-400 font-semibold">
               <span>प्रमाणित महसूल</span>
               <span className="text-emerald-700 font-bold group-hover:translate-x-0.5 transition-transform">बिलिंग →</span>
             </div>
@@ -504,21 +504,21 @@ export const AdminDashboardPage = () => {
         {/* KPI 4: थकबाकी */}
         <Link
           to="/admin/payment-management"
-          className="bg-[#FFF4ED] rounded-2xl border border-[#FADCD0] p-4 sm:p-5 shadow-xs hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[140px] group"
+          className="bg-[#FFF4ED] rounded-2xl border border-[#FADCD0] p-3.5 sm:p-5 shadow-xs hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#8C3B14]">थकबाकी (येणे बाकी)</span>
-            <div className="w-9 h-9 rounded-xl bg-[#F6D3C1] text-[#8C3B14] flex items-center justify-center group-hover:scale-110 transition-transform">
-              <AlertCircle className="w-4.5 h-4.5 text-[#8C3B14]" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F6D3C1] text-[#8C3B14] flex items-center justify-center group-hover:scale-110 transition-transform">
+              <AlertCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#8C3B14]" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#8C3B14] tracking-tight">
+          <div className="mt-2 sm:mt-2.5">
+            <div className="text-xl sm:text-3xl font-black text-[#8C3B14] tracking-tight">
               ₹{Number(kpis?.pendingPayments || 0).toLocaleString('en-IN')}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px] text-[#A74E21] font-bold">
+            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-[#A74E21] font-bold">
               <span>{kpis?.pendingCustomersCount || outstandingList.length} ग्राहकांकडे बाकी</span>
-              <span className="group-hover:translate-x-0.5 transition-transform">वसूली →</span>
+              <span className="text-[#8C3B14] group-hover:translate-x-0.5 transition-transform">वसूली →</span>
             </div>
           </div>
         </Link>

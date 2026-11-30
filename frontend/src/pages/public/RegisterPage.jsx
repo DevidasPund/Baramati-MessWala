@@ -371,7 +371,7 @@ export const RegisterPage = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className={`space-y-4 ${loading ? 'pointer-events-none opacity-80' : ''}`}>
               {/* Full Name */}
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 flex justify-between">
@@ -413,12 +413,23 @@ export const RegisterPage = () => {
                     type="tel"
                     inputMode="numeric"
                     required
-                    maxLength="10"
+                    maxLength="15"
                     value={formData.phone}
                     onChange={(e) => {
-                      const clean = e.target.value.replace(/[^0-9]/g, '');
+                      const digits = e.target.value.replace(/[^0-9]/g, '');
+                      const clean = digits.length > 10 ? digits.slice(-10) : digits;
                       setFormData({ ...formData, phone: clean });
                       if (fieldErrors.phone) validateField('phone', clean);
+                    }}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData.getData('text');
+                      const digits = pasted.replace(/[^0-9]/g, '');
+                      if (digits) {
+                        e.preventDefault();
+                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                        setFormData({ ...formData, phone: clean });
+                        if (fieldErrors.phone) validateField('phone', clean);
+                      }
                     }}
                     onBlur={(e) => validateField('phone', e.target.value)}
                     placeholder="98XXXXXXXX"
@@ -496,14 +507,28 @@ export const RegisterPage = () => {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    maxLength="10"
+                    maxLength="15"
                     value={formData.emergencyContact}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/[^0-9]/g, '');
+                      const clean = digits.length > 10 ? digits.slice(-10) : digits;
                       setFormData({
                         ...formData,
-                        emergencyContact: e.target.value.replace(/[^0-9]/g, ''),
-                      })
-                    }
+                        emergencyContact: clean,
+                      });
+                    }}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData.getData('text');
+                      const digits = pasted.replace(/[^0-9]/g, '');
+                      if (digits) {
+                        e.preventDefault();
+                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                        setFormData({
+                          ...formData,
+                          emergencyContact: clean,
+                        });
+                      }
+                    }}
                     placeholder="98XXXXXXXX"
                     className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-800/20 min-h-[44px] font-mono"
                   />

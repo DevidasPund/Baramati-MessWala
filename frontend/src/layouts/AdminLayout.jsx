@@ -16,6 +16,7 @@ import {
   Bell,
   Sparkles,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 
 export const AdminLayout = () => {
@@ -48,7 +49,13 @@ export const AdminLayout = () => {
       name: 'ग्राहक',
       path: '/admin/customers',
       icon: Users,
-      isActive: (pathname) => pathname.startsWith('/admin/customers') || pathname.startsWith('/admin/customer-verification'),
+      isActive: (pathname) => pathname === '/admin/customers' || (pathname.startsWith('/admin/customers/') && !pathname.includes('customer-verification')),
+    },
+    {
+      name: 'ग्राहक पडताळणी / मंजुरी',
+      path: '/admin/customer-verification',
+      icon: ShieldCheck,
+      isActive: (pathname) => pathname.startsWith('/admin/customer-verification'),
     },
     {
       name: 'हजेरी (QR)',
@@ -90,6 +97,7 @@ export const AdminLayout = () => {
 
   const handleLogout = () => {
     logout();
+    toast.success('व्यवस्थापक खात्यातून यशस्वीरीत्या लॉगआउट झाले.');
     navigate('/login');
   };
 

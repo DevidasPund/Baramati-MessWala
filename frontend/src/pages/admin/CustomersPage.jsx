@@ -13,6 +13,8 @@ import {
   XCircle,
   PauseCircle,
   AlertTriangle,
+  ShieldCheck,
+  Clock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -125,6 +127,51 @@ export const CustomersPage = () => {
     }
   };
 
+  const handleQuickApprove = async (customerId, customerName) => {
+    try {
+      await api.put(`/customers/${customerId}/verify-status`, {
+        status: 'ACTIVE',
+      });
+      toast.success(`${customerName || 'ग्राहक'} यशस्वीरीत्या मंजूर करण्यात आला!`);
+      fetchCustomers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'मंजूर करताना त्रुटी आली.');
+    }
+  };
+
+  const renderStatusBadge = (status) => {
+    if (status === 'ACTIVE') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+          सक्रिय
+        </span>
+      );
+    }
+    if (status === 'PENDING_APPROVAL') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+          <Clock className="w-3 h-3 text-amber-700" />
+          मंजुरी प्रलंबित
+        </span>
+      );
+    }
+    if (status === 'PAUSED') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700">
+          <PauseCircle className="w-3 h-3 text-amber-600" />
+          स्थगित
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">
+        <XCircle className="w-3 h-3 text-rose-600" />
+        निष्क्रिय
+      </span>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
@@ -139,13 +186,23 @@ export const CustomersPage = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setAddModalOpen(true)}
-          className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>नवीन ग्राहक जोडा</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <Link
+            to="/admin/customer-verification"
+            className="w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>ग्राहक पडताळणी / मंजुरी</span>
+          </Link>
+
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>नवीन ग्राहक जोडा</span>
+          </button>
+        </div>
       </div>
 
       {/* Search and Filters */}
@@ -169,6 +226,7 @@ export const CustomersPage = () => {
             className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 min-h-[40px]"
           >
             <option value="ALL">सर्व ग्राहक (All)</option>
+            <option value="PENDING_APPROVAL">मंजुरी प्रलंबित (Pending Approval)</option>
             <option value="ACTIVE">सक्रिय सभासद (Active)</option>
             <option value="PAUSED">स्थगित / रजेवर (Paused)</option>
             <option value="INACTIVE">निष्क्रिय (Inactive)</option>
@@ -202,20 +260,7 @@ export const CustomersPage = () => {
                         </div>
                       </div>
 
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
-                          c.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : c.status === 'PAUSED'
-                            ? 'bg-amber-50 text-amber-700'
-                            : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {c.status === 'ACTIVE' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                        {c.status === 'PAUSED' && <PauseCircle className="w-3 h-3 text-amber-600" />}
-                        {c.status === 'INACTIVE' && <XCircle className="w-3 h-3 text-rose-600" />}
-                        {c.status === 'ACTIVE' ? 'सक्रिय' : c.status === 'PAUSED' ? 'स्थगित' : 'निष्क्रिय'}
-                      </span>
+                      {renderStatusBadge(c.status)}
                     </div>
 
                     <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs space-y-1">
@@ -230,6 +275,16 @@ export const CustomersPage = () => {
                         </div>
                       )}
                     </div>
+
+                    {c.status === 'PENDING_APPROVAL' && (
+                      <button
+                        onClick={() => handleQuickApprove(c.id, c.name)}
+                        className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors min-h-[44px]"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>नोंदणी मंजूर करा (Approve Customer)</span>
+                      </button>
+                    )}
 
                     <div className="flex items-center gap-2 pt-1">
                       <Link
@@ -290,26 +345,23 @@ export const CustomersPage = () => {
                           )}
                         </td>
                         <td className="py-3.5 px-5">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              c.status === 'ACTIVE'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : c.status === 'PAUSED'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-rose-50 text-rose-700'
-                            }`}
-                          >
-                            {c.status === 'ACTIVE' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                            {c.status === 'PAUSED' && <PauseCircle className="w-3 h-3 text-amber-600" />}
-                            {c.status === 'INACTIVE' && <XCircle className="w-3 h-3 text-rose-600" />}
-                            {c.status === 'ACTIVE' ? 'सक्रिय' : c.status === 'PAUSED' ? 'स्थगित' : 'निष्क्रिय'}
-                          </span>
+                          {renderStatusBadge(c.status)}
                         </td>
                         <td className="py-3.5 px-5 text-slate-500">
                           {new Date(c.joiningDate).toLocaleDateString('mr-IN')}
                         </td>
                         <td className="py-3.5 px-5 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            {c.status === 'PENDING_APPROVAL' && (
+                              <button
+                                onClick={() => handleQuickApprove(c.id, c.name)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
+                                title="नोंदणी त्वरित मंजूर करा"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>मंजूर करा</span>
+                              </button>
+                            )}
                             <Link
                               to={`/admin/customers/${c.id}`}
                               className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -319,7 +371,7 @@ export const CustomersPage = () => {
                             </Link>
                             <button
                               onClick={() => setDeleteModalCustomer(c)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                               title="ग्राहक हटवा"
                             >
                               <Trash2 className="w-4 h-4" />

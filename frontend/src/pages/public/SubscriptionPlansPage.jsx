@@ -41,13 +41,13 @@ export const SubscriptionPlansPage = () => {
         {loading ? (
           <div className="text-center py-20 text-slate-500">Loading plans...</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {plans.map((p, idx) => {
               const isPopular = p.code.includes('FULL') || idx === 0;
               return (
                 <div
                   key={p.id}
-                  className={`bg-white rounded-3xl p-8 border flex flex-col justify-between transition-all ${
+                  className={`bg-white rounded-3xl p-5 sm:p-6 lg:p-8 border flex flex-col justify-between transition-all ${
                     isPopular
                       ? 'border-emerald-500 shadow-xl shadow-emerald-500/10 ring-2 ring-emerald-500/20 relative'
                       : 'border-slate-200 shadow-sm hover:shadow-md'
@@ -132,7 +132,7 @@ export const SubscriptionPlansPage = () => {
 
       {/* FAQ Section */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-slate-100/70 rounded-3xl p-8 border border-slate-200 space-y-6">
+        <div className="bg-slate-100/70 rounded-3xl p-5 sm:p-6 lg:p-8 border border-slate-200 space-y-6">
           <div className="flex items-center gap-2 text-emerald-700 font-bold text-sm">
             <HelpCircle className="w-4 h-4" />
             <span>Frequently Asked Questions</span>

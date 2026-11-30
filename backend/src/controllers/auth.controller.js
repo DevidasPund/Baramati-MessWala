@@ -84,7 +84,11 @@ export const login = async (req, res, next) => {
     }
 
     if (!user) {
-      return errorResponse(res, 'Invalid mobile number/email or password.', 401);
+      return res.status(401).json({
+        success: false,
+        code: 'ACCOUNT_NOT_FOUND',
+        message: 'या मोबाइल नंबरवर किंवा ईमेलवर कोणतेही खाते आढळले नाही. कृपया प्रथम नोंदणी करा. (No account found for this mobile number or email. Please register first.)',
+      });
     }
 
     // Role check: Only Owner and Customer roles are supported
@@ -121,7 +125,11 @@ export const login = async (req, res, next) => {
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
-      return errorResponse(res, 'Invalid email or password.', 401);
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_PASSWORD',
+        message: 'प्रविष्ट केलेला पासवर्ड चुकीचा आहे. कृपया योग्य पासवर्ड टाका. (Incorrect password. Please enter the correct password.)',
+      });
     }
 
     // Update last login

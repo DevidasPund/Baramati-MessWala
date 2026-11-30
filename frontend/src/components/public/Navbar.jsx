@@ -1,14 +1,21 @@
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Utensils, Menu, X, PhoneCall, User, LogOut, Instagram, Globe } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 
 export const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, logout, isAdmin, isCustomer } = useAuth();
   const { toggleLang, isMarathi } = useLanguage();
+
+  // Close mobile drawer whenever location changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const navLinks = isMarathi ? [
     { name: 'मुख्यपृष्ठ', path: '/' },
@@ -39,8 +46,23 @@ export const Navbar = () => {
         if (el) {
           el.scrollIntoView({ behavior: 'smooth' });
         }
+      } else {
+        navigate(`/${path.startsWith('/') ? path.slice(1) : path}`);
+        setTimeout(() => {
+          const el = document.getElementById(hash);
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
       }
+    } else {
+      navigate(path);
     }
+  };
+
+  const handleLogout = () => {
+    setMobileMenuOpen(false);
+    logout();
+    toast.success(isMarathi ? 'यशस्वीरीत्या लॉगआउट झाले.' : 'Logged out successfully.');
+    navigate('/login');
   };
 
   return (
@@ -121,8 +143,8 @@ export const Navbar = () => {
             })}
           </nav>
 
-          {/* Action CTAs & Language Switch */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Action CTAs & Language Switch (Desktop: lg+) */}
+          <div className="hidden lg:flex items-center gap-3">
             {/* Marathi / English Language Toggle */}
             <button
               onClick={toggleLang}
@@ -158,9 +180,9 @@ export const Navbar = () => {
                   <span>{isMarathi ? 'डॅशबोर्ड' : 'Dashboard'}</span>
                 </Link>
                 <button
-                  onClick={logout}
+                  onClick={handleLogout}
                   title="Logout"
-                  className="p-2.5 text-stone-500 hover:text-red-600 rounded-xl transition-colors hover:bg-red-50 dark:hover:bg-stone-800"
+                  className="p-2.5 text-stone-500 hover:text-red-600 rounded-xl transition-colors hover:bg-red-50 dark:hover:bg-stone-800 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -175,18 +197,43 @@ export const Navbar = () => {
             )}
           </div>
 
-          {/* Mobile Menu & Language Toggle */}
-          <div className="flex md:hidden items-center gap-2">
+          {/* Mobile & Tablet Header Controls (visible below lg: < 1024px) */}
+          <div className="flex lg:hidden items-center gap-2">
+            {/* Quick dashboard/login CTA for tablet (md to lg) */}
+            <div className="hidden md:flex items-center gap-2">
+              {user ? (
+                <Link
+                  to={getDashboardLink()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#d6112b] text-white text-xs font-bold rounded-xl font-marathi"
+                >
+                  <User className="w-3.5 h-3.5 text-[#ffc933]" />
+                  <span>{isMarathi ? 'डॅशबोर्ड' : 'Dashboard'}</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B1208] text-white text-xs font-bold rounded-xl font-marathi border border-amber-900/30"
+                >
+                  <span>{isMarathi ? 'लॉगिन' : 'Login'}</span>
+                </Link>
+              )}
+            </div>
+
+            {/* Language Switcher */}
             <button
               onClick={toggleLang}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-[#D5C7B0] dark:border-stone-700 bg-white/90 dark:bg-stone-800 text-stone-800 dark:text-stone-200"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-[#D5C7B0] dark:border-stone-700 bg-white/90 dark:bg-stone-800 text-stone-800 dark:text-stone-200 transition-colors"
+              title={isMarathi ? 'Switch to English' : 'मराठीमध्ये बदला'}
             >
               {isMarathi ? 'EN' : 'मराठी'}
             </button>
+
+            {/* Mobile / Tablet Menu Hamburger Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] focus:outline-none min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-stone-800 border border-[#D5C7B0] dark:border-stone-700"
-              aria-label="Toggle navigation menu"
+              className="p-2.5 text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] focus:outline-none min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-stone-800 border border-[#D5C7B0] dark:border-stone-700 cursor-pointer shadow-xs"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -194,9 +241,18 @@ export const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Backdrop overlay for Mobile/Tablet Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-[#E8DFD0] dark:border-[#381E11] bg-[#FAF6ED] dark:bg-[#1E0E07] px-4 pt-3 pb-6 space-y-3 shadow-lg">
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 lg:hidden animate-in fade-in duration-200"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile & Tablet Drawer Menu */}
+      {mobileMenuOpen && (
+        <div className="relative z-50 lg:hidden border-b border-[#E8DFD0] dark:border-[#381E11] bg-[#FAF6ED] dark:bg-[#1E0E07] px-4 pt-3 pb-6 space-y-2 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto animate-in slide-in-from-top-2 duration-200">
           {navLinks.map((link) => {
             const isHash = link.path.includes('#');
             return isHash ? (
@@ -204,14 +260,10 @@ export const Navbar = () => {
                 key={link.name}
                 href={link.path}
                 onClick={(e) => {
-                  if (location.pathname === '/') {
-                    e.preventDefault();
-                    handleNavClick(link.path);
-                  } else {
-                    setMobileMenuOpen(false);
-                  }
+                  e.preventDefault();
+                  handleNavClick(link.path);
                 }}
-                className="block py-3 text-base font-bold text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] font-marathi border-b border-stone-200/50 dark:border-stone-800/50"
+                className="block py-3 px-2 text-base font-bold text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] hover:bg-stone-100/50 dark:hover:bg-stone-800/50 rounded-lg font-marathi border-b border-stone-200/50 dark:border-stone-800/50 transition-colors"
               >
                 {link.name}
               </a>
@@ -220,7 +272,11 @@ export const Navbar = () => {
                 key={link.name}
                 to={link.path}
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-3 text-base font-bold text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] font-marathi border-b border-stone-200/50 dark:border-stone-800/50"
+                className={`block py-3 px-2 text-base font-bold font-marathi border-b border-stone-200/50 dark:border-stone-800/50 rounded-lg transition-colors ${
+                  location.pathname === link.path
+                    ? 'text-[#d6112b] dark:text-[#ffc933] font-black bg-stone-100/80 dark:bg-stone-800/80'
+                    : 'text-[#2B1208] dark:text-stone-200 hover:text-[#d6112b] hover:bg-stone-100/50 dark:hover:bg-stone-800/50'
+                }`}
               >
                 {link.name}
               </Link>
@@ -232,7 +288,7 @@ export const Navbar = () => {
               href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-emerald-900 bg-emerald-100 rounded-xl border border-emerald-300 font-marathi min-h-[44px]"
+              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 rounded-xl border border-emerald-300 font-marathi min-h-[44px] transition-colors"
             >
               <PhoneCall className="w-4 h-4 text-emerald-700" />
               व्हॉट्सअ‍ॅपवर संपर्क करा (+91 9209184035)
@@ -241,26 +297,36 @@ export const Navbar = () => {
               href="https://www.instagram.com/baramaticha_dabewala_mh16"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-pink-800 bg-pink-100 rounded-xl border border-pink-200 font-marathi min-h-[44px]"
+              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-pink-800 bg-pink-100 hover:bg-pink-200 rounded-xl border border-pink-200 font-marathi min-h-[44px] transition-colors"
             >
               <Instagram className="w-4 h-4 text-pink-600" />
               Instagram (@baramaticha_dabewala_mh16)
             </a>
             {user ? (
-              <Link
-                to={getDashboardLink()}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-[#d6112b] rounded-xl font-marathi min-h-[44px]"
-              >
-                {isMarathi ? 'डॅशबोर्ड उघडा' : 'Go to Dashboard'}
-              </Link>
+              <div className="flex flex-col gap-2 pt-1">
+                <Link
+                  to={getDashboardLink()}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-[#d6112b] hover:bg-[#b50e24] rounded-xl font-marathi min-h-[44px] shadow-sm transition-colors"
+                >
+                  <User className="w-4 h-4 text-[#ffc933]" />
+                  <span>{isMarathi ? 'डॅशबोर्ड उघडा' : 'Go to Dashboard'}</span>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center justify-center gap-2 w-full py-2.5 text-xs font-bold text-stone-600 dark:text-stone-300 bg-stone-200/80 dark:bg-stone-800 rounded-xl font-marathi min-h-[40px] hover:text-red-600 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>{isMarathi ? 'लॉगआउट करा' : 'Logout'}</span>
+                </button>
+              </div>
             ) : (
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-[#2B1208] rounded-xl font-marathi min-h-[44px]"
+                className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-white bg-[#2B1208] hover:bg-[#3E1B0D] rounded-xl font-marathi min-h-[44px] shadow-sm transition-colors border border-amber-900/30"
               >
-                {isMarathi ? 'ग्राहक लॉगिन करा' : 'Customer Login'}
+                <span>{isMarathi ? 'ग्राहक लॉगिन करा' : 'Customer Login'}</span>
               </Link>
             )}
           </div>

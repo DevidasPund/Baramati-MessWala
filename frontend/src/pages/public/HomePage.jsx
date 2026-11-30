@@ -548,7 +548,7 @@ export const HomePage = () => {
           <div className="grid md:grid-cols-3 gap-6">
             {loadingPlans ? (
               [1, 2, 3].map((n) => (
-                <div key={n} className="rounded-3xl bg-white dark:bg-stone-900 p-7 border border-stone-200 dark:border-stone-800 animate-pulse">
+                <div key={n} className="rounded-3xl bg-white dark:bg-stone-900 p-5 sm:p-6 lg:p-7 border border-stone-200 dark:border-stone-800 animate-pulse">
                   <div className="h-6 w-32 bg-stone-200 dark:bg-stone-700 rounded" />
                   <div className="h-10 w-28 bg-stone-200 dark:bg-stone-700 rounded mt-5" />
                   <div className="h-4 w-full bg-stone-100 dark:bg-stone-800 rounded mt-5" />
@@ -563,7 +563,7 @@ export const HomePage = () => {
                 return (
                   <div
                     key={plan.id || index}
-                    className={`relative bg-white dark:bg-stone-900 rounded-3xl p-7 border flex flex-col justify-between transition-all hover:-translate-y-1 ${
+                    className={`relative bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-6 lg:p-7 border flex flex-col justify-between transition-all hover:-translate-y-1 ${
                       isFeatured
                         ? 'border-[#d6112b] ring-2 ring-red-600/20 shadow-xl shadow-red-950/10'
                         : 'border-stone-200 dark:border-stone-800 shadow-md'
@@ -766,7 +766,7 @@ export const HomePage = () => {
           5. BUSINESS INFORMATION - Verified Contact Section
           ======================================================== */}
       <section className="relative z-10 px-4 sm:px-6 py-14">
-        <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-br from-[#2B1208] via-[#4A1E0E] to-[#6A3216] border border-amber-900/40 p-8 sm:p-12 text-white shadow-2xl">
+        <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-br from-[#2B1208] via-[#4A1E0E] to-[#6A3216] border border-amber-900/40 p-5 sm:p-8 lg:p-12 text-white shadow-2xl">
           <div className="grid md:grid-cols-2 gap-8 items-center">
             
             <div>

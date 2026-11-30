@@ -72,10 +72,10 @@ export const MenuPage = () => {
         {loading ? (
           <div className="text-center py-20 text-slate-500">Loading today's fresh menu...</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 mt-8">
             {filteredToday.length > 0 ? (
               filteredToday.map((m) => (
-                <div key={m.id} className="bg-white rounded-3xl p-7 shadow-sm border border-slate-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div key={m.id} className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 shadow-sm border border-slate-200 flex flex-col justify-between hover:shadow-md transition-shadow">
                   <div>
                     <div className="flex items-center justify-between mb-4">
                       <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
@@ -128,7 +128,7 @@ export const MenuPage = () => {
 
       {/* Weekly Menu Schedule Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
               <Calendar className="w-5 h-5" />
