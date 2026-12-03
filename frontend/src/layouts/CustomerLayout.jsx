@@ -64,22 +64,31 @@ export const CustomerLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 pb-24 md:pb-8">
-      {/* Top Blue Navigation Bar (Hidden on mobile dashboard to match screenshot pixel fidelity) */}
-      <header className={`sticky top-0 z-40 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white shadow-md ${
+    <div className="min-h-screen bg-[#F4F5F7] flex flex-col font-sans text-slate-800 pb-24 md:pb-8">
+      {/* Unified Forest-Green Navigation Bar (Matches Customer Dashboard & MessMate Brand) */}
+      <header className={`sticky top-0 z-40 bg-gradient-to-r from-[#1A4D3B] via-[#205D48] to-[#164233] text-white shadow-md border-b border-emerald-950/30 ${
         location.pathname === '/customer/dashboard' ? 'hidden md:block' : ''
       }`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Left: MessMate Logo + Title */}
+          {/* Left: Official MessMate Logo + Title */}
           <Link to="/customer/dashboard" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-white text-blue-600 flex items-center justify-center font-black shadow-sm group-hover:scale-105 transition-transform">
-              <Utensils className="w-5 h-5 text-blue-600" />
+            <div className="w-10 h-10 rounded-xl bg-white/95 p-1 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
+              <img
+                src="/images/baramati-logo.png"
+                alt="बारामतीचा डबेवाला"
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'block';
+                }}
+              />
+              <Utensils style={{ display: 'none' }} className="w-5 h-5 text-[#205D48]" />
             </div>
             <div>
-              <div className="font-extrabold text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2">
-                <span>बारामती मेसवाला</span>
+              <div className="font-extrabold text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2 font-marathi">
+                <span>बारामतीचा डबेवाला</span>
               </div>
-              <div className="text-[11px] text-blue-100 font-medium">ग्राहक डॅशबोर्ड (MessMate)</div>
+              <div className="text-[11px] text-emerald-100/90 font-medium">MessMate • शाखा नं. १९</div>
             </div>
           </Link>
 
@@ -89,9 +98,9 @@ export const CustomerLayout = () => {
               <div className="text-xs font-bold text-white tracking-wide">
                 {customer?.name || user?.email}
               </div>
-              <div className="text-[11px] font-mono font-semibold text-blue-100 flex items-center justify-end gap-1.5">
+              <div className="text-[11px] font-mono font-semibold text-emerald-100 flex items-center justify-end gap-1.5">
                 <span>{customer?.phone ? `+91 ${customer.phone}` : ''}</span>
-                <span className="px-1.5 py-0.2 bg-white/20 rounded text-[10px]">
+                <span className="px-1.5 py-0.2 bg-white/15 rounded text-[10px]">
                   {customer?.customerCode || 'BMW-MEMBER'}
                 </span>
               </div>
@@ -99,7 +108,7 @@ export const CustomerLayout = () => {
 
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-xl text-xs font-bold transition-all border border-white/15 min-h-[40px]"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-xl text-xs font-bold transition-all border border-white/15 min-h-[40px] cursor-pointer"
               title="खात्यातून बाहेर पडा"
             >
               <LogOut className="w-4 h-4" />
@@ -109,7 +118,7 @@ export const CustomerLayout = () => {
             {/* Mobile Menu Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-white/90 hover:text-white md:hidden rounded-lg focus:outline-none min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="p-2 text-white/90 hover:text-white md:hidden rounded-lg focus:outline-none min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
               aria-label="मेनू उघडा"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <MenuIcon className="w-6 h-6" />}
@@ -118,7 +127,7 @@ export const CustomerLayout = () => {
         </div>
 
         {/* Desktop Secondary Sub-navigation Bar */}
-        <div className="hidden md:block bg-blue-800/40 border-t border-white/10 backdrop-blur-xs">
+        <div className="hidden md:block bg-[#143D2F]/70 border-t border-white/10 backdrop-blur-xs">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-1 py-1.5 overflow-x-auto scrollbar-none">
             {navLinks.map((item) => {
               const active = isLinkActive(item);
@@ -129,8 +138,8 @@ export const CustomerLayout = () => {
                   to={item.path}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap min-h-[36px] ${
                     active
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-blue-100 hover:text-white hover:bg-white/10'
+                      ? 'bg-white text-[#205D48] shadow-xs'
+                      : 'text-emerald-100 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -143,7 +152,7 @@ export const CustomerLayout = () => {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden bg-blue-800 border-t border-white/10 px-4 py-3 space-y-1">
+          <div className="md:hidden bg-[#164233] border-t border-white/10 px-4 py-3 space-y-1">
             {navLinks.map((item) => {
               const active = isLinkActive(item);
               const Icon = item.icon;
@@ -154,8 +163,8 @@ export const CustomerLayout = () => {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
                     active
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-blue-100 hover:bg-white/10'
+                      ? 'bg-white text-[#205D48] shadow-xs'
+                      : 'text-emerald-100 hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -174,15 +183,15 @@ export const CustomerLayout = () => {
         <Outlet />
       </main>
 
-      {/* Mobile-First Bottom Floating Navigation Bar (Touch targets >= 44px, hidden on /customer/dashboard) */}
+      {/* Mobile-First Bottom Floating Navigation Bar (Consistent order & #205D48 theme, hidden on /customer/dashboard which renders its own matching bar) */}
       <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl px-2 py-1 pb-safe flex items-center justify-around h-16 ${
         location.pathname === '/customer/dashboard' ? 'hidden' : ''
       }`}>
         {[
           { name: 'होम', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
           { name: 'मेनू', path: '/customer/menu', tabParam: null, icon: Utensils },
-          { name: 'माझी हजेरी', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
-          { name: 'बिल / पेमेंट', path: '/customer/bills', tabParam: null, icon: Receipt },
+          { name: 'बिले', path: '/customer/bills', tabParam: null, icon: Receipt },
+          { name: 'हजेरी', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
           { name: 'प्रोफाइल', path: '/customer/profile', tabParam: null, icon: User },
         ].map((item) => {
           const active = isLinkActive(item);
@@ -192,7 +201,7 @@ export const CustomerLayout = () => {
               key={item.name}
               to={item.path}
               className={`min-h-[44px] min-w-[56px] flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-                active ? 'text-blue-600 font-extrabold scale-105' : 'text-slate-400 hover:text-slate-600 font-medium'
+                active ? 'text-[#205D48] font-extrabold scale-105' : 'text-slate-400 hover:text-slate-600 font-medium'
               }`}
             >
               <Icon className="w-5 h-5 transition-transform" />

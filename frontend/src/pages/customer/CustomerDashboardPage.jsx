@@ -682,16 +682,16 @@ export const CustomerDashboardPage = () => {
         )}
 
         {/* ========================================================
-            6. BOTTOM NAVIGATION (5 Equal Tabs, Home active green)
+            6. BOTTOM NAVIGATION (Mobile-only 5 Equal Tabs, Home active green)
            ======================================================== */}
-        <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between max-w-[412px] mx-auto shadow-md">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between max-w-[412px] mx-auto shadow-md">
           {/* Tab 1: Home (Active #205D48) */}
           <Link
             to="/customer/dashboard"
             className="flex-1 min-h-[44px] flex flex-col items-center justify-center text-[#205D48] dark:text-emerald-400 font-medium transition-colors"
           >
             <Home className="w-5 h-5 stroke-[2]" />
-            <span className="text-[11px] mt-0.5">Home</span>
+            <span className="text-[11px] mt-0.5">होम</span>
           </Link>
 
           {/* Tab 2: Menu */}

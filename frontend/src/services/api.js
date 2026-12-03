@@ -93,7 +93,10 @@ api.interceptors.response.use(
 
     toast.dismiss('server-cold-start');
 
-    if (status === 401) {
+    const requestUrl = config?.url || '';
+    const isAuthAttempt = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
+
+    if (status === 401 && !isAuthAttempt) {
       localStorage.removeItem('messmate_token');
       localStorage.removeItem('messmate_user');
       if (typeof window !== 'undefined') {
@@ -102,7 +105,11 @@ api.interceptors.response.use(
     }
 
     const message = error.response?.data?.message || error.message || 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';
-    return Promise.reject(new Error(message));
+    const enrichedError = new Error(message);
+    enrichedError.response = error.response;
+    enrichedError.status = status;
+    enrichedError.code = error.response?.data?.code || error.code;
+    return Promise.reject(enrichedError);
   }
 );
 
