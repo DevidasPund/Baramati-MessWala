@@ -116,7 +116,7 @@ export const CustomerSubscriptionPage = () => {
             </div>
 
             {/* Dates & Validity Highlights */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 relative z-10 text-xs">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 relative z-10 text-xs mobile-cards-scroll mobile-cards-scroll-compact">
               <div className="bg-white/5 backdrop-blur-xs p-3.5 rounded-2xl border border-white/10">
                 <div className="text-blue-200 text-[11px] flex items-center gap-1 mb-1">
                   <Calendar className="w-3.5 h-3.5 text-blue-300" />

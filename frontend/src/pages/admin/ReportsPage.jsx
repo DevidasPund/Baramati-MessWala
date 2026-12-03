@@ -84,7 +84,7 @@ export const ReportsPage = () => {
       {loading || !report ? (
         <div className="h-40 bg-slate-100 rounded-3xl animate-pulse"></div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mobile-cards-scroll">
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">एकूण जमा महसूल</span>
             <div className="text-2xl font-black text-emerald-600">

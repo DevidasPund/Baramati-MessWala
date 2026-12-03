@@ -75,7 +75,7 @@ export const CustomerAttendancePage = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण हजेरी</span>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{records.length}</div>

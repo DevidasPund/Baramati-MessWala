@@ -128,8 +128,8 @@ export const CustomerBillsPage = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 mobile-cards-scroll">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बाकी रक्कम</span>
           <div className={`text-xl sm:text-2xl font-extrabold mt-0.5 sm:mt-1 ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
             ₹{totalOutstanding.toLocaleString('en-IN')}
@@ -139,13 +139,13 @@ export const CustomerBillsPage = () => {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बिले</span>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
           <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">मासिक स्टेटमेंट्स</div>
         </div>
 
-        <div className="col-span-2 sm:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">एकूण भरलेली रक्कम</span>
           <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1">
             ₹{payments.filter(p => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}

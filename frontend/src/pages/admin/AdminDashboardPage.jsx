@@ -244,14 +244,14 @@ export const AdminDashboardPage = () => {
     return (
       <div className="space-y-6 font-sans">
         <div className="h-10 w-72 bg-stone-200/70 rounded-2xl animate-pulse" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mobile-cards-scroll">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-36 bg-white rounded-2xl border border-[#EAE3D2] p-5 animate-pulse shadow-xs" />
+            <div key={i} className="h-32 sm:h-36 bg-white rounded-2xl border border-[#EAE3D2] p-5 animate-pulse shadow-xs" />
           ))}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mobile-cards-scroll mobile-cards-scroll-compact">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-white rounded-2xl border border-[#EAE3D2] p-4 animate-pulse shadow-xs" />
+            <div key={i} className="h-20 sm:h-24 bg-white rounded-2xl border border-[#EAE3D2] p-4 animate-pulse shadow-xs" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -433,8 +433,8 @@ export const AdminDashboardPage = () => {
         </div>
       )}
 
-      {/* 3. Four Core Summary Cards (Consistent Heights, Clickable, Real Data) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* 3. Four Core Summary Cards (Consistent Heights, Clickable, Real Data; horizontal scroll on mobile) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mobile-cards-scroll">
         {/* KPI 1: एकूण सक्रिय ग्राहक */}
         <Link
           to="/admin/customers"
@@ -524,8 +524,8 @@ export const AdminDashboardPage = () => {
         </Link>
       </div>
 
-      {/* 4. Prominent Quick Actions Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* 4. Prominent Quick Actions Bar (Horizontal scroll on mobile, 4-col grid on tablet/desktop) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
         {/* Quick 1: QR स्कॅन करा */}
         <Link
           to="/admin/qr-scanner"

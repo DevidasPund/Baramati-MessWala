@@ -147,7 +147,7 @@ export const CustomerVerificationPage = () => {
       </div>
 
       {/* 4 Status KPI Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
         <button
           onClick={() => setFilterStatus('PENDING_APPROVAL')}
           className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all ${

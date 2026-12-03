@@ -247,7 +247,7 @@ export const DabbaManagementPage = () => {
       </div>
 
       {/* 4 Summary Cards (Tab Selectors) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mobile-cards-scroll mobile-cards-scroll-compact">
         <button
           onClick={() => setActiveTab('toBeGiven')}
           className={`p-3.5 rounded-2xl border text-left transition-all ${

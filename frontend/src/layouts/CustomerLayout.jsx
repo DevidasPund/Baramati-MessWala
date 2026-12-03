@@ -177,7 +177,7 @@ export const CustomerLayout = () => {
       </header>
 
       {/* Main Container */}
-      <main className={`flex-1 max-w-6xl mx-auto w-full ${
+      <main className={`flex-1 max-w-6xl mx-auto w-full min-w-0 ${
         location.pathname === '/customer/dashboard' ? 'p-0 sm:p-6' : 'p-2.5 sm:p-6 lg:p-8'
       }`}>
         <Outlet />
