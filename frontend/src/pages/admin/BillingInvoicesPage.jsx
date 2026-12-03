@@ -159,12 +159,55 @@ export const BillingInvoicesPage = () => {
         </div>
       </div>
 
-      {/* Invoices Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
+      {/* Invoices Table & Mobile Cards */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
           <div className="text-center py-20 text-xs text-slate-500 font-medium">बिले लोड होत आहेत...</div>
         ) : invoices.length > 0 ? (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Cards */}
+            <div className="sm:hidden divide-y divide-slate-100 p-3 space-y-3">
+              {invoices.map((inv) => (
+                <div key={inv.id} className="pt-3 first:pt-0 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900">{inv.customer?.name}</div>
+                      <div className="text-[11px] font-mono text-slate-500">{inv.invoiceNumber} • {getMonthNameMarathi(inv.billingMonth)} {inv.billingYear}</div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      inv.status === 'PAID' ? 'bg-emerald-50 text-emerald-700' : inv.status === 'PARTIALLY_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
+                    }`}>
+                      {inv.status === 'PAID' ? 'पूर्ण भरले' : inv.status === 'PARTIALLY_PAID' ? 'अंशतः भरले' : 'बाकी'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2 rounded-xl text-[11px]">
+                    <div><span className="text-slate-400">एकूण देय:</span> <span className="font-bold text-slate-900">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-400">बाकी:</span> <span className="font-bold text-rose-600">₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSendWhatsApp(inv)}
+                      className="flex-1 py-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>व्हॉट्सॲप</span>
+                    </button>
+                    <a
+                      href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 py-2 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>PDF पावती</span>
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
                 <tr>
@@ -223,7 +266,7 @@ export const BillingInvoicesPage = () => {
                           <span>व्हॉट्सॲप</span>
                         </button>
                         <a
-                          href={`/api/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
+                          href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-lg transition-colors"
@@ -238,7 +281,8 @@ export const BillingInvoicesPage = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         ) : (
           <div className="text-center py-16 space-y-2">
             <Receipt className="w-8 h-8 text-slate-300 mx-auto" />

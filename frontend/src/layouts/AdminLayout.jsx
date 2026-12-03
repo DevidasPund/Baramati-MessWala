@@ -98,7 +98,7 @@ export const AdminLayout = () => {
   const handleLogout = () => {
     logout();
     toast.success('व्यवस्थापक खात्यातून यशस्वीरीत्या लॉगआउट झाले.');
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   // Authentic Marathi Live Date Formatter
@@ -317,7 +317,7 @@ export const AdminLayout = () => {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-3 sm:p-7 max-w-7xl mx-auto w-full pb-24 lg:pb-7">
+        <main className="flex-1 p-2.5 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full pb-24 lg:pb-7">
           <Outlet />
         </main>
 

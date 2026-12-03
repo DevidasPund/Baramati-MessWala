@@ -22,6 +22,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
 
 export const LoginPage = () => {
   const [roleTab, setRoleTab] = useState('CUSTOMER'); // 'CUSTOMER' | 'ADMIN'
@@ -76,15 +77,14 @@ export const LoginPage = () => {
       return;
     }
 
-    // If customer role tab, validate 10-digit phone
+    // If customer role tab, validate 10-digit Indian mobile number
     let finalIdentifier = cleanInput;
-    if (roleTab === 'CUSTOMER' && !cleanInput.includes('@')) {
-      const phoneDigits = cleanInput.replace(/[^0-9]/g, '');
-      const normalizedPhone = phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
-      if (normalizedPhone.length !== 10) {
+    if (roleTab === 'CUSTOMER' && !cleanInput.includes('@') && !/^BMW-/i.test(cleanInput)) {
+      const normalizedPhone = normalizeIndianMobileInput(cleanInput);
+      if (!isValidIndianMobile(normalizedPhone)) {
         const msg = isMarathi
-          ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
-          : 'Please enter a valid 10-digit mobile number.';
+          ? 'कृपया ६, ७, ८ किंवा ९ ने सुरू होणारा वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
+          : 'Please enter a valid 10-digit Indian mobile number starting with 6-9.';
         setErrorMessage(msg);
         toast.error(msg);
         return;
@@ -95,7 +95,7 @@ export const LoginPage = () => {
     setLoading(true);
 
     try {
-      const cleanPhone = finalIdentifier.replace(/[^0-9]/g, '').slice(-10);
+      const cleanPhone = normalizeIndianMobileInput(finalIdentifier);
       const res = await api.post('/auth/login', {
         emailOrPhone: finalIdentifier,
         phone: cleanPhone || finalIdentifier,
@@ -141,9 +141,15 @@ export const LoginPage = () => {
           phone: resp.customer?.phone,
           message: resp.message,
         });
+      } else if (resp?.code === 'INVALID_MOBILE_FORMAT') {
+        const msg = isMarathi
+          ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा).'
+          : 'Please enter a valid 10-digit Indian mobile number.';
+        setErrorMessage(msg);
+        toast.error(msg);
       } else if (resp?.code === 'ACCOUNT_NOT_FOUND') {
         const msg = isMarathi
-          ? 'या मोबाइल नंबरवर खाते आढळले नाही. कृपया नवीन नोंदणी करा.'
+          ? 'या मोबाइल नंबरवर खाते आढळले नाही. कृपया प्रथम नवीन नोंदणी करा.'
           : 'No account found for this mobile number. Please register first.';
         setErrorMessage(msg);
         toast.error(msg);
@@ -151,6 +157,12 @@ export const LoginPage = () => {
         const msg = isMarathi
           ? 'प्रविष्ट केलेला पासवर्ड चुकीचा आहे. कृपया अचूक पासवर्ड टाका.'
           : 'Incorrect password. Please enter the correct password.';
+        setErrorMessage(msg);
+        toast.error(msg);
+      } else if (resp?.code === 'ACCOUNT_DISABLED' || resp?.code === 'STAFF_DISABLED') {
+        const msg = resp?.message || (isMarathi
+          ? 'आपले खाते निष्क्रिय किंवा स्थगित आहे. कृपया व्यवस्थापकाशी संपर्क साधा.'
+          : 'Your account is disabled or suspended. Please contact management.');
         setErrorMessage(msg);
         toast.error(msg);
       } else {
@@ -335,23 +347,20 @@ export const LoginPage = () => {
                     <input
                       type="tel"
                       inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={15}
+                      maxLength={16}
                       required
                       autoComplete="tel"
                       value={identifier}
                       onChange={(e) => {
-                        const digits = e.target.value.replace(/[^0-9]/g, '');
-                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                        const clean = normalizeIndianMobileInput(e.target.value);
                         setIdentifier(clean);
                         if (errorMessage) setErrorMessage('');
                       }}
                       onPaste={(e) => {
                         const pasted = e.clipboardData.getData('text');
-                        const digits = pasted.replace(/[^0-9]/g, '');
-                        if (digits) {
+                        const clean = normalizeIndianMobileInput(pasted);
+                        if (clean) {
                           e.preventDefault();
-                          const clean = digits.length > 10 ? digits.slice(-10) : digits;
                           setIdentifier(clean);
                           if (errorMessage) setErrorMessage('');
                         }

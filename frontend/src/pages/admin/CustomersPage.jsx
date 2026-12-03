@@ -140,11 +140,11 @@ export const CustomersPage = () => {
   };
 
   const renderStatusBadge = (status) => {
-    if (status === 'ACTIVE') {
+    if (status === 'ACTIVE' || status === 'APPROVED') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-          सक्रिय
+          {status === 'APPROVED' ? 'मंजूर / सक्रिय' : 'सक्रिय'}
         </span>
       );
     }
@@ -161,6 +161,22 @@ export const CustomersPage = () => {
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700">
           <PauseCircle className="w-3 h-3 text-amber-600" />
           स्थगित
+        </span>
+      );
+    }
+    if (status === 'SUSPENDED') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700">
+          <AlertTriangle className="w-3 h-3 text-orange-600" />
+          निलंबित
+        </span>
+      );
+    }
+    if (status === 'REJECTED') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">
+          <XCircle className="w-3 h-3 text-rose-600" />
+          नाकारलेले
         </span>
       );
     }

@@ -8,6 +8,7 @@ import { whatsappService } from '../integrations/whatsapp.js';
 import { emailService } from '../integrations/emailService.js';
 import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
+import { normalizeIndianMobileStrict } from '../utils/phoneSanitizer.js';
 
 export const login = async (req, res, next) => {
   try {
@@ -35,15 +36,50 @@ export const login = async (req, res, next) => {
           staff: true,
         },
       });
+    } else if (/^BMW-/i.test(identifier)) {
+      // Support login via Customer Code (e.g. BMW-2026-001)
+      const cust = await prisma.customer.findFirst({
+        where: { customerCode: identifier.toUpperCase() },
+        include: {
+          user: {
+            include: {
+              customer: {
+                include: {
+                  subscriptions: {
+                    where: { status: 'ACTIVE' },
+                    include: { plan: true },
+                    orderBy: { createdAt: 'desc' },
+                    take: 1,
+                  },
+                },
+              },
+              staff: true,
+            },
+          },
+        },
+      });
+      if (cust?.user) {
+        user = cust.user;
+      }
     } else {
-      // Support login via Customer Mobile Number or Customer Code
-      const cleanPhone = identifier.replace(/[^0-9]/g, '');
+      // Mobile number login: enforce strict Indian mobile normalization (+91, leading 0, spaces, 10 digits)
+      const { valid, phone: normalizedPhone } = normalizeIndianMobileStrict(identifier);
+      if (!valid || !normalizedPhone) {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_MOBILE_FORMAT',
+          message: 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा). (Please enter a valid 10-digit Indian mobile number.)',
+        });
+      }
+
       const cust = await prisma.customer.findFirst({
         where: {
           OR: [
-            { phone: identifier },
-            ...(cleanPhone ? [{ phone: { contains: cleanPhone.slice(-10) } }] : []),
-            { customerCode: identifier.toUpperCase() },
+            { phone: normalizedPhone },
+            { phone: `+91${normalizedPhone}` },
+            { phone: `91${normalizedPhone}` },
+            { phone: `0${normalizedPhone}` },
+            { phone: { endsWith: normalizedPhone } },
           ],
         },
         include: {
@@ -66,15 +102,16 @@ export const login = async (req, res, next) => {
       });
       if (cust?.user) {
         user = cust.user;
-      } else if (cleanPhone) {
+      } else {
         // Support Owner login via Owner Mobile Number
         const settings = await prisma.businessSettings.findFirst();
         const allowedOwnerPhones = [
           process.env.OWNER_PHONE,
+          process.env.SECONDARY_OWNER_PHONE,
           settings?.phone,
         ].filter(Boolean).map((p) => p.replace(/[^0-9]/g, '').slice(-10));
 
-        if (allowedOwnerPhones.some((p) => cleanPhone.slice(-10) === p)) {
+        if (allowedOwnerPhones.some((p) => normalizedPhone === p)) {
           user = await prisma.user.findFirst({
             where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
             include: { customer: true, staff: true },
@@ -93,11 +130,19 @@ export const login = async (req, res, next) => {
 
     // Role check: Only Owner and Customer roles are supported
     if (user.role === 'STAFF') {
-      return errorResponse(res, 'कर्मचारी लॉगिन सुविधा बंद करण्यात आली आहे. फक्त मालक आणि ग्राहक लॉगिन उपलब्ध आहे.', 403);
+      return res.status(403).json({
+        success: false,
+        code: 'STAFF_DISABLED',
+        message: 'कर्मचारी लॉगिन सुविधा बंद करण्यात आली आहे. फक्त मालक आणि ग्राहक लॉगिन उपलब्ध आहे.',
+      });
     }
 
     if (!user.isActive) {
-      return errorResponse(res, 'आपले खाते निष्क्रिय किंवा स्थगित केले आहे. कृपया व्यवस्थापकाशी संपर्क साधा.', 403);
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DISABLED',
+        message: 'आपले खाते निष्क्रिय किंवा स्थगित केले आहे. कृपया व्यवस्थापकाशी संपर्क साधा. (Your account is disabled. Please contact management.)',
+      });
     }
 
     // Customer status verification check
@@ -115,10 +160,18 @@ export const login = async (req, res, next) => {
         });
       }
       if (user.customer.status === 'REJECTED') {
-        return errorResponse(res, 'आपली नोंदणी नाकारण्यात आली आहे. कृपया मेस व्यवस्थापनाशी संपर्क साधा.', 403);
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DISABLED',
+          message: 'आपली नोंदणी नाकारण्यात आली आहे. कृपया मेस व्यवस्थापनाशी संपर्क साधा.',
+        });
       }
       if (user.customer.status === 'SUSPENDED' || user.customer.status === 'INACTIVE') {
-        return errorResponse(res, 'आपले खाते स्थगित करण्यात आले आहे. कृपया मेस व्यवस्थापनाशी संपर्क साधा.', 403);
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DISABLED',
+          message: 'आपले खाते स्थगित किंवा निष्क्रिय करण्यात आले आहे. कृपया मेस व्यवस्थापनाशी संपर्क साधा.',
+        });
       }
     }
 
@@ -202,11 +255,14 @@ export const registerCustomer = async (req, res, next) => {
       return errorResponse(res, 'मोबाइल नंबर आवश्यक आहे. (Mobile number is required.)', 400);
     }
 
-    const rawDigits = phone.replace(/[^0-9]/g, '');
-    const tenDigitPhone = rawDigits.slice(-10);
+    const { valid: isPhoneValid, phone: tenDigitPhone } = normalizeIndianMobileStrict(phone);
 
-    if (tenDigitPhone.length !== 10 || !/^[6-9]\d{9}$/.test(tenDigitPhone)) {
-      return errorResponse(res, 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा). (Please enter a valid 10-digit Indian mobile number.)', 400);
+    if (!isPhoneValid || !tenDigitPhone) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_MOBILE_FORMAT',
+        message: 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा). (Please enter a valid 10-digit Indian mobile number.)',
+      });
     }
 
     const cleanPhone = tenDigitPhone;

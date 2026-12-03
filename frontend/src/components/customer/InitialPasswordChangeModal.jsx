@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ShieldAlert, Lock, Eye, EyeOff, Loader2, CheckCircle2, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -6,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 
 export const InitialPasswordChangeModal = ({ isOpen }) => {
   const { user, login, logout } = useAuth();
+  const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -184,8 +186,12 @@ export const InitialPasswordChangeModal = ({ isOpen }) => {
         <div className="pt-2 border-t border-slate-100 text-center">
           <button
             type="button"
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors"
+            onClick={() => {
+              logout();
+              toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+              navigate('/login', { replace: true });
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>खात्यातून बाहेर पडा (Logout)</span>

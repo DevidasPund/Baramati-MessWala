@@ -505,4 +505,122 @@ describe('MessMate – Complete Customer Registration & QA Audit (Staging DB)', 
     assert.strictEqual(res.data.success, false);
     assert.ok(res.data.message, 'Must return clear human-readable error message');
   });
+
+  // --------------------------------------------------------------------------
+  // TEST 19: Login mobile formatting normalization (+91, 0, 0091, spaces)
+  // --------------------------------------------------------------------------
+  test('Test 19: Login accepts formatted valid Indian mobile numbers (+91, leading 0, spaces)', async () => {
+    const formats = [
+      `+91 ${primaryTestPhone}`,
+      `0${primaryTestPhone}`,
+      `0091 ${primaryTestPhone.slice(0, 5)}-${primaryTestPhone.slice(5)}`,
+    ];
+
+    for (const phoneInput of formats) {
+      const res = await apiCall('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: phoneInput, password: primaryTestPhone },
+      });
+      assert.strictEqual(res.status, 200, `Format "${phoneInput}" must log in: ${JSON.stringify(res.data)}`);
+      assert.ok(res.data.data?.token);
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // TEST 20: Login rejects invalid mobile format with INVALID_MOBILE_FORMAT
+  // --------------------------------------------------------------------------
+  test('Test 20: Login rejects invalid mobile format with 400 INVALID_MOBILE_FORMAT', async () => {
+    const invalids = ['9999', '1234567890', `${primaryTestPhone}999`];
+    for (const badInput of invalids) {
+      const res = await apiCall('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: badInput, password: 'SomePassword@123' },
+      });
+      assert.strictEqual(res.status, 400, `Input "${badInput}" expected 400, got ${res.status}`);
+      assert.strictEqual(res.data.code, 'INVALID_MOBILE_FORMAT');
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // TEST 21: Granular distinction between ACCOUNT_NOT_FOUND & INVALID_PASSWORD
+  // --------------------------------------------------------------------------
+  test('Test 21: Login returns distinct ACCOUNT_NOT_FOUND vs INVALID_PASSWORD errors', async () => {
+    const notFoundRes = await apiCall('/api/auth/login', {
+      method: 'POST',
+      body: { emailOrPhone: '9999999999', password: 'SomePassword@123' },
+    });
+    assert.strictEqual(notFoundRes.status, 401);
+    assert.strictEqual(notFoundRes.data.code, 'ACCOUNT_NOT_FOUND');
+
+    const wrongPassRes = await apiCall('/api/auth/login', {
+      method: 'POST',
+      body: { emailOrPhone: primaryTestPhone, password: 'WrongPassword@999' },
+    });
+    assert.strictEqual(wrongPassRes.status, 401);
+    assert.strictEqual(wrongPassRes.data.code, 'INVALID_PASSWORD');
+  });
+
+  // --------------------------------------------------------------------------
+  // TEST 22: Admin UI / API verification flow & Disabled account guard
+  // --------------------------------------------------------------------------
+  test('Test 22: Admin approves pending customer via verify-status API, then Suspended returns ACCOUNT_DISABLED', async () => {
+    // 1. Register a fresh pending customer
+    const flowPhone = '9999910022';
+    const regRes = await apiCall('/api/auth/register-customer', {
+      method: 'POST',
+      body: { name: 'Approval Flow User', phone: flowPhone },
+    });
+    assert.strictEqual(regRes.status, 201);
+    const custId = regRes.data.customer.id;
+    createdCustomerIds.push(custId);
+    if (regRes.data.data?.user?.id) createdUserIds.push(regRes.data.data.user.id);
+
+    // 2. Verify Admin Login
+    const adminRes = await apiCall('/api/auth/login', {
+      method: 'POST',
+      body: { emailOrPhone: 'admin@baramatimesswala.com', password: 'Admin@123' },
+    });
+    assert.strictEqual(adminRes.status, 200, 'Admin staging login must succeed');
+    const adminToken = adminRes.data.data.token;
+
+    // 3. Pending customer is visible in /api/customers?status=PENDING_APPROVAL
+    const listRes = await apiCall('/api/customers?status=PENDING_APPROVAL&limit=100', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.data.data.customers.some((c) => c.id === custId), 'Pending customer must be listed');
+
+    // 4. Approve via verify-status endpoint (mimics Admin UI button)
+    const approveRes = await apiCall(`/api/customers/${custId}/verify-status`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: { status: 'ACTIVE' },
+    });
+    assert.strictEqual(approveRes.status, 200);
+    assert.strictEqual(approveRes.data.data.customer.status, 'ACTIVE');
+
+    // 5. Customer can now log in
+    const loginRes = await apiCall('/api/auth/login', {
+      method: 'POST',
+      body: { emailOrPhone: flowPhone, password: flowPhone },
+    });
+    assert.strictEqual(loginRes.status, 200);
+    assert.ok(loginRes.data.data.token);
+
+    // 6. Suspend customer -> Login returns 403 ACCOUNT_DISABLED
+    const suspendRes = await apiCall(`/api/customers/${custId}/verify-status`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: { status: 'SUSPENDED', reason: 'QA test suspension' },
+    });
+    assert.strictEqual(suspendRes.status, 200);
+
+    const disabledLoginRes = await apiCall('/api/auth/login', {
+      method: 'POST',
+      body: { emailOrPhone: flowPhone, password: flowPhone },
+    });
+    assert.strictEqual(disabledLoginRes.status, 403);
+    assert.strictEqual(disabledLoginRes.data.code, 'ACCOUNT_DISABLED');
+  });
 });

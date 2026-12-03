@@ -39,17 +39,17 @@ export const CustomerLayout = () => {
   // Strict Customer-Only Navigation Tabs
   const navLinks = [
     { name: 'डॅशबोर्ड', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
-    { name: '🍽️ दैनिक जेवण', path: '/customer/dashboard?tab=meals', tabParam: 'meals', icon: Utensils },
-    { name: '💰 ऍडव्हान्स इतिहास', path: '/customer/dashboard?tab=advance', tabParam: 'advance', icon: CreditCard },
-    { name: '📅 हजेरी तक्ता', path: '/customer/dashboard?tab=attendance', tabParam: 'attendance', icon: CalendarCheck },
-    { name: '🧾 बिले', path: '/customer/dashboard?tab=bills', tabParam: 'bills', icon: Receipt },
+    { name: '🍽️ आजचा मेनू', path: '/customer/menu', tabParam: null, icon: Utensils },
+    { name: '📅 हजेरी इतिहास', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
+    { name: '🧾 बिले व पेमेंट', path: '/customer/bills', tabParam: null, icon: Receipt },
     { name: '🪪 माझे QR कोड', path: '/customer/my-qr', tabParam: null, icon: QrCode },
+    { name: '👤 प्रोफाइल', path: '/customer/profile', tabParam: null, icon: User },
   ];
 
   const handleLogout = () => {
     logout();
     toast.success('यशस्वीरीत्या लॉगआउट झाले.');
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   // Determine active state considering query parameters
@@ -169,7 +169,7 @@ export const CustomerLayout = () => {
 
       {/* Main Container */}
       <main className={`flex-1 max-w-6xl mx-auto w-full ${
-        location.pathname === '/customer/dashboard' ? 'p-0 sm:p-6' : 'p-4 sm:p-6 lg:p-8'
+        location.pathname === '/customer/dashboard' ? 'p-0 sm:p-6' : 'p-2.5 sm:p-6 lg:p-8'
       }`}>
         <Outlet />
       </main>
@@ -180,9 +180,9 @@ export const CustomerLayout = () => {
       }`}>
         {[
           { name: 'होम', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
-          { name: 'माझी हजेरी', path: '/customer/dashboard?tab=attendance', tabParam: 'attendance', icon: CalendarCheck },
-          { name: 'माझे QR', path: '/customer/my-qr', tabParam: null, icon: QrCode },
-          { name: 'बिल / पेमेंट', path: '/customer/dashboard?tab=bills', tabParam: 'bills', icon: Receipt },
+          { name: 'मेनू', path: '/customer/menu', tabParam: null, icon: Utensils },
+          { name: 'माझी हजेरी', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
+          { name: 'बिल / पेमेंट', path: '/customer/bills', tabParam: null, icon: Receipt },
           { name: 'प्रोफाइल', path: '/customer/profile', tabParam: null, icon: User },
         ].map((item) => {
           const active = isLinkActive(item);

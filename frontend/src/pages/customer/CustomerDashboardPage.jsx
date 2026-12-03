@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   SkipForward,
@@ -24,13 +24,22 @@ import {
   ExternalLink,
   Clock,
   Sparkles,
+  LogOut,
+  User as UserIcon,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
 export const CustomerDashboardPage = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+    navigate('/login', { replace: true });
+  };
 
   const [loading, setLoading] = useState(true);
   const [wakingUpServer, setWakingUpServer] = useState(false);
@@ -348,19 +357,29 @@ export const CustomerDashboardPage = () => {
             {/* ========================================================
                 1. HEADER CARD (Solid #205D48, White text, 12px radius)
                ======================================================== */}
-            <section className="bg-[#205D48] text-white rounded-[14px] p-4 sm:p-5 shadow-xs border-[0.5px] border-[#184837] relative overflow-hidden">
+            <section className="bg-[#205D48] text-white rounded-[14px] p-3.5 sm:p-5 shadow-xs border-[0.5px] border-[#184837] relative overflow-hidden">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-[12px] text-white/80 font-normal leading-tight">Good afternoon</p>
                   <h1 className="text-[18px] font-medium text-white tracking-tight mt-0.5">{customerName}</h1>
                 </div>
-                <button
-                  aria-label="Notifications"
-                  onClick={() => toast('No new unread notifications', { icon: '🔔' })}
-                  className="p-1 text-white/90 hover:text-white hover:bg-white/10 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-                >
-                  <Bell className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    aria-label="Notifications"
+                    onClick={() => toast('कोणतीही नवीन सूचना नाही.', { icon: '🔔' })}
+                    className="p-1 text-white/90 hover:text-white hover:bg-white/10 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  >
+                    <Bell className="w-5 h-5" />
+                  </button>
+                  <button
+                    aria-label="Logout"
+                    title="खात्यातून बाहेर पडा (Logout)"
+                    onClick={handleLogout}
+                    className="p-1 text-white/90 hover:text-red-200 hover:bg-white/10 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  >
+                    <LogOut className="w-4.5 h-4.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 flex items-center justify-between text-[13px] font-normal text-white/95">
@@ -380,7 +399,7 @@ export const CustomerDashboardPage = () => {
             {/* ========================================================
                 2. TODAY'S MEALS CARD
                ======================================================== */}
-            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-3.5 sm:p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between text-xs pb-1">
                 <h2 className="text-[14px] font-semibold text-slate-900 dark:text-white">Today's meals</h2>
                 <span className="text-[12px] font-normal text-slate-500 dark:text-slate-400">
@@ -453,17 +472,17 @@ export const CustomerDashboardPage = () => {
             {/* ========================================================
                 3. BALANCE CARD
                ======================================================== */}
-            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-3.5 sm:p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5 sm:space-y-3">
               <div className="flex items-baseline justify-between">
                 <div>
                   <p className="text-[12px] text-slate-500 dark:text-slate-400 font-normal">Pending balance</p>
-                  <div className="text-[22px] font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                  <div className="text-[20px] sm:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
                     ₹{pendingBalance.toLocaleString('en-IN')}
                   </div>
                 </div>
                 <div className="text-right">
                   <p className="text-[12px] text-slate-500 dark:text-slate-400 font-normal">Paid this month</p>
-                  <div className="text-[16px] font-bold text-[#15803D] dark:text-emerald-400 mt-0.5">
+                  <div className="text-[15px] sm:text-[16px] font-bold text-[#15803D] dark:text-emerald-400 mt-0.5">
                     ₹{paidThisMonth.toLocaleString('en-IN')}
                   </div>
                 </div>
@@ -480,7 +499,7 @@ export const CustomerDashboardPage = () => {
                 </button>
 
                 <a
-                  href={`/api/invoices/download?month=${selectedMonth}&year=${selectedYear}`}
+                  href={`${api.defaults.baseURL}/invoices/download?month=${selectedMonth}&year=${selectedYear}&token=${localStorage.getItem('messmate_token') || ''}`}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => toast.success('Downloading monthly bill PDF...')}
@@ -495,7 +514,7 @@ export const CustomerDashboardPage = () => {
             {/* ========================================================
                 4. CALENDAR CARD (Compact 40-44px square cells, 4px gap)
                ======================================================== */}
-            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+            <section className="bg-white dark:bg-slate-900 rounded-[14px] p-3.5 sm:p-4 border-[0.5px] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between pb-1">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-[14px] font-semibold text-slate-900 dark:text-white">
@@ -677,46 +696,39 @@ export const CustomerDashboardPage = () => {
 
           {/* Tab 2: Menu */}
           <Link
-            to="/menu"
+            to="/customer/menu"
             className="flex-1 min-h-[44px] flex flex-col items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition-colors"
           >
             <Utensils className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[11px] mt-0.5">Menu</span>
+            <span className="text-[11px] mt-0.5">मेनू</span>
           </Link>
 
           {/* Tab 3: Bills */}
           <Link
-            to="/customer/dashboard?tab=bills"
-            onClick={() => setUpiModalOpen(true)}
+            to="/customer/bills"
             className="flex-1 min-h-[44px] flex flex-col items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition-colors"
           >
             <Receipt className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[11px] mt-0.5">Bills</span>
+            <span className="text-[11px] mt-0.5">बिले</span>
           </Link>
 
-          {/* Tab 4: Leave */}
+          {/* Tab 4: Attendance */}
           <Link
-            to="/customer/leave-requests"
-            onClick={(e) => {
-              e.preventDefault();
-              handleSkipMeal('DINNER');
-            }}
+            to="/customer/attendance"
             className="flex-1 min-h-[44px] flex flex-col items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition-colors"
           >
             <CalendarOff className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[11px] mt-0.5">Leave</span>
+            <span className="text-[11px] mt-0.5">हजेरी</span>
           </Link>
 
-          {/* Tab 5: Help (Opens WhatsApp to Owner) */}
-          <a
-            href={`https://wa.me/91${ownerPhone}?text=Hello%20Baramati%20Messwala,%20I%20need%20assistance%20with%20my%20mess%20account.`}
-            target="_blank"
-            rel="noreferrer"
+          {/* Tab 5: Profile & Settings */}
+          <Link
+            to="/customer/profile"
             className="flex-1 min-h-[44px] flex flex-col items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition-colors"
           >
-            <Phone className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[11px] mt-0.5">Help</span>
-          </a>
+            <UserIcon className="w-5 h-5 stroke-[1.8]" />
+            <span className="text-[11px] mt-0.5">प्रोफाइल</span>
+          </Link>
         </nav>
       </div>
 

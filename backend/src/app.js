@@ -99,7 +99,7 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => {
     // Isolate by combination of client IP and phone/identifier
-    const rawIdentifier = (req.body?.phone || req.body?.email || req.body?.identifier || 'anonymous').trim().toLowerCase();
+    const rawIdentifier = (req.body?.emailOrPhone || req.body?.phone || req.body?.email || req.body?.mobileNumber || req.body?.identifier || req.body?.username || 'anonymous').trim().toLowerCase();
     const cleanPhone = rawIdentifier.replace(/\D/g, '');
     const idKey = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : rawIdentifier;
     return `${req.ip}_${idKey}`;
@@ -122,7 +122,7 @@ const phoneAuthLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    const rawIdentifier = (req.body?.phone || req.body?.identifier || req.body?.email || 'anonymous').trim().toLowerCase();
+    const rawIdentifier = (req.body?.emailOrPhone || req.body?.phone || req.body?.mobileNumber || req.body?.identifier || req.body?.email || req.body?.username || 'anonymous').trim().toLowerCase();
     const cleanPhone = rawIdentifier.replace(/\D/g, '');
     return cleanPhone.length >= 10 ? cleanPhone.slice(-10) : (cleanPhone || rawIdentifier);
   },

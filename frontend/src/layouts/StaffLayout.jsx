@@ -9,6 +9,7 @@ import {
   Utensils,
   ShieldCheck,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 
 export const StaffLayout = () => {
@@ -46,9 +47,13 @@ export const StaffLayout = () => {
             </div>
 
             <button
-              onClick={() => { logout(); navigate('/login'); }}
+              onClick={() => {
+                logout();
+                toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+                navigate('/login', { replace: true });
+              }}
               title="Logout"
-              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

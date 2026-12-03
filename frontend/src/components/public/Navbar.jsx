@@ -62,11 +62,12 @@ export const Navbar = () => {
     setMobileMenuOpen(false);
     logout();
     toast.success(isMarathi ? 'यशस्वीरीत्या लॉगआउट झाले.' : 'Logged out successfully.');
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#FAF6ED]/95 dark:bg-[#1E0E07]/95 backdrop-blur-md border-b border-[#E8DFD0] dark:border-[#381E11] transition-colors shadow-xs">
+    <>
+      <header className="sticky top-0 z-50 bg-[#FAF6ED] dark:bg-[#1E0E07] border-b border-[#E8DFD0] dark:border-[#381E11] transition-colors shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           
@@ -240,11 +241,12 @@ export const Navbar = () => {
           </div>
         </div>
       </div>
+    </header>
 
       {/* Backdrop overlay for Mobile/Tablet Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 lg:hidden animate-in fade-in duration-200"
+          className="fixed top-20 inset-x-0 bottom-0 bg-black/50 backdrop-blur-xs z-40 lg:hidden animate-in fade-in duration-200"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -252,7 +254,7 @@ export const Navbar = () => {
 
       {/* Mobile & Tablet Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="relative z-50 lg:hidden border-b border-[#E8DFD0] dark:border-[#381E11] bg-[#FAF6ED] dark:bg-[#1E0E07] px-4 pt-3 pb-6 space-y-2 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto animate-in slide-in-from-top-2 duration-200">
+        <div className="fixed top-20 inset-x-0 z-50 lg:hidden border-b border-[#E8DFD0] dark:border-[#381E11] bg-[#FAF6ED] dark:bg-[#1E0E07] px-4 pt-3 pb-6 space-y-2 shadow-2xl max-h-[calc(100vh-80px)] overflow-y-auto animate-in slide-in-from-top-2 duration-200">
           {navLinks.map((link) => {
             const isHash = link.path.includes('#');
             return isHash ? (
@@ -332,6 +334,6 @@ export const Navbar = () => {
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 };

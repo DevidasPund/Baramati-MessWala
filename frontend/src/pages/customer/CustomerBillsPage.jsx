@@ -128,35 +128,35 @@ export const CustomerBillsPage = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बाकी रक्कम</span>
-          <div className={`text-2xl font-extrabold mt-1 ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+          <div className={`text-xl sm:text-2xl font-extrabold mt-0.5 sm:mt-1 ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
             ₹{totalOutstanding.toLocaleString('en-IN')}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {totalOutstanding > 0 ? 'कृपया लवकरात लवकर भरा' : 'सर्व बिले पूर्ण भरली आहेत'}
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+            {totalOutstanding > 0 ? 'कृपया लवकरात लवकर भरा' : 'सर्व बिले पूर्ण भरली'}
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बिले संख्या</span>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">{invoices.length}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">मासिक स्टेटमेंट्स जनरेट झाली</div>
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बिले</span>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">मासिक स्टेटमेंट्स</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="col-span-2 sm:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">एकूण भरलेली रक्कम</span>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1">
             ₹{payments.filter(p => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">यशस्वी जमा व्यवहार</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">यशस्वी जमा व्यवहार</div>
         </div>
       </div>
 
       {/* 1. Invoices Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-blue-600" />
             <h3 className="text-sm font-bold text-slate-900">मासिक बिल स्टेटमेंट यादी</h3>
@@ -170,7 +170,57 @@ export const CustomerBillsPage = () => {
             <p>बिल माहिती लोड होत आहे...</p>
           </div>
         ) : invoices.length > 0 ? (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Cards */}
+            <div className="sm:hidden divide-y divide-slate-100 p-3 space-y-3">
+              {invoices.map((inv) => (
+                <div key={inv.id} className="pt-3 first:pt-0 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-slate-900 font-mono">{inv.invoiceNumber}</span>
+                      <span className="text-slate-400 ml-2">महिना: {inv.billingMonth}</span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      inv.status === 'PAID'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : inv.status === 'PARTIALLY_PAID'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                    }`}>
+                      {inv.status === 'PAID' ? '✓ पूर्ण भरले' : inv.status === 'PARTIALLY_PAID' ? 'अंशतः बाकी' : 'थकबाकी'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-xl text-[11px]">
+                    <div><span className="text-slate-400 block">एकूण</span><span className="font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-400 block">जमा</span><span className="font-bold text-emerald-600">₹{Number(inv.paidAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-400 block">बाकी</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-500'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>PDF पावती</span>
+                    </a>
+                    {Number(inv.balanceDue) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openPayModal(inv)}
+                        className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>पैसे भरा</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                 <tr>
@@ -217,7 +267,7 @@ export const CustomerBillsPage = () => {
                     <td className="py-3.5 px-5 text-right space-x-2">
                       {/* PDF Download Link */}
                       <a
-                        href={`/api/invoices/${inv.id}/pdf?token=${localStorage.getItem('token')}`}
+                        href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] transition-colors"
@@ -243,7 +293,8 @@ export const CustomerBillsPage = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         ) : (
           <div className="py-16 text-center text-xs text-slate-400 space-y-2">
             <Receipt className="w-8 h-8 text-slate-300 mx-auto" />

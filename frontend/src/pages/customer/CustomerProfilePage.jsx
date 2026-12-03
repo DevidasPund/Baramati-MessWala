@@ -1,12 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { User, Phone, Mail, MapPin, Calendar, Lock, Save, ShieldCheck, KeyRound, CheckCircle2, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { User, Phone, Mail, MapPin, Calendar, Lock, Save, ShieldCheck, KeyRound, CheckCircle2, Loader2, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
 export const CustomerProfilePage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
   const customer = user?.customer;
+
+  const handleLogout = () => {
+    logout();
+    toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+    navigate('/login', { replace: true });
+  };
 
   const [formData, setFormData] = useState({
     name: customer?.name || '',
@@ -96,9 +104,9 @@ export const CustomerProfilePage = () => {
         </p>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-        <div className="flex items-center gap-4 pb-6 border-b border-slate-100">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md">
+      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border border-slate-200 shadow-xl space-y-4 sm:space-y-6">
+        <div className="flex items-center gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-slate-100">
+          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xl sm:text-2xl font-black shadow-md shrink-0">
             {customer?.name?.charAt(0) || 'म'}
           </div>
           <div>
@@ -193,7 +201,7 @@ export const CustomerProfilePage = () => {
       </div>
 
       {/* Change Password Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border border-slate-200 shadow-xl space-y-4 sm:space-y-5">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
             <Lock className="w-5 h-5" />
@@ -267,6 +275,24 @@ export const CustomerProfilePage = () => {
             )}
           </button>
         </form>
+      </div>
+
+      {/* Account Logout Card */}
+      <div className="bg-red-50/60 dark:bg-red-950/20 rounded-3xl p-5 sm:p-6 border border-red-200 dark:border-red-900/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-bold text-red-900 dark:text-red-300">खात्यातून बाहेर पडा (Logout)</h3>
+          <p className="text-xs text-red-700/80 dark:text-red-400 mt-0.5">
+            आपले काम पूर्ण झाल्यावर सुरक्षिततेसाठी खात्यातून लॉगआउट करा.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full sm:w-auto px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-colors shrink-0 cursor-pointer min-h-[44px]"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>लॉगआउट करा</span>
+        </button>
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ export const CustomerMenuPage = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
         <div className="relative z-10 space-y-2">
@@ -75,9 +75,9 @@ export const CustomerMenuPage = () => {
       </div>
 
       {/* Meal Breakdown Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {/* Lunch Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
           <div className="w-1.5 h-full bg-amber-500 absolute left-0 top-0" />
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
             <div className="flex items-center gap-2.5">
@@ -112,7 +112,7 @@ export const CustomerMenuPage = () => {
         </div>
 
         {/* Dinner Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
           <div className="w-1.5 h-full bg-indigo-500 absolute left-0 top-0" />
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
             <div className="flex items-center gap-2.5">
@@ -147,7 +147,7 @@ export const CustomerMenuPage = () => {
         </div>
 
         {/* Breakfast Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
           <div className="w-1.5 h-full bg-emerald-500 absolute left-0 top-0" />
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
             <div className="flex items-center gap-2.5">
@@ -178,7 +178,7 @@ export const CustomerMenuPage = () => {
         </div>
 
         {/* Sunday Special Card */}
-        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-3xl p-6 border border-purple-200/80 shadow-2xs relative overflow-hidden">
+        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-purple-200/80 shadow-2xs relative overflow-hidden">
           <div className="flex items-center gap-2.5 pb-4 border-b border-purple-200/60 mb-4">
             <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-xs">
               <Sparkles className="w-5 h-5" />

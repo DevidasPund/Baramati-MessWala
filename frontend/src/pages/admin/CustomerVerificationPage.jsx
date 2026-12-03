@@ -32,9 +32,15 @@ export const CustomerVerificationPage = () => {
   const fetchCustomers = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/customers?limit=100');
+      const res = await api.get('/customers?limit=250');
       if (res?.data?.customers) {
-        setCustomers(res.data.customers);
+        // Put PENDING_APPROVAL registrations first so the owner immediately sees who needs permission
+        const sorted = [...res.data.customers].sort((a, b) => {
+          if (a.status === 'PENDING_APPROVAL' && b.status !== 'PENDING_APPROVAL') return -1;
+          if (a.status !== 'PENDING_APPROVAL' && b.status === 'PENDING_APPROVAL') return 1;
+          return new Date(b.createdAt) - new Date(a.createdAt);
+        });
+        setCustomers(sorted);
       }
     } catch (err) {
       toast.error('ग्राहक माहिती लोड करताना त्रुटी आली.');
@@ -141,10 +147,10 @@ export const CustomerVerificationPage = () => {
       </div>
 
       {/* 4 Status KPI Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         <button
           onClick={() => setFilterStatus('PENDING_APPROVAL')}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all ${
             filterStatus === 'PENDING_APPROVAL'
               ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300'
               : 'bg-white border-amber-200 hover:border-amber-300'
@@ -154,12 +160,12 @@ export const CustomerVerificationPage = () => {
             <Clock className="w-3.5 h-3.5" />
             <span>मंजुरी प्रलंबित</span>
           </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-900 mt-1">{pendingCount}</div>
+          <div className="text-lg sm:text-2xl font-black text-amber-900 mt-0.5 sm:mt-1">{pendingCount}</div>
         </button>
 
         <button
           onClick={() => setFilterStatus('APPROVED')}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all ${
             filterStatus === 'APPROVED'
               ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-300'
               : 'bg-white border-emerald-200 hover:border-emerald-300'
@@ -169,12 +175,12 @@ export const CustomerVerificationPage = () => {
             <CheckCircle className="w-3.5 h-3.5" />
             <span>मंजूर ग्राहक</span>
           </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-900 mt-1">{approvedCount}</div>
+          <div className="text-lg sm:text-2xl font-black text-emerald-900 mt-0.5 sm:mt-1">{approvedCount}</div>
         </button>
 
         <button
           onClick={() => setFilterStatus('SUSPENDED')}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all ${
             filterStatus === 'SUSPENDED'
               ? 'bg-orange-50 border-orange-400 ring-2 ring-orange-300'
               : 'bg-white border-orange-200 hover:border-orange-300'
@@ -184,12 +190,12 @@ export const CustomerVerificationPage = () => {
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>स्थगित</span>
           </div>
-          <div className="text-xl sm:text-2xl font-black text-orange-900 mt-1">{suspendedCount}</div>
+          <div className="text-lg sm:text-2xl font-black text-orange-900 mt-0.5 sm:mt-1">{suspendedCount}</div>
         </button>
 
         <button
           onClick={() => setFilterStatus('REJECTED')}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all ${
             filterStatus === 'REJECTED'
               ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-300'
               : 'bg-white border-rose-200 hover:border-rose-300'
@@ -199,7 +205,7 @@ export const CustomerVerificationPage = () => {
             <XCircle className="w-3.5 h-3.5" />
             <span>नाकारलेले</span>
           </div>
-          <div className="text-xl sm:text-2xl font-black text-rose-900 mt-1">{rejectedCount}</div>
+          <div className="text-lg sm:text-2xl font-black text-rose-900 mt-0.5 sm:mt-1">{rejectedCount}</div>
         </button>
       </div>
 

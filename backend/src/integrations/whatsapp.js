@@ -22,8 +22,10 @@ export class WhatsAppService {
       case 'EXPIRY_REMINDER':
         return `⚠️ *Subscription Expiry Reminder* - ${messName}\n\nDear ${data.customerName}, your subscription (*${data.planName}*) will expire on *${data.endDate}* (${data.daysLeft} days remaining).\n\nPlease renew in advance through the customer portal to enjoy uninterrupted delicious meals.`;
 
-      case 'RENEWAL_REMINDER':
-        return `🔄 *Subscription Renewal Notice* - ${messName}\n\nHi ${data.customerName}, your mess subscription expires tomorrow! Renew today to keep enjoying fresh home-style meals.\nLogin: http://localhost:5173/login`;
+      case 'RENEWAL_REMINDER': {
+        const frontendUrl = (process.env.FRONTEND_URL || 'https://baramatimesswala.com').split(',')[0].trim().replace(/\/+$/, '');
+        return `🔄 *Subscription Renewal Notice* - ${messName}\n\nHi ${data.customerName}, your mess subscription expires tomorrow! Renew today to keep enjoying fresh home-style meals.\nLogin: ${frontendUrl}/login`;
+      }
 
       case 'BILL_GENERATED':
         return `📄 *Monthly Bill Generated* - ${messName}\n\nDear ${data.customerName}, your bill for ${data.monthYear} has been generated.\n\nInvoice No: *${data.invoiceNumber}*\nSubscription: ₹${data.subscriptionAmount}\nExtra Meals: ₹${data.extraMealAmount || 0}\nTotal Payable: *₹${data.totalAmount}*\nDue Date: ${data.dueDate}\n\nPlease pay via UPI or Cash.`;

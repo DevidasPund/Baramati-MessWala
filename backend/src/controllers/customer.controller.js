@@ -19,7 +19,13 @@ export const getCustomers = async (req, res, next) => {
     const where = {};
 
     if (status && status !== 'ALL') {
-      where.status = status;
+      if (status === 'ACTIVE' || status === 'APPROVED') {
+        where.status = { in: ['ACTIVE', 'APPROVED'] };
+      } else if (status === 'INACTIVE') {
+        where.status = { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] };
+      } else {
+        where.status = status;
+      }
     }
 
     if (search.trim()) {

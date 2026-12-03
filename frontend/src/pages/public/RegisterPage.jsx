@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UtensilsCrossed,
@@ -21,10 +21,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
 
 export const RegisterPage = () => {
   const [searchParams] = useSearchParams();
   const preselectedPlanId = searchParams.get('planId') || '';
+  const isSubmittingRef = useRef(false);
 
   const [isMarathi, setIsMarathi] = useState(true);
   const [formData, setFormData] = useState({
@@ -121,7 +123,7 @@ export const RegisterPage = () => {
   // Submit Registration with Duplicate Submission Prevention
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (loading) return; // Prevent double submission
+    if (loading || isSubmittingRef.current) return; // Prevent double submission
 
     setApiError('');
 
@@ -136,8 +138,13 @@ export const RegisterPage = () => {
       return;
     }
 
-    const cleanPhone = formData.phone.replace(/[^0-9]/g, '').slice(-10);
+    const cleanPhone = normalizeIndianMobileInput(formData.phone);
+    if (!isValidIndianMobile(cleanPhone)) {
+      toast.error(isMarathi ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.' : 'Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
 
+    isSubmittingRef.current = true;
     setLoading(true);
     try {
       const payload = {
@@ -145,7 +152,7 @@ export const RegisterPage = () => {
         phone: cleanPhone,
         email: formData.email ? formData.email.trim() : undefined,
         address: formData.address ? formData.address.trim() : undefined,
-        emergencyContact: formData.emergencyContact ? formData.emergencyContact.replace(/[^0-9]/g, '').slice(-10) : undefined,
+        emergencyContact: formData.emergencyContact ? normalizeIndianMobileInput(formData.emergencyContact) : undefined,
         planId: formData.planId || undefined,
       };
 
@@ -155,11 +162,11 @@ export const RegisterPage = () => {
 
       const res = await api.post('/auth/register-customer', payload);
 
-      if (res?.data?.success || res?.data?.customer || res?.data?.status === 'PENDING_APPROVAL') {
-        const cust = res.data.customer || {
+      if (res?.success || res?.customer || res?.data?.customer || res?.status === 'PENDING_APPROVAL') {
+        const cust = res.customer || res.data?.customer || {
           name: formData.name,
           phone: cleanPhone,
-          customerCode: res.data?.data?.customer?.customerCode || 'BMW-PENDING',
+          customerCode: 'BMW-PENDING',
           status: 'PENDING_APPROVAL',
         };
         setSubmittedCustomer(cust);
@@ -184,6 +191,7 @@ export const RegisterPage = () => {
         }));
       }
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };
@@ -413,20 +421,18 @@ export const RegisterPage = () => {
                     type="tel"
                     inputMode="numeric"
                     required
-                    maxLength="15"
+                    maxLength="16"
                     value={formData.phone}
                     onChange={(e) => {
-                      const digits = e.target.value.replace(/[^0-9]/g, '');
-                      const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                      const clean = normalizeIndianMobileInput(e.target.value);
                       setFormData({ ...formData, phone: clean });
                       if (fieldErrors.phone) validateField('phone', clean);
                     }}
                     onPaste={(e) => {
                       const pasted = e.clipboardData.getData('text');
-                      const digits = pasted.replace(/[^0-9]/g, '');
-                      if (digits) {
+                      const clean = normalizeIndianMobileInput(pasted);
+                      if (clean) {
                         e.preventDefault();
-                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
                         setFormData({ ...formData, phone: clean });
                         if (fieldErrors.phone) validateField('phone', clean);
                       }
@@ -507,11 +513,10 @@ export const RegisterPage = () => {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    maxLength="15"
+                    maxLength="16"
                     value={formData.emergencyContact}
                     onChange={(e) => {
-                      const digits = e.target.value.replace(/[^0-9]/g, '');
-                      const clean = digits.length > 10 ? digits.slice(-10) : digits;
+                      const clean = normalizeIndianMobileInput(e.target.value);
                       setFormData({
                         ...formData,
                         emergencyContact: clean,
@@ -519,10 +524,9 @@ export const RegisterPage = () => {
                     }}
                     onPaste={(e) => {
                       const pasted = e.clipboardData.getData('text');
-                      const digits = pasted.replace(/[^0-9]/g, '');
-                      if (digits) {
+                      const clean = normalizeIndianMobileInput(pasted);
+                      if (clean) {
                         e.preventDefault();
-                        const clean = digits.length > 10 ? digits.slice(-10) : digits;
                         setFormData({
                           ...formData,
                           emergencyContact: clean,

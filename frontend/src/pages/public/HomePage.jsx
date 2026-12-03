@@ -183,7 +183,7 @@ export const HomePage = () => {
             <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full border-[30px] border-[#ffc933]/5 pointer-events-none" />
             <div className="absolute -left-20 -bottom-32 w-96 h-96 rounded-full border-[40px] border-[#d6112b]/10 pointer-events-none" />
 
-            <div className="relative z-10 grid lg:grid-cols-12 items-center gap-8 px-5 py-8 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
+            <div className="relative z-10 grid lg:grid-cols-12 items-center gap-6 sm:gap-8 px-4 py-6 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
               
               {/* Left Column: Official Logo, Headline, Intro, CTAs */}
               <div className="lg:col-span-7 text-center lg:text-left">
@@ -305,14 +305,14 @@ export const HomePage = () => {
 
               {/* Right Column: High-Quality Indian Thali & Tiffin Composition */}
               <div className="lg:col-span-5 relative max-w-md mx-auto w-full">
-                <div className="relative rounded-3xl border-2 border-[#ffc933]/30 bg-black/30 backdrop-blur-md p-4 sm:p-5 shadow-2xl">
+                <div className="relative rounded-2xl sm:rounded-3xl border-2 border-[#ffc933]/30 bg-black/30 backdrop-blur-md p-3 sm:p-5 shadow-2xl">
                   
                   {/* Food visual container with Dabewala poster & traditional badges */}
                   <div className="relative overflow-hidden rounded-2xl shadow-inner group">
                     <img
                       src="/images/dabewala-poster.jpg"
                       alt="बारामतीचा डबेवाला टिफिन व मेस सेवा"
-                      className="w-full h-80 sm:h-96 object-cover object-top rounded-2xl group-hover:scale-102 transition-transform duration-500"
+                      className="w-full h-56 sm:h-80 lg:h-96 object-cover object-top rounded-2xl group-hover:scale-102 transition-transform duration-500"
                     />
 
                     {/* Gradient overlay for readability */}

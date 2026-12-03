@@ -237,37 +237,37 @@ export const PaymentManagementPage = () => {
       </div>
 
       {/* 4 Financial KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-xs">
-          <div className="text-[11px] font-bold text-emerald-700">एकूण मासिक जमा (Collection)</div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-900 mt-1">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-emerald-200 shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold text-emerald-700">एकूण मासिक जमा</div>
+          <div className="text-lg sm:text-2xl font-black text-emerald-900 mt-1">
             ₹{stats.totalMonthlyCollection.toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">चालू महिन्यातील प्रमाणित रक्कम</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">प्रमाणित रक्कम</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-xs">
-          <div className="text-[11px] font-bold text-rose-700">एकूण येणे बाकी (Pending Due)</div>
-          <div className="text-xl sm:text-2xl font-black text-rose-900 mt-1">
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-rose-200 shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold text-rose-700">एकूण येणे बाकी</div>
+          <div className="text-lg sm:text-2xl font-black text-rose-900 mt-1">
             ₹{stats.pendingPaymentAmount.toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">ग्राहकांकडून येणे बाकी रक्कम</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">येणे बाकी रक्कम</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-blue-200 shadow-xs">
-          <div className="text-[11px] font-bold text-blue-700">सशुल्क ग्राहक (Paid)</div>
-          <div className="text-xl sm:text-2xl font-black text-blue-900 mt-1">
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-blue-200 shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold text-blue-700">सशुल्क ग्राहक</div>
+          <div className="text-lg sm:text-2xl font-black text-blue-900 mt-1">
             {stats.paidCustomersCount} / {stats.totalApprovedCustomers}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">पूर्ण बिल भरलेले ग्राहक</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">पूर्ण बिल भरलेले</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-xs">
-          <div className="text-[11px] font-bold text-amber-700">थकबाकीदार ग्राहक (Unpaid)</div>
-          <div className="text-xl sm:text-2xl font-black text-amber-900 mt-1">
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-amber-200 shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold text-amber-700">थकबाकीदार ग्राहक</div>
+          <div className="text-lg sm:text-2xl font-black text-amber-900 mt-1">
             {stats.unpaidCustomersCount}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">बाकी देयक असलेले ग्राहक</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">बाकी देयक</div>
         </div>
       </div>
 
@@ -358,7 +358,7 @@ export const PaymentManagementPage = () => {
                 </div>
 
                 {/* Owner Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <button
                     onClick={() => setBillModal({ open: true, invoice: inv })}
                     className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
