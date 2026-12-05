@@ -242,19 +242,19 @@ export const AdminDashboardPage = () => {
   // Loading Skeleton
   if (loading && !stats) {
     return (
-      <div className="space-y-6 font-sans">
+      <div className="space-y-4 sm:space-y-6 font-sans">
         <div className="h-10 w-72 bg-stone-200/70 rounded-2xl animate-pulse" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mobile-cards-scroll">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mobile-cards-scroll admin-kpi-carousel">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 sm:h-36 bg-white rounded-2xl border border-[#EAE3D2] p-5 animate-pulse shadow-xs" />
+            <div key={i} className="h-28 sm:h-36 bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 animate-pulse shadow-xs" />
           ))}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mobile-cards-scroll mobile-cards-scroll-compact">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 sm:h-24 bg-white rounded-2xl border border-[#EAE3D2] p-4 animate-pulse shadow-xs" />
+            <div key={i} className="h-24 sm:h-24 bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-4 animate-pulse shadow-xs" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
           <div className="lg:col-span-8 h-80 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
           <div className="lg:col-span-4 h-80 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
         </div>
@@ -296,7 +296,7 @@ export const AdminDashboardPage = () => {
   const hasActiveAlerts = hasPendingApprovals || hasOutstandingDue || hasExpiringSubs;
 
   return (
-    <div className="space-y-6 sm:space-y-7 font-sans pb-12">
+    <div className="space-y-4 sm:space-y-6 lg:space-y-7 font-sans pb-2 sm:pb-6">
       {/* Toast Notification */}
       {reminderToast && (
         <div className="fixed top-5 right-5 z-50 bg-[#205D48] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold animate-bounce border border-emerald-400/40">
@@ -306,10 +306,10 @@ export const AdminDashboardPage = () => {
       )}
 
       {/* 1. Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
+            <h1 className="text-[22px] sm:text-3xl font-black text-[#2D312E] tracking-tight leading-tight">
               नमस्कार, {user?.name || 'ॲडमिन'}
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-[#205D48] border border-emerald-200">
@@ -317,7 +317,7 @@ export const AdminDashboardPage = () => {
               प्रशासक
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-stone-500 font-semibold mt-1 flex items-center gap-2">
+          <p className="text-[11px] sm:text-sm text-stone-500 font-semibold mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span>{getMarathiDate()}</span>
             <span className="text-stone-300">•</span>
             <span className="text-stone-600">बारामती मेसवाला डॅशबोर्ड</span>
@@ -325,11 +325,11 @@ export const AdminDashboardPage = () => {
         </div>
 
         {/* Top Header Actions */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           <button
             onClick={() => loadDashboardData(true, attendanceRange)}
             disabled={refreshing}
-            className="p-2.5 text-stone-600 bg-white hover:bg-stone-50 rounded-xl border border-[#EAE3D2] shadow-2xs transition-all disabled:opacity-50 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="shrink-0 p-2 sm:p-2.5 text-stone-600 bg-white hover:bg-stone-50 rounded-xl border border-[#EAE3D2] shadow-2xs transition-all disabled:opacity-50 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
             title="डेटा रिफ्रेश करा"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#205D48]' : ''}`} />
@@ -337,17 +337,17 @@ export const AdminDashboardPage = () => {
 
           <Link
             to="/admin/customers?action=new"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all min-h-[44px]"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-[11px] min-[360px]:text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all whitespace-nowrap min-h-[44px]"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-4 h-4 shrink-0" />
             <span>+ नवीन ग्राहक</span>
           </Link>
 
           <Link
             to="/admin/qr-scanner"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-stone-50 text-[#205D48] border border-[#205D48] text-xs sm:text-sm font-bold rounded-xl shadow-2xs transition-all min-h-[44px]"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 bg-white hover:bg-stone-50 text-[#205D48] border border-[#205D48] text-[11px] min-[360px]:text-xs sm:text-sm font-bold rounded-xl shadow-2xs transition-all whitespace-nowrap min-h-[44px]"
           >
-            <QrCode className="w-4 h-4" />
+            <QrCode className="w-4 h-4 shrink-0" />
             <span>QR स्कॅन करा</span>
           </Link>
         </div>
@@ -355,25 +355,25 @@ export const AdminDashboardPage = () => {
 
       {/* 2. Admin Alerts Banner (Rendered ONLY when real records require attention) */}
       {hasActiveAlerts && (
-        <div className="space-y-2.5">
+        <div className="space-y-2 sm:space-y-2.5">
           {hasPendingApprovals && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 border border-amber-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all">
-              <div className="flex items-start sm:items-center gap-3">
+            <div className="p-3 sm:p-4 rounded-2xl bg-amber-50/90 border border-amber-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-all">
+              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-200/70 text-amber-900 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-amber-950">
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-amber-950 leading-snug">
                     {alerts.pendingApprovals.count} नवीन ग्राहकांची पडताळणी प्रलंबित आहे
                   </div>
-                  <div className="text-[11px] text-amber-800 font-medium">
+                  <div className="text-[11px] text-amber-800 font-medium leading-snug mt-0.5">
                     ग्राहकांना लॉगिन व हजेरीसाठी मालकाची थेट मंजुरी आवश्यक आहे.
                   </div>
                 </div>
               </div>
               <Link
                 to="/admin/customer-verification"
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[40px]"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[44px] sm:min-h-[40px]"
               >
                 <span>पडताळणी करा</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -382,23 +382,23 @@ export const AdminDashboardPage = () => {
           )}
 
           {hasExpiringSubs && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-blue-50/90 border border-blue-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all">
-              <div className="flex items-start sm:items-center gap-3">
+            <div className="p-3 sm:p-4 rounded-2xl bg-blue-50/90 border border-blue-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-all">
+              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3">
                 <div className="w-9 h-9 rounded-xl bg-blue-200/70 text-blue-900 flex items-center justify-center shrink-0">
                   <Clock className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-blue-950">
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-blue-950 leading-snug">
                     {kpis?.expiringSubscriptions} ग्राहकांचे सबस्क्रिप्शन पुढील ७ दिवसांत संपत आहे
                   </div>
-                  <div className="text-[11px] text-blue-800 font-medium">
+                  <div className="text-[11px] text-blue-800 font-medium leading-snug mt-0.5">
                     ग्राहकांना नूतनीकरणाची आठवण करून द्या किंवा प्लॅन रीन्यू करा.
                   </div>
                 </div>
               </div>
               <Link
                 to="/admin/subscriptions"
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[40px]"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[44px] sm:min-h-[40px]"
               >
                 <span>सबस्क्रिप्शन तपासा</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -407,23 +407,23 @@ export const AdminDashboardPage = () => {
           )}
 
           {hasOutstandingDue && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-orange-50/90 border border-orange-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all">
-              <div className="flex items-start sm:items-center gap-3">
+            <div className="p-3 sm:p-4 rounded-2xl bg-orange-50/90 border border-orange-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-all">
+              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3">
                 <div className="w-9 h-9 rounded-xl bg-orange-200/70 text-orange-950 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5 text-[#8C3B14]" />
                 </div>
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-[#8C3B14]">
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-[#8C3B14] leading-snug">
                     एकूण ₹{Number(kpis?.pendingPayments || 0).toLocaleString('en-IN')} थकबाकी येणे बाकी आहे
                   </div>
-                  <div className="text-[11px] text-orange-800 font-medium">
+                  <div className="text-[11px] text-orange-800 font-medium leading-snug mt-0.5">
                     {kpis?.pendingCustomersCount || outstandingList.length} ग्राहकांचे मासिक देयक प्रलंबित आहे.
                   </div>
                 </div>
               </div>
               <Link
                 to="/admin/payment-management"
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#8C3B14] hover:bg-[#722f0f] text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[40px]"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#8C3B14] hover:bg-[#722f0f] text-white text-xs font-bold transition-colors shrink-0 shadow-2xs min-h-[44px] sm:min-h-[40px]"
               >
                 <span>पेमेंट मॅनेजमेंट</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -433,26 +433,26 @@ export const AdminDashboardPage = () => {
         </div>
       )}
 
-      {/* 3. Four Core Summary Cards (Consistent Heights, Clickable, Real Data; horizontal scroll on mobile) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mobile-cards-scroll">
+      {/* 3. Four Core Summary Cards (Consistent widths, intentional next-card peek & swipe carousel on mobile; 2/4-col grid on tablet/desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mobile-cards-scroll admin-kpi-carousel">
         {/* KPI 1: एकूण सक्रिय ग्राहक */}
         <Link
           to="/admin/customers"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[116px] sm:min-h-[140px] min-w-0 group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-stone-500">एकूण सक्रिय ग्राहक</span>
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center group-hover:scale-110 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-stone-500 leading-snug">एकूण सक्रिय ग्राहक</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
           <div className="mt-2 sm:mt-2.5">
-            <div className="text-xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
+            <div className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight leading-none">
               {kpis?.activeCustomers ?? kpis?.totalApprovedCustomers ?? 0}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-400 font-semibold">
+            <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-stone-500 font-semibold">
               <span>मंजूर: {kpis?.totalApprovedCustomers || 0}</span>
-              <span className="text-[#205D48] font-bold group-hover:translate-x-0.5 transition-transform">पहा →</span>
+              <span className="text-[#205D48] font-bold shrink-0 group-hover:translate-x-0.5 transition-transform">पहा →</span>
             </div>
           </div>
         </Link>
@@ -460,21 +460,21 @@ export const AdminDashboardPage = () => {
         {/* KPI 2: आजची हजेरी */}
         <Link
           to="/admin/attendance"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col justify-between min-h-[116px] sm:min-h-[140px] min-w-0 group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-stone-500">आजची हजेरी</span>
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-stone-500 leading-snug">आजची हजेरी</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <CalendarCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#205D48]" />
             </div>
           </div>
           <div className="mt-2 sm:mt-2.5">
-            <div className="text-xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
+            <div className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight leading-none">
               {kpis?.todayAttendance ?? kpis?.todayTotalAttendance ?? 0}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-500 font-semibold">
+            <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-stone-500 font-semibold">
               <span>दुपारी: {kpis?.todayLunch || 0} | रात्री: {kpis?.todayDinner || 0}</span>
-              <span className="text-[#205D48] font-bold group-hover:translate-x-0.5 transition-transform">तपशील →</span>
+              <span className="text-[#205D48] font-bold shrink-0 group-hover:translate-x-0.5 transition-transform">तपशील →</span>
             </div>
           </div>
         </Link>
@@ -482,21 +482,21 @@ export const AdminDashboardPage = () => {
         {/* KPI 3: या महिन्याची कमाई */}
         <Link
           to="/admin/billing"
-          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-emerald-600 hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
+          className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-5 shadow-xs hover:border-emerald-600 hover:shadow-md transition-all flex flex-col justify-between min-h-[116px] sm:min-h-[140px] min-w-0 group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-stone-500">या महिन्याची कमाई</span>
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-stone-500 leading-snug">या महिन्याची कमाई</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <IndianRupee className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#205D48]" />
             </div>
           </div>
           <div className="mt-2 sm:mt-2.5">
-            <div className="text-xl sm:text-3xl font-black text-emerald-900 tracking-tight">
+            <div className="text-2xl sm:text-3xl font-black text-emerald-900 tracking-tight leading-none">
               ₹{Number(kpis?.monthlyCollection || kpis?.monthlyRevenue || 0).toLocaleString('en-IN')}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-stone-400 font-semibold">
+            <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-stone-500 font-semibold">
               <span>प्रमाणित महसूल</span>
-              <span className="text-emerald-700 font-bold group-hover:translate-x-0.5 transition-transform">बिलिंग →</span>
+              <span className="text-emerald-700 font-bold shrink-0 group-hover:translate-x-0.5 transition-transform">बिलिंग →</span>
             </div>
           </div>
         </Link>
@@ -504,89 +504,117 @@ export const AdminDashboardPage = () => {
         {/* KPI 4: थकबाकी */}
         <Link
           to="/admin/payment-management"
-          className="bg-[#FFF4ED] rounded-2xl border border-[#FADCD0] p-3.5 sm:p-5 shadow-xs hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[110px] sm:min-h-[140px] group"
+          className="bg-[#FFF4ED] rounded-2xl border border-[#FADCD0] p-3.5 sm:p-5 shadow-xs hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[116px] sm:min-h-[140px] min-w-0 group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#8C3B14]">थकबाकी (येणे बाकी)</span>
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F6D3C1] text-[#8C3B14] flex items-center justify-center group-hover:scale-110 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#8C3B14] leading-snug">थकबाकी (येणे बाकी)</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F6D3C1] text-[#8C3B14] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <AlertCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#8C3B14]" />
             </div>
           </div>
           <div className="mt-2 sm:mt-2.5">
-            <div className="text-xl sm:text-3xl font-black text-[#8C3B14] tracking-tight">
+            <div className="text-2xl sm:text-3xl font-black text-[#8C3B14] tracking-tight leading-none">
               ₹{Number(kpis?.pendingPayments || 0).toLocaleString('en-IN')}
             </div>
-            <div className="flex items-center justify-between mt-1 text-[10px] sm:text-[11px] text-[#A74E21] font-bold">
+            <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-[#A74E21] font-bold">
               <span>{kpis?.pendingCustomersCount || outstandingList.length} ग्राहकांकडे बाकी</span>
-              <span className="text-[#8C3B14] group-hover:translate-x-0.5 transition-transform">वसूली →</span>
+              <span className="text-[#8C3B14] shrink-0 group-hover:translate-x-0.5 transition-transform">वसूली →</span>
             </div>
           </div>
         </Link>
       </div>
 
-      {/* 4. Prominent Quick Actions Bar (Horizontal scroll on mobile, 4-col grid on tablet/desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
+      {/* 4. Prominent Quick Actions Grid (Clean 2-column grid on mobile/tablet portrait with zero text/icon clipping; 4-col row on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Quick 1: QR स्कॅन करा */}
         <Link
           to="/admin/qr-scanner"
-          className="p-3.5 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex items-center gap-3 group"
+          className="p-3 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-[#205D48] hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 min-h-[92px] sm:min-h-0 group"
         >
-          <div className="w-10 h-10 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-[#205D48] group-hover:text-white transition-all">
-            <QrCode className="w-5 h-5" />
+          <div className="w-full sm:w-auto flex items-center justify-between">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-[#205D48] group-hover:text-white transition-all">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-300 sm:hidden shrink-0" />
           </div>
-          <div className="min-w-0">
-            <div className="font-extrabold text-xs sm:text-sm text-[#2D312E] truncate">QR स्कॅन करा</div>
-            <div className="text-[10px] text-stone-500 truncate">उपस्थिती नोंदवा</div>
+          <div className="min-w-0 w-full">
+            <div className="font-extrabold text-[13px] sm:text-sm text-[#2D312E] leading-snug">
+              QR स्कॅन करा
+            </div>
+            <div className="text-[11px] sm:text-[10px] text-stone-500 leading-snug mt-0.5">
+              उपस्थिती नोंदवा
+            </div>
           </div>
         </Link>
 
         {/* Quick 2: नवीन ग्राहक */}
         <Link
           to="/admin/customers?action=new"
-          className="p-3.5 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-blue-600 hover:shadow-md transition-all flex items-center gap-3 group"
+          className="p-3 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-blue-600 hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 min-h-[92px] sm:min-h-0 group"
         >
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all">
-            <UserPlus className="w-5 h-5" />
+          <div className="w-full sm:w-auto flex items-center justify-between">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all">
+              <UserPlus className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-300 sm:hidden shrink-0" />
           </div>
-          <div className="min-w-0">
-            <div className="font-extrabold text-xs sm:text-sm text-[#2D312E] truncate">नवीन ग्राहक</div>
-            <div className="text-[10px] text-stone-500 truncate">नोंदणी करा</div>
+          <div className="min-w-0 w-full">
+            <div className="font-extrabold text-[13px] sm:text-sm text-[#2D312E] leading-snug">
+              नवीन ग्राहक
+            </div>
+            <div className="text-[11px] sm:text-[10px] text-stone-500 leading-snug mt-0.5">
+              नोंदणी करा
+            </div>
           </div>
         </Link>
 
         {/* Quick 3: पेमेंट तपासा */}
         <Link
           to="/admin/payment-management"
-          className="p-3.5 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-purple-600 hover:shadow-md transition-all flex items-center gap-3 group"
+          className="p-3 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-purple-600 hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 min-h-[92px] sm:min-h-0 group"
         >
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all">
-            <CreditCard className="w-5 h-5" />
+          <div className="w-full sm:w-auto flex items-center justify-between">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-300 sm:hidden shrink-0" />
           </div>
-          <div className="min-w-0">
-            <div className="font-extrabold text-xs sm:text-sm text-[#2D312E] truncate">पेमेंट तपासा</div>
-            <div className="text-[10px] text-stone-500 truncate">पावती व थकबाकी</div>
+          <div className="min-w-0 w-full">
+            <div className="font-extrabold text-[13px] sm:text-sm text-[#2D312E] leading-snug">
+              पेमेंट तपासा
+            </div>
+            <div className="text-[11px] sm:text-[10px] text-stone-500 leading-snug mt-0.5">
+              पावती व थकबाकी
+            </div>
           </div>
         </Link>
 
         {/* Quick 4: आजचा मेनू अपडेट करा */}
         <Link
           to="/admin/menu"
-          className="p-3.5 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-[#EA8A27] hover:shadow-md transition-all flex items-center gap-3 group"
+          className="p-3 sm:p-4 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs hover:border-[#EA8A27] hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 min-h-[92px] sm:min-h-0 group"
         >
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#EA8A27] flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-[#EA8A27] group-hover:text-white transition-all">
-            <UtensilsCrossed className="w-5 h-5" />
+          <div className="w-full sm:w-auto flex items-center justify-between">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-[#EA8A27] flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-[#EA8A27] group-hover:text-white transition-all">
+              <UtensilsCrossed className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-300 sm:hidden shrink-0" />
           </div>
-          <div className="min-w-0">
-            <div className="font-extrabold text-xs sm:text-sm text-[#2D312E] truncate">आजचा मेनू अपडेट करा</div>
-            <div className="text-[10px] text-stone-500 truncate">दुपार / रात्रीचे जेवण</div>
+          <div className="min-w-0 w-full">
+            <div className="font-extrabold text-[13px] sm:text-sm text-[#2D312E] leading-snug">
+              आजचा मेनू अपडेट करा
+            </div>
+            <div className="text-[11px] sm:text-[10px] text-stone-500 leading-snug mt-0.5">
+              दुपार / रात्रीचे जेवण
+            </div>
           </div>
         </Link>
       </div>
 
       {/* 5. Middle Analytics & Menu Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Attendance Trends Chart (8/12 on desktop) */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAE3D2] p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-6 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#F5EFE6]">
               <div>
@@ -686,7 +714,7 @@ export const AdminDashboardPage = () => {
         </div>
 
         {/* Today's Menu Card (4/12 on desktop) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#EAE3D2] p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-6 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-[#F5EFE6]">
               <div className="flex items-center gap-2">
@@ -769,11 +797,11 @@ export const AdminDashboardPage = () => {
       </div>
 
       {/* 6. Revenue vs Pending Chart & Recent Activity Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Monthly Revenue Comparison Chart (7/12) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#EAE3D2] p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-6 shadow-xs flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-[#F5EFE6]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#F5EFE6]">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-[#2D312E]">
                   मासिक महसूल तुलना (Revenue vs Pending)
@@ -841,7 +869,7 @@ export const AdminDashboardPage = () => {
         </div>
 
         {/* Real Recent Activity Feed (5/12) */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#EAE3D2] p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-6 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-[#F5EFE6]">
               <div className="flex items-center gap-2">
@@ -916,10 +944,10 @@ export const AdminDashboardPage = () => {
       </div>
 
       {/* 7. Bottom Section: Outstanding Invoices Table & Quick Payment Recording */}
-      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-5 sm:p-6 shadow-xs">
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#F5EFE6]">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base sm:text-lg font-bold text-[#2D312E]">
                 थकबाकी असलेले ग्राहक (Outstanding Due)
               </h2>
@@ -934,22 +962,22 @@ export const AdminDashboardPage = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <button
               onClick={handleSendReminderToAll}
               disabled={reminderSending || outstandingList.length === 0}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-stone-50 text-[#205D48] border border-[#205D48] text-xs font-bold rounded-xl shadow-2xs transition-all disabled:opacity-50 cursor-pointer min-h-[40px]"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-white hover:bg-stone-50 text-[#205D48] border border-[#205D48] text-xs font-bold rounded-xl shadow-2xs transition-all disabled:opacity-50 cursor-pointer min-h-[44px] sm:min-h-[40px]"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-3.5 h-3.5 shrink-0" />
               <span>{reminderSending ? 'पाठवत आहे...' : 'सर्वांना स्मरण पाठवा'}</span>
             </button>
 
             <Link
               to="/admin/payment-management"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-all min-h-[40px]"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-all min-h-[44px] sm:min-h-[40px]"
             >
               <span>सर्व पेमेंट व्यवस्थापित करा</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </Link>
           </div>
         </div>

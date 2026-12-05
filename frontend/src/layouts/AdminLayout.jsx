@@ -124,7 +124,7 @@ export const AdminLayout = () => {
     return `${dayName}, ${day} ${monthName} ${year}`;
   };
 
-  const currentSection = navItems.find((n) => n.isActive(location.pathname))?.name || 'अ‍ॅडमिन पॅनेल';
+  const currentSection = navItems.find((n) => n.isActive(location.pathname))?.name || 'ॲडमिन पॅनेल';
 
   return (
     <div className="min-h-screen bg-[#FAF6ED] flex font-sans text-[#2D312E] selection:bg-[#205D48] selection:text-white">
@@ -177,7 +177,7 @@ export const AdminLayout = () => {
             </div>
             <div className="min-w-0">
               <div className="text-xs font-bold text-white truncate">
-                {user?.name || 'अॅडमिन'}
+                {user?.name || 'ॲडमिन'}
               </div>
               <div className="text-[10px] text-emerald-200/80 font-medium truncate">
                 मुख्य प्रशासक
@@ -206,7 +206,7 @@ export const AdminLayout = () => {
                 </div>
                 <div>
                   <div className="font-extrabold text-white text-sm">बारामती मेसवाला</div>
-                  <div className="text-[10px] text-emerald-200/90 font-medium">अ‍ॅडमिन पॅनेल</div>
+                  <div className="text-[10px] text-emerald-200/90 font-medium">ॲडमिन पॅनेल</div>
                 </div>
               </div>
               <button
@@ -238,7 +238,7 @@ export const AdminLayout = () => {
               })}
             </nav>
             <div className="p-3.5 border-t border-white/10 bg-[#1B503E] flex items-center justify-between">
-              <span className="text-xs text-white/80 font-medium">{user?.name || 'अॅडमिन'}</span>
+              <span className="text-xs text-white/80 font-medium">{user?.name || 'ॲडमिन'}</span>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-1.5 text-xs text-white/90 hover:text-white bg-white/10 px-3 py-1.5 rounded-lg"
@@ -254,18 +254,18 @@ export const AdminLayout = () => {
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {/* Top Navbar Header */}
-        <header className="h-16 lg:h-18 bg-[#FAF6ED] border-b border-[#EAE3D2] px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-3">
+        <header className="h-14 lg:h-18 bg-[#FAF6ED] border-b border-[#EAE3D2] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 text-[#205D48] hover:bg-[#205D48]/10 rounded-xl transition-colors cursor-pointer"
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-[#205D48] hover:bg-[#205D48]/10 rounded-xl transition-colors cursor-pointer shrink-0 -ml-1"
               title="मेनू उघडा"
             >
               <Menu className="w-6 h-6" />
             </button>
-            <div className="lg:hidden">
-              <div className="font-extrabold text-sm text-[#205D48]">बारामती मेसवाला</div>
-              <div className="text-[11px] text-stone-500 font-medium">{currentSection}</div>
+            <div className="lg:hidden min-w-0">
+              <div className="font-extrabold text-sm text-[#205D48] truncate leading-tight">बारामती मेसवाला</div>
+              <div className="text-[11px] text-stone-500 font-medium truncate leading-tight">{currentSection}</div>
             </div>
 
             {/* Desktop Admin Greeting & Marathi Live Date */}
@@ -283,7 +283,7 @@ export const AdminLayout = () => {
           </div>
 
           {/* Quick Header Navigation for Other Modules */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <Link
               to="/admin/customer-verification"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-stone-600 hover:text-[#205D48] hover:bg-white rounded-xl transition-colors border border-transparent hover:border-[#EAE3D2]"
@@ -304,50 +304,94 @@ export const AdminLayout = () => {
 
             <Link
               to="/admin/notifications"
-              className="p-2 text-stone-600 hover:text-[#205D48] hover:bg-white rounded-xl transition-colors relative border border-transparent hover:border-[#EAE3D2]"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center text-stone-600 hover:text-[#205D48] hover:bg-white rounded-xl transition-colors relative border border-transparent hover:border-[#EAE3D2]"
               title="सूचना केंद्र"
             >
               <Bell className="w-4.5 h-4.5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500" />
             </Link>
 
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-xl border border-rose-200 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[38px] sm:min-h-[40px] text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-xl border border-rose-200 transition-colors cursor-pointer"
               title="खात्यातून बाहेर पडा"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>लॉगआउट</span>
             </button>
           </div>
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-2.5 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full pb-24 lg:pb-7">
+        <main className="flex-1 px-3 py-3 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-7">
           <Outlet />
         </main>
 
-        {/* Mobile Bottom Navigation for Owner (Quick Thumb Access) */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EAE3D2] shadow-xl px-1 py-1 pb-safe flex items-center justify-around h-16">
+        {/* Mobile Bottom Navigation for Owner (Equal-width 5 tabs with 44px+ targets & safe-area padding) */}
+        <nav
+          aria-label="अ‍ॅडमिन मोबाइल नेव्हिगेशन"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EAE3D2] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] grid grid-cols-5 items-stretch"
+        >
           {[
-            { name: 'डॅशबोर्ड', path: '/admin/dashboard', icon: LayoutDashboard },
-            { name: 'ग्राहक', path: '/admin/customers', icon: Users },
-            { name: 'हजेरी (QR)', path: '/admin/qr-scanner', icon: QrCode },
-            { name: 'पेमेंट', path: '/admin/payment-management', icon: CreditCard },
-            { name: 'मेनू', path: '/admin/menu', icon: UtensilsCrossed },
+            {
+              name: 'डॅशबोर्ड',
+              path: '/admin/dashboard',
+              icon: LayoutDashboard,
+              isActive: (p) => p === '/admin' || p === '/admin/dashboard',
+            },
+            {
+              name: 'ग्राहक',
+              path: '/admin/customers',
+              icon: Users,
+              isActive: (p) =>
+                p === '/admin/customers' ||
+                (p.startsWith('/admin/customers/') && !p.includes('customer-verification')),
+            },
+            {
+              name: 'हजेरी (QR)',
+              path: '/admin/qr-scanner',
+              icon: QrCode,
+              isActive: (p) =>
+                p.startsWith('/admin/qr-scanner') ||
+                p.startsWith('/admin/attendance') ||
+                p.startsWith('/admin/dabba-management'),
+            },
+            {
+              name: 'पेमेंट',
+              path: '/admin/payment-management',
+              icon: CreditCard,
+              isActive: (p) =>
+                p.startsWith('/admin/payment-management') ||
+                p.startsWith('/admin/billing') ||
+                p.startsWith('/admin/payments'),
+            },
+            {
+              name: 'मेनू',
+              path: '/admin/menu',
+              icon: UtensilsCrossed,
+              isActive: (p) => p.startsWith('/admin/menu') || p.startsWith('/admin/extra-meals'),
+            },
           ].map((item) => {
-            const isActive = location.pathname === item.path;
+            const active = item.isActive(location.pathname);
             const Icon = item.icon;
             return (
               <Link
                 key={item.name}
                 to={item.path}
-                className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all ${
-                  isActive ? 'text-[#205D48] font-black scale-105' : 'text-stone-400 hover:text-stone-600'
+                aria-current={active ? 'page' : undefined}
+                className={`relative min-h-[48px] w-full flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-colors ${
+                  active
+                    ? 'bg-[#205D48]/10 text-[#205D48] font-black'
+                    : 'text-stone-500 hover:text-[#205D48] font-semibold'
                 }`}
               >
-                <Icon className="w-5 h-5 transition-transform" />
-                <span className="text-[10px] mt-0.5">{item.name}</span>
+                {active && (
+                  <span className="absolute top-0.5 w-6 h-0.5 rounded-full bg-[#205D48]" />
+                )}
+                <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.4 : 1.9} />
+                <span className="text-[10px] sm:text-[11px] leading-tight mt-0.5 whitespace-nowrap">
+                  {item.name}
+                </span>
               </Link>
             );
           })}

@@ -47,7 +47,9 @@
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0.75rem;
     scroll-behavior: smooth;
+    touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -66,6 +68,43 @@
 
   .mobile-cards-scroll.mobile-cards-scroll-compact > * {
     width: clamp(168px, 56vw, 208px);
+  }
+
+  /* Polished full-bleed mobile KPI carousel with clean right preview & trailing padding */
+  .mobile-cards-scroll.admin-kpi-carousel {
+    width: calc(100% + 1.5rem);
+    max-width: calc(100% + 1.5rem);
+    margin-left: -0.75rem;
+    margin-right: -0.75rem;
+    padding-left: 0.75rem;
+    padding-right: 0;
+    scroll-padding-left: 0.75rem;
+    scroll-padding-right: 0.75rem;
+  }
+
+  .mobile-cards-scroll.admin-kpi-carousel > * {
+    width: clamp(220px, 68vw, 258px);
+  }
+
+  .mobile-cards-scroll.admin-kpi-carousel > *:last-child {
+    margin-right: 0.75rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .mobile-cards-scroll.admin-kpi-carousel {
+    width: calc(100% + 3rem);
+    max-width: calc(100% + 3rem);
+    margin-left: -1.5rem;
+    margin-right: -1.5rem;
+    padding-left: 1.5rem;
+    padding-right: 0;
+    scroll-padding-left: 1.5rem;
+    scroll-padding-right: 1.5rem;
+  }
+
+  .mobile-cards-scroll.admin-kpi-carousel > *:last-child {
+    margin-right: 1.5rem;
   }
 }
 
