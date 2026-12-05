@@ -22,7 +22,9 @@ export const AuthProvider = ({ children }) => {
           }
         } catch (err) {
           console.error('Session validation error:', err);
-          logout();
+          if (err?.status === 401) {
+            logout();
+          }
         }
       }
       setLoading(false);
@@ -42,6 +44,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('messmate_token');
     localStorage.removeItem('messmate_user');
+    localStorage.removeItem('messmate_cached_customer_qr');
   };
 
   const updateUser = (updatedData) => {

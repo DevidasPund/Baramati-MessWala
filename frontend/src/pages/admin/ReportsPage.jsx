@@ -10,7 +10,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
 
 export const ReportsPage = () => {
   const [startDate, setStartDate] = useState(() => {
@@ -42,10 +42,14 @@ export const ReportsPage = () => {
     fetchReport();
   }, [startDate, endDate]);
 
-  const handleExport = (type) => {
-    const token = localStorage.getItem('messmate_token');
-    const url = `/api/reports/export/excel?type=${type}&startDate=${startDate}&endDate=${endDate}${token ? `&token=${token}` : ''}`;
-    window.open(url, '_blank');
+  const handleExport = async (type) => {
+    try {
+      const apiPath = `/reports/export/excel?type=${type}&startDate=${startDate}&endDate=${endDate}`;
+      await downloadProtectedFile(apiPath, `MessMate_${type}_${startDate}_${endDate}.xlsx`);
+      toast.success('Excel अहवाल डाउनलोड सुरू झाले!');
+    } catch (err) {
+      toast.error(err.message || 'अहवाल डाउनलोड करता आला नाही.');
+    }
   };
 
   return (

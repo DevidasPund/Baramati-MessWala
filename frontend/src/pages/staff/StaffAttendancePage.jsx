@@ -9,7 +9,7 @@ export const StaffAttendancePage = () => {
   const [mealType, setMealType] = useState('ALL');
   const [search, setSearch] = useState('');
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
   const fetchAttendance = async () => {
     setLoading(true);

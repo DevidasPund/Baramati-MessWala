@@ -88,6 +88,12 @@ export const AdminLayout = () => {
       isActive: (pathname) => pathname.startsWith('/admin/reports') && !location.search.includes('grocery'),
     },
     {
+      name: 'कर्मचारी',
+      path: '/admin/staff',
+      icon: ShieldCheck,
+      isActive: (pathname) => pathname.startsWith('/admin/staff'),
+    },
+    {
       name: 'सेटिंग',
       path: '/admin/settings',
       icon: Settings,
@@ -118,7 +124,7 @@ export const AdminLayout = () => {
     return `${dayName}, ${day} ${monthName} ${year}`;
   };
 
-  const currentSection = navItems.find((n) => n.isActive(location.pathname))?.name || 'अॅडमिन पॅनेल';
+  const currentSection = navItems.find((n) => n.isActive(location.pathname))?.name || 'अ‍ॅडमिन पॅनेल';
 
   return (
     <div className="min-h-screen bg-[#FAF6ED] flex font-sans text-[#2D312E] selection:bg-[#205D48] selection:text-white">
@@ -200,7 +206,7 @@ export const AdminLayout = () => {
                 </div>
                 <div>
                   <div className="font-extrabold text-white text-sm">बारामती मेसवाला</div>
-                  <div className="text-[10px] text-emerald-200/90 font-medium">अॅडमिन पॅनेल</div>
+                  <div className="text-[10px] text-emerald-200/90 font-medium">अ‍ॅडमिन पॅनेल</div>
                 </div>
               </div>
               <button
@@ -265,7 +271,7 @@ export const AdminLayout = () => {
             {/* Desktop Admin Greeting & Marathi Live Date */}
             <div className="hidden lg:flex flex-col">
               <div className="font-black text-base text-[#2D312E] tracking-tight flex items-center gap-2">
-                <span>नमस्कार, {user?.name || 'अॅडमिन'}</span>
+                <span>नमस्कार, {user?.name || 'ॲडमिन'}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-[#205D48] font-bold border border-emerald-200">
                   मुख्य व्यवस्थापक
                 </span>

@@ -75,8 +75,8 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          // Return nothing or empty response if network and cache both fail
-          return null;
+          // Always resolve with a valid Response object when offline
+          return Response.error();
         });
     })
   );

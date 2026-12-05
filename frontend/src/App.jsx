@@ -8,6 +8,7 @@ import { Footer } from './components/public/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { AdminLayout } from './layouts/AdminLayout';
 import { CustomerLayout } from './layouts/CustomerLayout';
+import { StaffLayout } from './layouts/StaffLayout';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { SessionExpiredModal } from './components/common/SessionExpiredModal';
 
@@ -39,7 +40,14 @@ const PaymentsPage = lazy(() => import('./pages/admin/PaymentsPage').then((m) =>
 const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const ReportsPage = lazy(() => import('./pages/admin/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const FeedbackComplaintsPage = lazy(() => import('./pages/admin/FeedbackComplaintsPage').then((m) => ({ default: m.FeedbackComplaintsPage })));
+const StaffManagementPage = lazy(() => import('./pages/admin/StaffManagementPage').then((m) => ({ default: m.StaffManagementPage })));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+
+// Staff Pages (Lazy)
+const StaffDashboardPage = lazy(() => import('./pages/staff/StaffDashboardPage').then((m) => ({ default: m.StaffDashboardPage })));
+const StaffQrScannerPage = lazy(() => import('./pages/staff/StaffQrScannerPage').then((m) => ({ default: m.StaffQrScannerPage })));
+const StaffAttendancePage = lazy(() => import('./pages/staff/StaffAttendancePage').then((m) => ({ default: m.StaffAttendancePage })));
+const StaffCustomerSearchPage = lazy(() => import('./pages/staff/StaffCustomerSearchPage').then((m) => ({ default: m.StaffCustomerSearchPage })));
 
 // Customer Pages (Lazy - Fast, lightweight bundle on budget Android phones)
 const CustomerDashboardPage = lazy(() => import('./pages/customer/CustomerDashboardPage').then((m) => ({ default: m.CustomerDashboardPage })));
@@ -117,7 +125,24 @@ function App() {
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="feedback" element={<FeedbackComplaintsPage />} />
+            <Route path="staff" element={<StaffManagementPage />} />
             <Route path="settings" element={<SettingsPage />} />
+          </Route>
+
+          {/* Staff Counter Terminal Portal */}
+          <Route
+            path="/staff"
+            element={
+              <ProtectedRoute allowedRoles={['STAFF', 'ADMIN', 'SUPER_ADMIN']}>
+                <StaffLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="/staff/dashboard" replace />} />
+            <Route path="dashboard" element={<StaffDashboardPage />} />
+            <Route path="qr-scanner" element={<StaffQrScannerPage />} />
+            <Route path="attendance" element={<StaffAttendancePage />} />
+            <Route path="search" element={<StaffCustomerSearchPage />} />
           </Route>
 
           {/* Customer Portal */}
@@ -142,9 +167,6 @@ function App() {
             <Route path="feedback" element={<CustomerFeedbackPage />} />
             <Route path="profile" element={<CustomerProfilePage />} />
           </Route>
-
-          {/* Redirect any legacy staff paths */}
-          <Route path="/staff/*" element={<Navigate to="/login" replace />} />
 
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />

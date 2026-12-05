@@ -418,7 +418,10 @@ export const getAttendanceList = async (req, res, next) => {
 
     const where = {};
     if (req.user?.role === 'CUSTOMER') {
-      where.customerId = req.user.customer?.id || 'none';
+      if (!req.user.customer?.id) {
+        return errorResponse(res, 'Customer profile not found for this account.', 403);
+      }
+      where.customerId = req.user.customer.id;
     } else if (customerId) {
       where.customerId = customerId;
     }
@@ -478,7 +481,10 @@ export const exportAttendanceExcel = async (req, res, next) => {
     const { date, mealType, customerId } = req.query;
     const where = {};
     if (req.user?.role === 'CUSTOMER') {
-      where.customerId = req.user.customer?.id || 'none';
+      if (!req.user.customer?.id) {
+        return errorResponse(res, 'Customer profile not found for this account.', 403);
+      }
+      where.customerId = req.user.customer.id;
     } else if (customerId) {
       where.customerId = customerId;
     }

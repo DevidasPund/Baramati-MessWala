@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
 
 export const CustomerDetailsPage = () => {
   const { id } = useParams();
@@ -364,15 +364,14 @@ export const CustomerDetailsPage = () => {
                             </span>
                           </td>
                           <td className="py-2.5 px-4 text-right">
-                            <a
-                              href={`/api/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 font-bold"
+                            <button
+                              type="button"
+                              onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                              className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 font-bold cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5" />
                               <span>PDF</span>
-                            </a>
+                            </button>
                           </td>
                         </tr>
                       ))}

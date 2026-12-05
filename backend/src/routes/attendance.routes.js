@@ -22,8 +22,8 @@ router.post('/scan/mess-qr', authenticate, scanMessQrByCustomer);
 router.post('/scan-customer-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), scanCustomerQrByStaff);
 router.post('/bulk-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), bulkSyncAttendance);
 
-// List & Manual operations
-router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), getAttendanceList);
+// List & Manual operations (Customers strictly scoped to own customerId inside controller)
+router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF', 'CUSTOMER']), getAttendanceList);
 router.post('/manual', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), recordManualAttendance);
 router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), deleteAttendance);
 router.get('/export/excel', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), exportAttendanceExcel);

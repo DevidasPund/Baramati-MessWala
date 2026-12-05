@@ -24,6 +24,7 @@ import notificationRoutes from './routes/notification.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import feedbackRoutes from './routes/feedback.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
+import staffRoutes from './routes/staff.routes.js';
 
 const app = express();
 
@@ -205,6 +206,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/staff', staffRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {

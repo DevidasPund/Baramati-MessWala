@@ -113,4 +113,34 @@ api.interceptors.response.use(
   }
 );
 
+/**
+ * Secure file download via Authorization Bearer header (avoids exposing JWTs in URL query strings).
+ */
+export const downloadProtectedFile = async (apiPath, fallbackFilename = 'download.pdf') => {
+  const token = localStorage.getItem('messmate_token');
+  const fullUrl = `${baseURL}${apiPath.startsWith('/') ? apiPath : `/${apiPath}`}`;
+  const response = await fetch(fullUrl, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (!response.ok) {
+    throw new Error('फाइल डाउनलोड करण्यात अडचण आली.');
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+  const filename = match ? match[1].replace(/['"]/g, '') : fallbackFilename;
+
+  const objectUrl = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(objectUrl);
+};
+
 export default api;

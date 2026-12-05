@@ -11,15 +11,18 @@ import {
   Menu as MenuIcon,
   X,
   User,
+  Home,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { InitialPasswordChangeModal } from '../components/customer/InitialPasswordChangeModal';
 
 export const CustomerLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { isMarathi } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Lock body scroll when mobile dropdown menu is open
@@ -64,9 +67,9 @@ export const CustomerLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F7] flex flex-col font-sans text-slate-800 pb-24 md:pb-8">
-      {/* Unified Forest-Green Navigation Bar (Matches Customer Dashboard & MessMate Brand) */}
-      <header className={`sticky top-0 z-40 bg-gradient-to-r from-[#1A4D3B] via-[#205D48] to-[#164233] text-white shadow-md border-b border-emerald-950/30 ${
+    <div className="min-h-screen bg-[#F0F6F2] flex flex-col font-sans text-[#123F30] pb-24 md:pb-8">
+      {/* Unified Forest-Green Navigation Bar (Hidden on mobile /customer/dashboard which has compact BM header) */}
+      <header className={`sticky top-0 z-40 bg-gradient-to-r from-[#1A4D3B] via-[#205D48] to-[#123F30] text-white shadow-md border-b border-emerald-950/30 ${
         location.pathname === '/customer/dashboard' ? 'hidden md:block' : ''
       }`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
@@ -183,29 +186,29 @@ export const CustomerLayout = () => {
         <Outlet />
       </main>
 
-      {/* Mobile-First Bottom Floating Navigation Bar (Consistent order & #205D48 theme, hidden on /customer/dashboard which renders its own matching bar) */}
-      <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl px-2 py-1 pb-safe flex items-center justify-around h-16 ${
-        location.pathname === '/customer/dashboard' ? 'hidden' : ''
-      }`}>
+      {/* Fixed 4-Tab Mobile Bottom Navigation Bar across all Customer Pages */}
+      <nav
+        aria-label="Customer bottom navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/90 shadow-lg px-2 py-1 pb-safe flex items-center justify-around h-16"
+      >
         {[
-          { name: 'होम', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
-          { name: 'मेनू', path: '/customer/menu', tabParam: null, icon: Utensils },
-          { name: 'बिले', path: '/customer/bills', tabParam: null, icon: Receipt },
-          { name: 'हजेरी', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
-          { name: 'प्रोफाइल', path: '/customer/profile', tabParam: null, icon: User },
+          { name: isMarathi ? 'होम' : 'Home', path: '/customer/dashboard', tabParam: null, icon: Home },
+          { name: isMarathi ? 'अटेंडन्स' : 'Attendance', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
+          { name: isMarathi ? 'बिल' : 'Bills', path: '/customer/bills', tabParam: null, icon: Receipt },
+          { name: isMarathi ? 'प्रोफाइल' : 'Profile', path: '/customer/profile', tabParam: null, icon: User },
         ].map((item) => {
           const active = isLinkActive(item);
           const Icon = item.icon;
           return (
             <Link
-              key={item.name}
+              key={item.path}
               to={item.path}
-              className={`min-h-[44px] min-w-[56px] flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-                active ? 'text-[#205D48] font-extrabold scale-105' : 'text-slate-400 hover:text-slate-600 font-medium'
+              className={`min-h-[44px] flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
+                active ? 'text-[#205D48] font-extrabold' : 'text-slate-400 hover:text-slate-600 font-medium'
               }`}
             >
-              <Icon className="w-5 h-5 transition-transform" />
-              <span className="text-[10px] mt-0.5 whitespace-nowrap">{item.name}</span>
+              <Icon className={`w-5 h-5 ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+              <span className="text-[11px] mt-0.5 whitespace-nowrap leading-tight">{item.name}</span>
             </Link>
           );
         })}

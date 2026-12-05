@@ -16,7 +16,7 @@ export const StaffCustomerSearchPage = () => {
     setLoading(true);
     setHasSearched(true);
     try {
-      const res = await api.get('/customers', { params: { search: query.trim(), limit: 10 } });
+      const res = await api.get('/staff/customers-search', { params: { search: query.trim(), limit: 10 } });
       if (res?.data?.customers) {
         setResults(res.data.customers);
       }

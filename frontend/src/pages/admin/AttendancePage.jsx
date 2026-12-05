@@ -15,7 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
 
 export const AttendancePage = () => {
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -109,10 +109,14 @@ export const AttendancePage = () => {
     }
   };
 
-  const handleExportExcel = () => {
-    const token = localStorage.getItem('messmate_token');
-    const url = `/api/attendance/export/excel?date=${selectedDate}${mealType !== 'ALL' ? `&mealType=${mealType}` : ''}${token ? `&token=${token}` : ''}`;
-    window.open(url, '_blank');
+  const handleExportExcel = async () => {
+    try {
+      const apiPath = `/attendance/export/excel?date=${selectedDate}${mealType !== 'ALL' ? `&mealType=${mealType}` : ''}`;
+      await downloadProtectedFile(apiPath, `Attendance_${selectedDate}.xlsx`);
+      toast.success('हजेरी Excel डाउनलोड सुरू झाले!');
+    } catch (err) {
+      toast.error(err.message || 'Excel डाउनलोड करता आले नाही.');
+    }
   };
 
   return (

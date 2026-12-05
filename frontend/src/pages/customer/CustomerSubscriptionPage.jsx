@@ -28,13 +28,19 @@ export const CustomerSubscriptionPage = () => {
     const fetchSubData = async () => {
       setLoading(true);
       try {
-        const [dashRes, plansRes] = await Promise.allSettled([
-          api.get('/customers/me/dashboard'),
+        const [custRes, plansRes] = await Promise.allSettled([
+          customer?.id ? api.get(`/customers/${customer.id}`) : api.get('/customers/me/dashboard'),
           api.get('/subscriptions/plans'),
         ]);
 
-        if (dashRes.status === 'fulfilled' && dashRes.value?.data) {
-          setSubscription(dashRes.value.data.customer?.subscription || null);
+        if (custRes.status === 'fulfilled' && custRes.value?.data) {
+          const custObj = custRes.value.data.customer;
+          const activeSub =
+            custObj?.subscriptions?.find((s) => s.status === 'ACTIVE') ||
+            custObj?.subscriptions?.[0] ||
+            custObj?.subscription ||
+            null;
+          setSubscription(activeSub);
         }
         if (plansRes.status === 'fulfilled' && plansRes.value?.data?.plans) {
           setPlans(plansRes.value.data.plans);

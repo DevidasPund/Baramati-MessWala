@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
+import { getTodayIST } from '../utils/timezone.js';
 
 export const getStaffMembers = async (req, res, next) => {
   try {
@@ -116,17 +117,17 @@ export const updateStaff = async (req, res, next) => {
   }
 };
 
-// Staff Dashboard Metrics (Restricted view for Staff)
+// Staff Dashboard Metrics (Restricted view for Staff, IST-aware)
 export const getStaffDashboard = async (req, res, next) => {
   try {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
 
     const [todayTotal, breakfast, lunch, dinner, totalActiveCustomers] = await Promise.all([
       prisma.attendance.count({ where: { date: todayStr } }),
       prisma.attendance.count({ where: { date: todayStr, mealType: 'BREAKFAST' } }),
       prisma.attendance.count({ where: { date: todayStr, mealType: 'LUNCH' } }),
       prisma.attendance.count({ where: { date: todayStr, mealType: 'DINNER' } }),
-      prisma.customer.count({ where: { status: 'ACTIVE' } }),
+      prisma.customer.count({ where: { status: { in: ['ACTIVE', 'APPROVED'] } } }),
     ]);
 
     const recentScans = await prisma.attendance.findMany({
@@ -148,6 +149,53 @@ export const getStaffDashboard = async (req, res, next) => {
       totalActiveCustomers,
       recentScans,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Safe Customer Directory Search for Staff (No billing/PIN/CRUD exposure)
+export const searchCustomersForStaff = async (req, res, next) => {
+  try {
+    const { search = '', limit = 10 } = req.query;
+    const take = Math.min(25, Math.max(1, Number(limit) || 10));
+    const q = String(search).trim();
+    if (!q) {
+      return successResponse(res, 'Customers fetched', { customers: [] });
+    }
+
+    const customers = await prisma.customer.findMany({
+      where: {
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { phone: { contains: q } },
+          { customerCode: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      take,
+      select: {
+        id: true,
+        name: true,
+        customerCode: true,
+        phone: true,
+        status: true,
+        subscriptions: {
+          where: { status: 'ACTIVE' },
+          take: 1,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            endDate: true,
+            plan: {
+              select: { name: true, includedMeals: true },
+            },
+          },
+        },
+      },
+    });
+
+    return successResponse(res, 'Customers fetched', { customers });
   } catch (error) {
     next(error);
   }

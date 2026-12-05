@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
 export const CustomerBillsPage = () => {
@@ -196,15 +196,14 @@ export const CustomerBillsPage = () => {
                     <div><span className="text-slate-400 block">बाकी</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-500'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                    <button
+                      type="button"
+                      onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                      className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px] cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>PDF पावती</span>
-                    </a>
+                    </button>
                     {Number(inv.balanceDue) > 0 && (
                       <button
                         type="button"
@@ -265,17 +264,16 @@ export const CustomerBillsPage = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-5 text-right space-x-2">
-                      {/* PDF Download Link */}
-                      <a
-                        href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] transition-colors"
+                      {/* PDF Download Button */}
+                      <button
+                        type="button"
+                        onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] transition-colors cursor-pointer"
                         title="PDF बिल डाउनलोड करा"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>PDF</span>
-                      </a>
+                      </button>
 
                       {/* Pay Button */}
                       {Number(inv.balanceDue) > 0 && (

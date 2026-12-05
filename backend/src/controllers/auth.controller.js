@@ -128,20 +128,20 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // Role check: Only Owner and Customer roles are supported
-    if (user.role === 'STAFF') {
-      return res.status(403).json({
-        success: false,
-        code: 'STAFF_DISABLED',
-        message: 'कर्मचारी लॉगिन सुविधा बंद करण्यात आली आहे. फक्त मालक आणि ग्राहक लॉगिन उपलब्ध आहे.',
-      });
-    }
-
     if (!user.isActive) {
       return res.status(403).json({
         success: false,
         code: 'ACCOUNT_DISABLED',
         message: 'आपले खाते निष्क्रिय किंवा स्थगित केले आहे. कृपया व्यवस्थापकाशी संपर्क साधा. (Your account is disabled. Please contact management.)',
+      });
+    }
+
+    // Staff account check
+    if (user.role === 'STAFF' && user.staff && user.staff.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        code: 'STAFF_DISABLED',
+        message: 'कर्मचारी खाते सध्या निष्क्रिय केले आहे. कृपया मालकाशी संपर्क साधा.',
       });
     }
 

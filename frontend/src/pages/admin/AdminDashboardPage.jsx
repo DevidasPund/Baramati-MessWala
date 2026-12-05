@@ -310,7 +310,7 @@ export const AdminDashboardPage = () => {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-black text-[#2D312E] tracking-tight">
-              नमस्कार, {user?.name || 'अॅडमिन'}
+              नमस्कार, {user?.name || 'ॲडमिन'}
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-[#205D48] border border-emerald-200">
               <Sparkles className="w-3 h-3 text-[#205D48]" />

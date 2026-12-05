@@ -13,7 +13,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
 import { buildWhatsAppUrl } from '../../utils/phone';
 
 export const BillingInvoicesPage = () => {
@@ -193,15 +193,14 @@ export const BillingInvoicesPage = () => {
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>व्हॉट्सॲप</span>
                     </button>
-                    <a
-                      href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 py-2 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                    <button
+                      type="button"
+                      onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                      className="flex-1 py-2 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px] cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       <span>PDF पावती</span>
-                    </a>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -265,16 +264,15 @@ export const BillingInvoicesPage = () => {
                           <MessageCircle className="w-3.5 h-3.5" />
                           <span>व्हॉट्सॲप</span>
                         </button>
-                        <a
-                          href={`${api.defaults.baseURL}/invoices/${inv.id}/pdf?token=${localStorage.getItem('messmate_token') || ''}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-lg transition-colors"
+                        <button
+                          type="button"
+                          onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold rounded-lg transition-colors cursor-pointer"
                           title="अधिकृत PDF इनव्हॉइस डाउनलोड करा"
                         >
                           <FileText className="w-3.5 h-3.5" />
                           <span>PDF पावती</span>
-                        </a>
+                        </button>
                       </div>
                     </td>
                   </tr>

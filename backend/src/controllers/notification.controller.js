@@ -50,6 +50,15 @@ export const markAsRead = async (req, res, next) => {
   try {
     const { id } = req.params;
 
+    const existing = await prisma.notification.findUnique({ where: { id } });
+    if (!existing) {
+      return errorResponse(res, 'Notification not found', 404);
+    }
+
+    if (req.user.role === 'CUSTOMER' && existing.customerId !== req.user.customer?.id) {
+      return errorResponse(res, 'Access denied.', 403);
+    }
+
     const notification = await prisma.notification.update({
       where: { id },
       data: { isRead: true },

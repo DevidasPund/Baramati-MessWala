@@ -4,6 +4,7 @@ import {
   createStaff,
   updateStaff,
   getStaffDashboard,
+  searchCustomersForStaff,
 } from '../controllers/staff.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 
@@ -13,5 +14,6 @@ router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getStaffMembe
 router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), createStaff);
 router.put('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), updateStaff);
 router.get('/dashboard', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), getStaffDashboard);
+router.get('/customers-search', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), searchCustomersForStaff);
 
 export default router;

@@ -124,11 +124,11 @@ export const LoginPage = () => {
             : `Welcome, ${welcomeName}!`
         );
 
-        // Role-based redirection: ADMIN/SUPER_ADMIN -> /admin/dashboard, STAFF -> /admin/attendance, CUSTOMER -> /customer/dashboard
+        // Role-based redirection: ADMIN/SUPER_ADMIN -> /admin/dashboard, STAFF -> /staff/dashboard, CUSTOMER -> /customer/dashboard
         if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
           navigate('/admin/dashboard');
         } else if (res.data.user.role === 'STAFF') {
-          navigate('/admin/attendance');
+          navigate('/staff/dashboard');
         } else {
           navigate('/customer/dashboard');
         }
