@@ -405,12 +405,33 @@ export const renewSubscription = async (req, res, next) => {
         data: { status: 'ACTIVE' },
       });
 
-      // Invoice
-      const invMonth = newStart.getMonth() + 1;
-      const invYear = newStart.getFullYear();
+      // Determine an available billingMonth/billingYear slot so same-month renewal never collides with unique_customer_month_year_invoice
+      let invMonth = newStart.getMonth() + 1;
+      let invYear = newStart.getFullYear();
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const dup = await tx.invoice.findUnique({
+          where: {
+            unique_customer_month_year_invoice: {
+              customerId: oldSub.customerId,
+              billingMonth: invMonth,
+              billingYear: invYear,
+            },
+          },
+          select: { id: true },
+        });
+        if (!dup) break;
+        if (invMonth === 12) {
+          invMonth = 1;
+          invYear += 1;
+        } else {
+          invMonth += 1;
+        }
+      }
+
+      const uniqueSuffix = `${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 89)}`;
       const invoice = await tx.invoice.create({
         data: {
-          invoiceNumber: `INV-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${Date.now().toString().slice(-4)}`,
+          invoiceNumber: `INV-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
           customerId: oldSub.customerId,
           subscriptionId: newSub.id,
           billingMonth: invMonth,
@@ -441,7 +462,7 @@ export const renewSubscription = async (req, res, next) => {
       if (paymentMethod) {
         await tx.payment.create({
           data: {
-            paymentNumber: `PAY-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${Date.now().toString().slice(-4)}`,
+            paymentNumber: `PAY-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
             invoiceId: invoice.id,
             customerId: oldSub.customerId,
             amount: selectedPlan.price,

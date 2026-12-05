@@ -7,6 +7,7 @@ import {
   recordManualOwnerPayment,
   toggleInvoiceStatus,
   getCustomerPaymentHistory,
+  downloadPaymentReceiptPdf,
 } from '../controllers/payment.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
@@ -20,6 +21,7 @@ router.put('/invoice/:invoiceId/status', authenticate, authorize(['SUPER_ADMIN',
 
 router.get('/', authenticate, getPayments);
 router.post('/', authenticate, upload.single('screenshot'), createPayment);
+router.get('/:id/receipt/pdf', authenticate, downloadPaymentReceiptPdf);
 router.put('/:id/verify', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), verifyPayment);
 
 export default router;

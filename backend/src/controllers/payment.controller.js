@@ -1,7 +1,64 @@
+import crypto from 'crypto';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { getStartOfDayIST, getEndOfDayIST, getTodayIST } from '../utils/timezone.js';
+import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
+
+const SUPPORTED_METHODS = ['UPI', 'CASH'];
+
+const normalizePaymentMethod = (method = 'UPI') => {
+  const upper = String(method || 'UPI').trim().toUpperCase();
+  return SUPPORTED_METHODS.includes(upper) ? upper : null;
+};
+
+/**
+ * Generates a collision-resistant receipt/payment number inside or outside a transaction.
+ */
+const generateUniquePaymentNumber = async (tx) => {
+  const year = new Date().getFullYear();
+  const count = await tx.payment.count();
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `PAY-${year}-${String(count + 1).padStart(4, '0')}-${rand}`;
+};
+
+/**
+ * Reconciles invoice paidAmount/balanceDue and credits any unallocated amount or overpayment to advanceBalance.
+ */
+const applyVerifiedPaymentToLedger = async (tx, { invoice, customerId, amount }) => {
+  const payAmt = Number(amount);
+  if (invoice) {
+    const freshInvoice = await tx.invoice.findUnique({ where: { id: invoice.id } });
+    const balance = Math.max(0, Number(freshInvoice.balanceDue || 0));
+    const appliedToInvoice = Math.min(payAmt, balance);
+    const excess = Math.max(0, payAmt - appliedToInvoice);
+    const newPaidAmount = Number(freshInvoice.paidAmount || 0) + appliedToInvoice;
+    const newBalance = Math.max(0, balance - appliedToInvoice);
+    const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+
+    await tx.invoice.update({
+      where: { id: freshInvoice.id },
+      data: {
+        paidAmount: newPaidAmount,
+        balanceDue: newBalance,
+        status: newStatus,
+      },
+    });
+
+    if (excess > 0) {
+      await tx.customer.update({
+        where: { id: customerId },
+        data: { advanceBalance: { increment: excess } },
+      });
+    }
+  } else {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: { advanceBalance: { increment: payAmt } },
+    });
+  }
+};
 
 // Record payment (Customer submits UPI transaction or Admin enters Cash/UPI)
 export const createPayment = async (req, res, next) => {
@@ -13,8 +70,14 @@ export const createPayment = async (req, res, next) => {
       return errorResponse(res, 'Customer ID is required', 400);
     }
 
-    if (!amount || Number(amount) <= 0) {
+    const numericAmount = Number(amount);
+    if (!amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return errorResponse(res, 'A valid payment amount is required', 400);
+    }
+
+    const normalizedMethod = normalizePaymentMethod(paymentMethod);
+    if (!normalizedMethod) {
+      return errorResponse(res, 'Unsupported payment method. Use CASH or UPI.', 400);
     }
 
     const customer = await prisma.customer.findUnique({ where: { id: targetCustomerId } });
@@ -41,31 +104,44 @@ export const createPayment = async (req, res, next) => {
       }
     }
 
+    const cleanRef = transactionRef ? String(transactionRef).trim() : null;
+    if (cleanRef && req.user.role === 'CUSTOMER') {
+      const dupRef = await prisma.payment.findFirst({
+        where: {
+          transactionRef: cleanRef,
+          status: { in: ['PENDING', 'VERIFIED'] },
+        },
+      });
+      if (dupRef) {
+        return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409);
+      }
+    }
+
     let invoice = null;
     if (invoiceId) {
       invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
       if (!invoice) {
         return errorResponse(res, 'Invoice not found', 404);
       }
+      if (invoice.customerId !== targetCustomerId) {
+        return errorResponse(res, 'Invoice does not belong to the specified customer.', 403);
+      }
     }
 
     const screenshotUrl = req.file ? `/uploads/${req.file.filename}` : null;
-    const count = await prisma.payment.count();
-    const paymentNumber = `PAY-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
-
-    // Admin recorded payments are verified immediately; customer submissions are PENDING verification
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const initialStatus = isAdmin ? 'VERIFIED' : 'PENDING';
 
     const result = await prisma.$transaction(async (tx) => {
+      const paymentNumber = await generateUniquePaymentNumber(tx);
       const payment = await tx.payment.create({
         data: {
           paymentNumber,
           invoiceId: invoice ? invoice.id : null,
           customerId: targetCustomerId,
-          amount: Number(amount),
-          paymentMethod,
-          transactionRef,
+          amount: numericAmount,
+          paymentMethod: normalizedMethod,
+          transactionRef: cleanRef,
           idempotencyKey: idempotencyKey || null,
           screenshotUrl,
           status: initialStatus,
@@ -75,40 +151,12 @@ export const createPayment = async (req, res, next) => {
         },
       });
 
-      // If verified immediately by Admin, update invoice balance and credit any excess
       if (isAdmin) {
-        if (invoice) {
-          const balance = Number(invoice.balanceDue);
-          const payAmt = Number(amount);
-          const excess = Math.max(0, payAmt - balance);
-          const appliedToInvoice = Math.min(payAmt, balance);
-          const newPaidAmount = Number(invoice.paidAmount) + appliedToInvoice;
-          const newBalance = Math.max(0, balance - appliedToInvoice);
-          const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
-
-          await tx.invoice.update({
-            where: { id: invoice.id },
-            data: {
-              paidAmount: newPaidAmount,
-              balanceDue: newBalance,
-              status: newStatus,
-            },
-          });
-
-          // Credit excess to customer advanceBalance
-          if (excess > 0) {
-            await tx.customer.update({
-              where: { id: targetCustomerId },
-              data: { advanceBalance: { increment: excess } },
-            });
-          }
-        } else {
-          // General unallocated payment credited to advanceBalance
-          await tx.customer.update({
-            where: { id: targetCustomerId },
-            data: { advanceBalance: { increment: Number(amount) } },
-          });
-        }
+        await applyVerifiedPaymentToLedger(tx, {
+          invoice,
+          customerId: targetCustomerId,
+          amount: numericAmount,
+        });
       }
 
       return payment;
@@ -123,21 +171,28 @@ export const createPayment = async (req, res, next) => {
         templateType: 'PAYMENT_CONFIRMATION',
         data: {
           customerName: customer.name,
-          amount: Number(amount),
+          amount: numericAmount,
           invoiceNumber: invoice ? invoice.invoiceNumber : 'N/A',
           paymentNumber: result.paymentNumber,
-          method: paymentMethod,
+          method: normalizedMethod,
         },
-      }).catch(err => console.error('Payment notification err:', err));
+      }).catch((err) => console.error('Payment notification err:', err));
     }
 
-    return successResponse(res, isAdmin ? 'Payment recorded and verified successfully.' : 'Payment submitted successfully. Awaiting admin verification.', { payment: result }, 201);
+    return successResponse(
+      res,
+      isAdmin
+        ? 'Payment recorded and verified successfully.'
+        : 'Payment submitted successfully. Awaiting admin verification.',
+      { payment: result },
+      201
+    );
   } catch (error) {
     next(error);
   }
 };
 
-// Admin Verify or Reject Payment
+// Admin Verify or Reject Payment (Race-safe atomic transition from PENDING -> VERIFIED/REJECTED)
 export const verifyPayment = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -145,6 +200,10 @@ export const verifyPayment = async (req, res, next) => {
 
     if (!['VERIFIED', 'REJECTED'].includes(status)) {
       return errorResponse(res, 'Status must be either VERIFIED or REJECTED', 400);
+    }
+
+    if (status === 'REJECTED' && (!notes || !String(notes).trim())) {
+      return errorResponse(res, 'Rejection reason is required when rejecting a payment.', 400);
     }
 
     const payment = await prisma.payment.findUnique({
@@ -156,58 +215,44 @@ export const verifyPayment = async (req, res, next) => {
       return errorResponse(res, 'Payment record not found', 404);
     }
 
-    if (payment.status === 'VERIFIED') {
-      return errorResponse(res, 'This payment has already been verified.', 400);
+    if (payment.status !== 'PENDING') {
+      return errorResponse(
+        res,
+        `This payment has already been ${payment.status.toLowerCase()}. Duplicate verification or modification is blocked.`,
+        409
+      );
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const updatedPayment = await tx.payment.update({
-        where: { id },
+      const mergedNotes = notes ? `${payment.notes ? `${payment.notes} | ` : ''}${String(notes).trim()}` : payment.notes;
+      const claim = await tx.payment.updateMany({
+        where: { id, status: 'PENDING' },
         data: {
           status,
           verifiedById: req.user.id,
           verifiedAt: new Date(),
-          notes: notes ? `${payment.notes || ''} | ${notes}` : payment.notes,
+          notes: mergedNotes,
         },
       });
 
-      // When verified, update the invoice balance safely and credit any excess
-      if (status === 'VERIFIED') {
-        if (payment.invoice) {
-          const inv = payment.invoice;
-          const balance = Number(inv.balanceDue);
-          const payAmt = Number(payment.amount);
-          const excess = Math.max(0, payAmt - balance);
-          const appliedToInvoice = Math.min(payAmt, balance);
-          const newPaidAmount = Number(inv.paidAmount) + appliedToInvoice;
-          const newBalance = Math.max(0, balance - appliedToInvoice);
-          const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
-
-          await tx.invoice.update({
-            where: { id: inv.id },
-            data: {
-              paidAmount: newPaidAmount,
-              balanceDue: newBalance,
-              status: newStatus,
-            },
-          });
-
-          if (excess > 0) {
-            await tx.customer.update({
-              where: { id: payment.customerId },
-              data: { advanceBalance: { increment: excess } },
-            });
-          }
-        } else {
-          // General unallocated payment verified -> credit advanceBalance
-          await tx.customer.update({
-            where: { id: payment.customerId },
-            data: { advanceBalance: { increment: Number(payment.amount) } },
-          });
-        }
+      if (claim.count === 0) {
+        const conflictErr = new Error('This payment has already been processed by another request.');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
       }
 
-      return updatedPayment;
+      if (status === 'VERIFIED') {
+        await applyVerifiedPaymentToLedger(tx, {
+          invoice: payment.invoice,
+          customerId: payment.customerId,
+          amount: Number(payment.amount),
+        });
+      }
+
+      return await tx.payment.findUnique({
+        where: { id },
+        include: { invoice: true, customer: true },
+      });
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, `PAYMENT_${status}`, 'Payment', id, { status, notes }, req);
@@ -224,19 +269,32 @@ export const verifyPayment = async (req, res, next) => {
           paymentNumber: payment.paymentNumber,
           method: payment.paymentMethod,
         },
-      }).catch(err => console.error('Payment notification err:', err));
+      }).catch((err) => console.error('Payment notification err:', err));
     }
 
     return successResponse(res, `Payment marked as ${status}.`, { payment: result });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return errorResponse(res, error.message, 409);
+    }
     next(error);
   }
 };
 
-// Get Payments List
+// Get Payments List with Date Range, Method, Status, and Search
 export const getPayments = async (req, res, next) => {
   try {
-    const { customerId, status, paymentMethod, page = 1, limit = 20 } = req.query;
+    const {
+      customerId,
+      status,
+      paymentMethod,
+      search,
+      startDate,
+      endDate,
+      page = 1,
+      limit = 20,
+    } = req.query;
+
     const skip = (Number(page) - 1) * Number(limit);
     const take = Number(limit);
 
@@ -250,6 +308,25 @@ export const getPayments = async (req, res, next) => {
     if (status && status !== 'ALL') where.status = status;
     if (paymentMethod && paymentMethod !== 'ALL') where.paymentMethod = paymentMethod;
 
+    if (startDate || endDate) {
+      where.createdAt = {
+        ...(startDate ? { gte: getStartOfDayIST(startDate) } : {}),
+        ...(endDate ? { lte: getEndOfDayIST(endDate) } : {}),
+      };
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim();
+      where.OR = [
+        { paymentNumber: { contains: q, mode: 'insensitive' } },
+        { transactionRef: { contains: q, mode: 'insensitive' } },
+        { customer: { name: { contains: q, mode: 'insensitive' } } },
+        { customer: { customerCode: { contains: q, mode: 'insensitive' } } },
+        { customer: { phone: { contains: q } } },
+        { invoice: { invoiceNumber: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+
     const [total, payments] = await Promise.all([
       prisma.payment.count({ where }),
       prisma.payment.findMany({
@@ -259,7 +336,17 @@ export const getPayments = async (req, res, next) => {
         orderBy: { createdAt: 'desc' },
         include: {
           customer: { select: { id: true, name: true, customerCode: true, phone: true } },
-          invoice: { select: { id: true, invoiceNumber: true, totalAmount: true, balanceDue: true } },
+          invoice: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              totalAmount: true,
+              paidAmount: true,
+              balanceDue: true,
+              billingMonth: true,
+              billingYear: true,
+            },
+          },
         },
       }),
     ]);
@@ -281,14 +368,36 @@ export const getPayments = async (req, res, next) => {
 // Owner Payment Management Statistics
 export const getPaymentManagementStats = async (req, res, next) => {
   try {
+    const todayStr = getTodayIST();
+    const startOfToday = getStartOfDayIST(todayStr);
+    const endOfToday = getEndOfDayIST(todayStr);
+
     const today = new Date();
     const currentMonth = today.getMonth() + 1;
     const currentYear = today.getFullYear();
     const startOfMonth = new Date(currentYear, currentMonth - 1, 1);
     const endOfMonth = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999);
 
-    const [monthlyCollectionResult, unpaidInvoicesResult, pendingVerifications, allInvoices, customersCount] = await Promise.all([
-      // Monthly verified collection
+    const [
+      allTimeCollectedResult,
+      todayCollectionResult,
+      monthlyCollectionResult,
+      unpaidInvoicesResult,
+      pendingVerificationsAggregate,
+      allInvoices,
+      customersCount,
+    ] = await Promise.all([
+      prisma.payment.aggregate({
+        where: { status: 'VERIFIED' },
+        _sum: { amount: true },
+      }),
+      prisma.payment.aggregate({
+        where: {
+          status: 'VERIFIED',
+          createdAt: { gte: startOfToday, lte: endOfToday },
+        },
+        _sum: { amount: true },
+      }),
       prisma.payment.aggregate({
         where: {
           status: 'VERIFIED',
@@ -296,18 +405,18 @@ export const getPaymentManagementStats = async (req, res, next) => {
         },
         _sum: { amount: true },
       }),
-      // Pending payments sum
       prisma.invoice.aggregate({
         where: {
           status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceDue: { gt: 0 },
         },
         _sum: { balanceDue: true },
       }),
-      // Pending payment verification requests from customers
-      prisma.payment.count({
+      prisma.payment.aggregate({
         where: { status: 'PENDING' },
+        _sum: { amount: true },
+        _count: { id: true },
       }),
-      // Invoices grouped for paid / unpaid customer metrics
       prisma.invoice.findMany({
         select: {
           customerId: true,
@@ -315,7 +424,6 @@ export const getPaymentManagementStats = async (req, res, next) => {
           balanceDue: true,
         },
       }),
-      // Approved customers count
       prisma.customer.count({
         where: { status: { in: ['ACTIVE', 'APPROVED'] } },
       }),
@@ -331,25 +439,51 @@ export const getPaymentManagementStats = async (req, res, next) => {
     const paidCustomersCount = Math.max(0, customersCount - unpaidCustomersCount);
 
     return successResponse(res, 'Payment stats fetched', {
-      totalMonthlyCollection: Number(monthlyCollectionResult._sum.amount || 0),
-      pendingPaymentAmount: Number(unpaidInvoicesResult._sum.balanceDue || 0),
+      totalCollected: Number(allTimeCollectedResult._sum?.amount || 0),
+      todayCollected: Number(todayCollectionResult._sum?.amount || 0),
+      totalMonthlyCollection: Number(monthlyCollectionResult._sum?.amount || 0),
+      pendingPaymentAmount: Number(unpaidInvoicesResult._sum?.balanceDue || 0),
+      pendingVerificationAmount: Number(pendingVerificationsAggregate._sum?.amount || 0),
+      pendingVerificationsCount: Number(pendingVerificationsAggregate._count?.id || 0),
       paidCustomersCount,
       unpaidCustomersCount,
       totalApprovedCustomers: customersCount,
-      pendingVerificationsCount: pendingVerifications,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// Owner Record Cash or UPI Payment (Direct Verification)
+// Owner Record Cash or UPI Payment (Direct Verification with idempotency and excess-credit ledger safety)
 export const recordManualOwnerPayment = async (req, res, next) => {
   try {
-    const { customerId, invoiceId, amount, paymentMethod = 'CASH', transactionRef, remarks } = req.body;
+    const {
+      customerId,
+      invoiceId,
+      amount,
+      paymentMethod = 'CASH',
+      transactionRef,
+      paymentDate,
+      remarks,
+    } = req.body;
 
-    if (!customerId || !amount || Number(amount) <= 0) {
+    const numericAmount = Number(amount);
+    if (!customerId || !amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return errorResponse(res, 'ग्राहक आणि योग्य रक्कम आवश्यक आहे.', 400);
+    }
+
+    const normalizedMethod = normalizePaymentMethod(paymentMethod);
+    if (!normalizedMethod) {
+      return errorResponse(res, 'Unsupported payment method. Use CASH or UPI.', 400);
+    }
+
+    const rawIdempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
+    const idempotencyKey = rawIdempotencyKey ? String(rawIdempotencyKey).trim() : null;
+    if (idempotencyKey) {
+      const existing = await prisma.payment.findUnique({ where: { idempotencyKey } });
+      if (existing) {
+        return successResponse(res, 'Payment already recorded (Idempotent response).', { payment: existing, isIdempotent: true }, 200);
+      }
     }
 
     const customer = await prisma.customer.findUnique({ where: { id: customerId } });
@@ -360,49 +494,51 @@ export const recordManualOwnerPayment = async (req, res, next) => {
     let invoice = null;
     if (invoiceId) {
       invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+      if (!invoice) {
+        return errorResponse(res, 'Invoice not found.', 404);
+      }
+      if (invoice.customerId !== customerId) {
+        return errorResponse(res, 'Selected invoice does not belong to this customer.', 400);
+      }
     }
 
-    const count = await prisma.payment.count();
-    const paymentNumber = `PAY-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+    let parsedDate = new Date();
+    if (paymentDate) {
+      const dt = new Date(paymentDate);
+      if (!Number.isNaN(dt.getTime())) parsedDate = dt;
+    }
 
     const result = await prisma.$transaction(async (tx) => {
+      const paymentNumber = await generateUniquePaymentNumber(tx);
       const payment = await tx.payment.create({
         data: {
           paymentNumber,
           customerId,
           invoiceId: invoice?.id || null,
-          amount: Number(amount),
-          paymentMethod,
-          transactionRef: transactionRef || null,
+          amount: numericAmount,
+          paymentMethod: normalizedMethod,
+          transactionRef: transactionRef ? String(transactionRef).trim() : null,
+          idempotencyKey: idempotencyKey || null,
           status: 'VERIFIED',
           verifiedById: req.user.id,
-          verifiedAt: new Date(),
-          notes: remarks ? `नोंद: ${remarks}` : `थेट मालकाद्वारे नोंदवलेले ${paymentMethod} पेमेंट`,
+          verifiedAt: parsedDate,
+          notes: remarks ? `नोंद: ${remarks}` : `थेट मालकाद्वारे नोंदवलेले ${normalizedMethod} पेमेंट`,
         },
       });
 
-      if (invoice) {
-        const newPaidAmount = Number(invoice.paidAmount) + Number(amount);
-        const newBalance = Math.max(0, Number(invoice.totalAmount) - newPaidAmount);
-        const newStatus = newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID';
-
-        await tx.invoice.update({
-          where: { id: invoice.id },
-          data: {
-            paidAmount: newPaidAmount,
-            balanceDue: newBalance,
-            status: newStatus,
-          },
-        });
-      }
+      await applyVerifiedPaymentToLedger(tx, {
+        invoice,
+        customerId,
+        amount: numericAmount,
+      });
 
       return payment;
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, 'OWNER_RECORD_PAYMENT', 'Payment', result.id, {
       customerId,
-      amount,
-      paymentMethod,
+      amount: numericAmount,
+      paymentMethod: normalizedMethod,
       invoiceId,
     }, req);
 
@@ -412,7 +548,7 @@ export const recordManualOwnerPayment = async (req, res, next) => {
   }
 };
 
-// Owner Toggle Invoice Status (Mark PAID / UNPAID)
+// Owner Toggle Invoice Status (Mark PAID / UNPAID with financial integrity safeguard)
 export const toggleInvoiceStatus = async (req, res, next) => {
   try {
     const { invoiceId } = req.params;
@@ -424,19 +560,26 @@ export const toggleInvoiceStatus = async (req, res, next) => {
 
     const invoice = await prisma.invoice.findUnique({
       where: { id: invoiceId },
-      include: { customer: true },
+      include: { customer: true, payments: { where: { status: 'VERIFIED' } } },
     });
 
     if (!invoice) {
       return errorResponse(res, 'Invoice not found', 404);
     }
 
+    if (status !== 'PAID' && invoice.payments?.length > 0) {
+      return errorResponse(
+        res,
+        'Cannot mark invoice UNPAID because verified payment records already exist against this invoice.',
+        409
+      );
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       if (status === 'PAID') {
         const remainingDue = Number(invoice.balanceDue);
         if (remainingDue > 0) {
-          const count = await tx.payment.count();
-          const paymentNumber = `PAY-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+          const paymentNumber = await generateUniquePaymentNumber(tx);
           await tx.payment.create({
             data: {
               paymentNumber,
@@ -458,26 +601,57 @@ export const toggleInvoiceStatus = async (req, res, next) => {
             paidAmount: invoice.totalAmount,
             balanceDue: 0.00,
             status: 'PAID',
-            notes: remarks ? `${invoice.notes || ''} | ${remarks}` : invoice.notes,
-          },
-        });
-      } else {
-        // Mark UNPAID / PENDING
-        return await tx.invoice.update({
-          where: { id: invoiceId },
-          data: {
-            paidAmount: 0.00,
-            balanceDue: invoice.totalAmount,
-            status: 'PENDING',
-            notes: remarks ? `${invoice.notes || ''} | UNPAID: ${remarks}` : invoice.notes,
+            notes: remarks ? `${invoice.notes ? `${invoice.notes} | ` : ''}${remarks}` : invoice.notes,
           },
         });
       }
+
+      return await tx.invoice.update({
+        where: { id: invoiceId },
+        data: {
+          paidAmount: 0.00,
+          balanceDue: invoice.totalAmount,
+          status: 'PENDING',
+          notes: remarks ? `${invoice.notes ? `${invoice.notes} | ` : ''}UNPAID: ${remarks}` : invoice.notes,
+        },
+      });
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, `INVOICE_MARKED_${status}`, 'Invoice', invoiceId, { remarks }, req);
 
     return successResponse(res, `बिल यशस्वीरीत्या ${status} म्हणून चिन्हांकित केले गेले.`, { invoice: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Download Verified Payment Receipt PDF (Customer ownership enforced)
+export const downloadPaymentReceiptPdf = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const payment = await prisma.payment.findUnique({
+      where: { id },
+      include: { customer: true, invoice: true },
+    });
+
+    if (!payment) {
+      return errorResponse(res, 'Payment record not found', 404);
+    }
+
+    if (req.user.role === 'CUSTOMER' && payment.customerId !== req.user.customer?.id) {
+      return errorResponse(res, 'Access denied', 403);
+    }
+
+    if (payment.status !== 'VERIFIED') {
+      return errorResponse(res, 'Receipt PDF is only available for verified payments.', 400);
+    }
+
+    const settings = await prisma.businessSettings.findUnique({ where: { id: 'default' } });
+    const pdfBuffer = await generatePaymentReceiptPDF(payment, payment.customer, payment.invoice, settings || {});
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=Receipt_${payment.paymentNumber}.pdf`);
+    return res.send(pdfBuffer);
   } catch (error) {
     next(error);
   }
@@ -491,13 +665,13 @@ export const getCustomerPaymentHistory = async (req, res, next) => {
     const [customer, payments, invoices] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
-        select: { id: true, name: true, phone: true, customerCode: true, status: true },
+        select: { id: true, name: true, phone: true, customerCode: true, status: true, advanceBalance: true },
       }),
       prisma.payment.findMany({
         where: { customerId },
         orderBy: { createdAt: 'desc' },
         include: {
-          invoice: { select: { invoiceNumber: true, totalAmount: true } },
+          invoice: { select: { invoiceNumber: true, totalAmount: true, balanceDue: true } },
         },
       }),
       prisma.invoice.findMany({

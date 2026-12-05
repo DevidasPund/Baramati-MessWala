@@ -788,7 +788,6 @@ export const AdminDashboardPage = () => {
                   >
                     <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
                     <option value="CASH">{isMarathi ? 'रोख रक्कम (Cash)' : 'Cash'}</option>
-                    <option value="BANK_TRANSFER">{isMarathi ? 'बँक ट्रान्सफर' : 'Bank Transfer'}</option>
                   </select>
                 </div>
 

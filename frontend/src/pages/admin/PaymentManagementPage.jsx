@@ -1,649 +1,1010 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CreditCard,
-  CheckCircle,
-  XCircle,
+  IndianRupee,
   Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  CalendarDays,
   Search,
   Plus,
-  Receipt,
-  Eye,
-  FileText,
-  AlertCircle,
   RefreshCw,
-  Phone,
-  User,
+  Download,
+  Eye,
+  Printer,
+  FileText,
+  Receipt,
+  MessageCircle,
+  ExternalLink,
   ShieldCheck,
-  DollarSign,
-  ArrowRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import { buildWhatsAppUrl } from '../../utils/phone';
+import {
+  formatCurrencyIN,
+  formatDateIST,
+  formatTimeIST,
+  getStatusBadgeStyle,
+  getStatusLabel,
+} from '../../components/admin/DashboardSections';
+import {
+  RecordPaymentModal,
+  PaymentVerifyActionModal,
+  PaymentReceiptModal,
+  InvoicePreviewModal,
+  resolveProofUrl,
+} from '../../components/admin/PaymentModals';
+
+const getTodayISTStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const getDateISTStr = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+const calcDaysOverdueIST = (dueDateStr) => {
+  if (!dueDateStr) return 0;
+  const dueIST = getDateISTStr(dueDateStr);
+  const todayIST = getTodayISTStr();
+  const diffMs = new Date(`${todayIST}T00:00:00Z`).getTime() - new Date(`${dueIST}T00:00:00Z`).getTime();
+  return Math.max(0, Math.floor(diffMs / 86400000));
+};
 
 export const PaymentManagementPage = () => {
+  const { isMarathi } = useLanguage();
+
   const [stats, setStats] = useState({
+    totalCollected: 0,
+    todayCollected: 0,
     totalMonthlyCollection: 0,
     pendingPaymentAmount: 0,
-    paidCustomersCount: 0,
-    unpaidCustomersCount: 0,
-    totalApprovedCustomers: 0,
+    pendingVerificationAmount: 0,
     pendingVerificationsCount: 0,
   });
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('invoices'); // 'invoices', 'pendingVerification', 'history'
+  const [exporting, setExporting] = useState(false);
+
+  // Navigation Tabs & Filters
+  const [activeTab, setActiveTab] = useState('all'); // all | pending | verified | rejected | dues | invoices
+  const [dateFilter, setDateFilter] = useState('all'); // all | today | this_week | this_month | custom
+  const [customStart, setCustomStart] = useState(() => `${getTodayISTStr().slice(0, 7)}-01`);
+  const [customEnd, setCustomEnd] = useState(() => getTodayISTStr());
+  const [methodFilter, setMethodFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Modals state
-  const [recordModal, setRecordModal] = useState({
-    open: false,
-    customerId: '',
-    invoiceId: '',
-    amount: '',
-    paymentMethod: 'CASH',
-    transactionRef: '',
-    remarks: '',
-  });
+  // Action Modals
+  const [recordModal, setRecordModal] = useState({ open: false, prefill: null });
+  const [verifyTarget, setVerifyTarget] = useState({ payment: null, mode: null });
+  const [receiptPayment, setReceiptPayment] = useState(null);
+  const [invoicePreview, setInvoicePreview] = useState(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState(null);
 
-  const [billModal, setBillModal] = useState({
-    open: false,
-    invoice: null,
-  });
-
-  const [historyModal, setHistoryModal] = useState({
-    open: false,
-    customer: null,
-    payments: [],
-    invoices: [],
-  });
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [statsRes, paymentsRes, invoicesRes, customersRes] = await Promise.all([
+      const [statsRes, payRes, invRes, custRes] = await Promise.all([
         api.get('/payments/stats'),
-        api.get('/payments?limit=50'),
-        api.get('/invoices?limit=50'),
-        api.get('/customers?limit=100'),
+        api.get('/payments', { params: { page: 1, limit: 150 } }),
+        api.get('/invoices', { params: { page: 1, limit: 150 } }),
+        api.get('/customers', { params: { page: 1, limit: 150 } }),
       ]);
-
       if (statsRes?.data) setStats(statsRes.data);
-      if (paymentsRes?.data?.payments) setPayments(paymentsRes.data.payments);
-      if (invoicesRes?.data?.invoices) setInvoices(invoicesRes.data.invoices);
-      if (customersRes?.data?.customers) setCustomers(customersRes.data.customers);
-    } catch (err) {
-      toast.error('पेमेंट माहिती लोड करताना त्रुटी आली.');
+      setPayments(payRes?.data?.payments || []);
+      setInvoices(invRes?.data?.invoices || []);
+      setCustomers(custRes?.data?.customers || []);
+    } catch {
+      toast.error(isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [isMarathi]);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
-  // Confirm Paid Action (Owner verifies and confirms payment)
-  const handleConfirmPaid = async (paymentId) => {
-    setActionLoading(true);
+  // Derived collections
+  const pendingVerificationPayments = useMemo(
+    () => payments.filter((p) => p.status === 'PENDING'),
+    [payments]
+  );
+  const verifiedPayments = useMemo(
+    () => payments.filter((p) => p.status === 'VERIFIED'),
+    [payments]
+  );
+  const rejectedPayments = useMemo(
+    () => payments.filter((p) => p.status === 'REJECTED'),
+    [payments]
+  );
+  const outstandingInvoices = useMemo(
+    () => invoices.filter((inv) => inv.status !== 'PAID' && Number(inv.balanceDue || 0) > 0),
+    [invoices]
+  );
+
+  // Common filtered payments across tabs ('all', 'pending', 'verified', 'rejected')
+  const filteredTransactions = useMemo(() => {
+    const todayStr = getTodayISTStr();
+    const weekAgoStr = getDateISTStr(Date.now() - 6 * 86400000);
+    const monthStartStr = `${todayStr.slice(0, 7)}-01`;
+    const q = searchTerm.trim().toLowerCase();
+
+    return payments.filter((p) => {
+      if (activeTab === 'pending' && p.status !== 'PENDING') return false;
+      if (activeTab === 'verified' && p.status !== 'VERIFIED') return false;
+      if (activeTab === 'rejected' && p.status !== 'REJECTED') return false;
+
+      if (methodFilter !== 'ALL' && p.paymentMethod !== methodFilter) return false;
+
+      const pDateStr = getDateISTStr(p.createdAt);
+      if (dateFilter === 'today' && pDateStr !== todayStr) return false;
+      if (dateFilter === 'this_week' && pDateStr < weekAgoStr) return false;
+      if (dateFilter === 'this_month' && pDateStr < monthStartStr) return false;
+      if (dateFilter === 'custom') {
+        if (customStart && pDateStr < customStart) return false;
+        if (customEnd && pDateStr > customEnd) return false;
+      }
+
+      if (!q) return true;
+      return (
+        (p.paymentNumber || '').toLowerCase().includes(q) ||
+        (p.transactionRef || '').toLowerCase().includes(q) ||
+        (p.customer?.name || '').toLowerCase().includes(q) ||
+        (p.customer?.customerCode || '').toLowerCase().includes(q) ||
+        (p.customer?.phone || '').includes(q) ||
+        (p.invoice?.invoiceNumber || '').toLowerCase().includes(q)
+      );
+    });
+  }, [payments, activeTab, methodFilter, dateFilter, customStart, customEnd, searchTerm]);
+
+  const filteredDues = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return outstandingInvoices.filter((inv) => {
+      if (!q) return true;
+      return (
+        (inv.invoiceNumber || '').toLowerCase().includes(q) ||
+        (inv.customer?.name || '').toLowerCase().includes(q) ||
+        (inv.customer?.customerCode || '').toLowerCase().includes(q) ||
+        (inv.customer?.phone || '').includes(q)
+      );
+    });
+  }, [outstandingInvoices, searchTerm]);
+
+  const filteredInvoices = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return invoices.filter((inv) => {
+      if (!q) return true;
+      return (
+        (inv.invoiceNumber || '').toLowerCase().includes(q) ||
+        (inv.customer?.name || '').toLowerCase().includes(q) ||
+        (inv.customer?.customerCode || '').toLowerCase().includes(q) ||
+        (inv.customer?.phone || '').includes(q)
+      );
+    });
+  }, [invoices, searchTerm]);
+
+  const handleExportPayments = async () => {
+    setExporting(true);
     try {
-      await api.put(`/payments/${paymentId}/verify`, {
-        status: 'VERIFIED',
-        notes: 'मालकाद्वारे पेमेंट पडताळून PAID केले गेले',
-      });
-      toast.success('पेमेंट यशस्वीरीत्या प्रमाणित करण्यात आले! (Payment Verified as PAID)');
-      fetchData();
+      await downloadProtectedFile('/reports/export/excel?type=payments', 'MessMate_Payments.xlsx');
+      toast.success(isMarathi ? 'पेमेंट अहवाल डाउनलोड झाला!' : 'Payments report downloaded!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'प्रमाणीकरणात त्रुटी आली.');
+      toast.error(err.message || (isMarathi ? 'डाउनलोड अयशस्वी.' : 'Export failed.'));
     } finally {
-      setActionLoading(false);
+      setExporting(false);
     }
   };
 
-  // Reject Payment Action
-  const handleRejectPayment = async (paymentId) => {
-    setActionLoading(true);
-    try {
-      await api.put(`/payments/${paymentId}/verify`, {
-        status: 'REJECTED',
-        notes: 'अवैध UTR किंवा स्क्रीनशॉटमुळे मालकाने पेमेंट नाकारले',
-      });
-      toast.success('पेमेंट नाकारण्यात आले.');
-      fetchData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'पेमेंट नाकारताना त्रुटी आली.');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Toggle Invoice Paid / Unpaid Status
-  const handleToggleInvoice = async (invoiceId, targetStatus) => {
-    setActionLoading(true);
-    try {
-      await api.put(`/payments/invoice/${invoiceId}/status`, {
-        status: targetStatus,
-        remarks: `मालकाद्वारे ${targetStatus} चिन्हांकित केले`,
-      });
-      toast.success(`बिल स्थिती यशस्वीरीत्या '${targetStatus}' करण्यात आली.`);
-      fetchData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'बिल स्थिती बदलताना त्रुटी.');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Record Manual Cash / UPI Payment
-  const handleRecordPayment = async (e) => {
-    e.preventDefault();
-    if (!recordModal.customerId || !recordModal.amount || Number(recordModal.amount) <= 0) {
-      toast.error('कृपया ग्राहक आणि योग्य रक्कम भरा.');
+  const handleSendWhatsAppReminder = (inv) => {
+    const text = `नमस्कार ${inv.customer?.name || 'सभासद'} जी,\n\nबारामती मेसवाला तर्फे आपले बाकी मेस बिल स्मरणपत्र:\n👤 ग्राहक कोड: ${inv.customer?.customerCode || ''}\n📄 इनव्हॉइस: ${inv.invoiceNumber}\n⚠️ बाकी रक्कम: ${formatCurrencyIN(inv.balanceDue)}\n\nकृपया आपले मेस बिल लवकरात लवकर UPI किंवा काऊंटरवर जमा करावे.\nधन्यवाद!\n- बारामती मेसवाला`;
+    const waUrl = buildWhatsAppUrl(inv.customer?.phone || '', text);
+    if (!waUrl || waUrl === '#') {
+      toast.error(isMarathi ? 'वैध मोबाईल क्रमांक उपलब्ध नाही.' : 'Valid phone unavailable.');
       return;
     }
-
-    setActionLoading(true);
-    try {
-      await api.post('/payments/manual-record', {
-        customerId: recordModal.customerId,
-        invoiceId: recordModal.invoiceId || null,
-        amount: Number(recordModal.amount),
-        paymentMethod: recordModal.paymentMethod,
-        transactionRef: recordModal.transactionRef,
-        remarks: recordModal.remarks,
-      });
-      toast.success('पेमेंट यशस्वीरीत्या नोंदवले व बिल अद्ययावत केले!');
-      setRecordModal({
-        open: false,
-        customerId: '',
-        invoiceId: '',
-        amount: '',
-        paymentMethod: 'CASH',
-        transactionRef: '',
-        remarks: '',
-      });
-      fetchData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'पेमेंट नोंदवताना त्रुटी आली.');
-    } finally {
-      setActionLoading(false);
-    }
+    window.open(waUrl, '_blank');
   };
 
-  // View Customer Payment History
-  const handleViewCustomerHistory = async (customerId) => {
-    setActionLoading(true);
-    try {
-      const res = await api.get(`/payments/customer/${customerId}/history`);
-      if (res?.data) {
-        setHistoryModal({
-          open: true,
-          customer: res.data.customer,
-          payments: res.data.payments,
-          invoices: res.data.invoices,
-        });
-      }
-    } catch (err) {
-      toast.error('ग्राहक इतिहास लोड करताना त्रुटी आली.');
-    } finally {
-      setActionLoading(false);
-    }
-  };
+  const kpiCards = [
+    {
+      label: isMarathi ? 'एकूण जमा रक्कम' : 'Total Collected',
+      value: formatCurrencyIN(stats.totalCollected),
+      desc: isMarathi ? 'सर्व प्रमाणित व्यवहार' : 'All-time verified receipts',
+      icon: IndianRupee,
+      cardClass: 'bg-[#F0F6F2] border-[#CCE6D8] text-[#123F30]',
+      iconClass: 'bg-[#205D48] text-white',
+    },
+    {
+      label: isMarathi ? 'एकूण बाकी रक्कम' : 'Outstanding Balance',
+      value: formatCurrencyIN(stats.pendingPaymentAmount),
+      desc: isMarathi ? `${stats.unpaidCustomersCount || outstandingInvoices.length} ग्राहकांकडे बाकी` : 'Unpaid invoice balance',
+      icon: AlertCircle,
+      cardClass: 'bg-[#FFF7ED] border-[#FED7AA] text-[#9A3412]',
+      iconClass: 'bg-[#FDBA74]/45 text-[#9A3412]',
+    },
+    {
+      label: isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification',
+      value: formatCurrencyIN(stats.pendingVerificationAmount),
+      desc: isMarathi ? `${pendingVerificationPayments.length} विनंत्या तपासणीसाठी` : `${pendingVerificationPayments.length} awaiting review`,
+      icon: Clock,
+      cardClass: 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]',
+      iconClass: 'bg-[#FFC94A]/55 text-[#123F30]',
+    },
+    {
+      label: isMarathi ? 'आजची जमा रक्कम' : "Today's Collection",
+      value: formatCurrencyIN(stats.todayCollected),
+      desc: isMarathi ? 'आज प्रमाणित रक्कम (IST)' : 'Verified today (IST)',
+      icon: CheckCircle2,
+      cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
+      iconClass: 'bg-emerald-100 text-[#205D48]',
+    },
+    {
+      label: isMarathi ? 'या महिन्याची जमा रक्कम' : "This Month's Collection",
+      value: formatCurrencyIN(stats.totalMonthlyCollection),
+      desc: isMarathi ? 'चालू महिन्यातील कमाई' : 'Current month verified',
+      icon: CalendarDays,
+      cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
+      iconClass: 'bg-[#F0F6F2] text-[#205D48]',
+    },
+  ];
 
-  const pendingPayments = payments.filter((p) => p.status === 'PENDING');
-
-  const filteredInvoices = invoices.filter((inv) => {
-    const cust = inv.customer;
-    return (
-      (cust?.name && cust.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (cust?.phone && cust.phone.includes(searchTerm)) ||
-      (inv.invoiceNumber && inv.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
-  });
+  const tabs = [
+    { key: 'all', label: isMarathi ? 'सर्व व्यवहार' : 'All Transactions', count: payments.length },
+    { key: 'pending', label: isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification', count: pendingVerificationPayments.length },
+    { key: 'verified', label: isMarathi ? 'प्रमाणित' : 'Verified', count: verifiedPayments.length },
+    { key: 'rejected', label: isMarathi ? 'नाकारलेले' : 'Rejected', count: rejectedPayments.length },
+    { key: 'dues', label: isMarathi ? 'बाकी रक्कम' : 'Outstanding Dues', count: outstandingInvoices.length },
+    { key: 'invoices', label: isMarathi ? 'इनव्हॉइस' : 'Invoices', count: invoices.length },
+  ];
 
   return (
-    <div className="space-y-4 font-sans">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-4 sm:space-y-6 font-sans">
+      {/* Section 8 Header */}
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#2D312E] flex items-center gap-2">
-            <CreditCard className="w-6 h-6 text-[#205D48]" />
-            <span>पेमेंट मॅनेजमेंट (Payment Management)</span>
+          <h1 className="text-xl sm:text-2xl font-black text-[#123F30] tracking-tight">
+            {isMarathi ? 'पेमेंट व्यवस्थापन' : 'Payment Management'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            मालकाने "Confirm Paid" केल्यानंतरच ग्राहकाला देयक PAID दिसते.
+          <p className="text-xs sm:text-sm text-stone-500 font-semibold mt-0.5">
+            {isMarathi
+              ? 'मेसमधील सर्व जमा रक्कम, बाकी पेमेंट आणि व्यवहार एकाच ठिकाणी व्यवस्थापित करा.'
+              : 'Track all collected revenue, pending verifications, invoices, and customer dues.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setRecordModal({ ...recordModal, open: true })}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#205D48] text-white rounded-xl text-xs font-bold shadow-xs hover:bg-[#184837] active:scale-95 transition-all"
+            type="button"
+            onClick={() => setRecordModal({ open: true, prefill: null })}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>रोख / UPI पेमेंट नोंदवा</span>
+            <span>{isMarathi ? 'पेमेंट नोंदवा' : 'Record Payment'}</span>
           </button>
 
           <button
+            type="button"
+            disabled={exporting}
+            onClick={handleExportPayments}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            <span>{exporting ? '...' : isMarathi ? 'Export Excel' : 'Export'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={fetchData}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all shadow-xs"
-            title="रिफ्रेश करा"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white hover:bg-[#F0F6F2] text-[#205D48] border border-[#EAE3D2] rounded-xl cursor-pointer"
+            title={isMarathi ? 'रिफ्रेश' : 'Refresh'}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* 4 Financial KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-emerald-200 shadow-xs flex flex-col justify-between">
-          <div className="text-[10px] sm:text-[11px] font-bold text-emerald-700">एकूण मासिक जमा</div>
-          <div className="text-lg sm:text-2xl font-black text-emerald-900 mt-1">
-            ₹{stats.totalMonthlyCollection.toLocaleString('en-IN')}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">प्रमाणित रक्कम</div>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-rose-200 shadow-xs flex flex-col justify-between">
-          <div className="text-[10px] sm:text-[11px] font-bold text-rose-700">एकूण येणे बाकी</div>
-          <div className="text-lg sm:text-2xl font-black text-rose-900 mt-1">
-            ₹{stats.pendingPaymentAmount.toLocaleString('en-IN')}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">येणे बाकी रक्कम</div>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-blue-200 shadow-xs flex flex-col justify-between">
-          <div className="text-[10px] sm:text-[11px] font-bold text-blue-700">सशुल्क ग्राहक</div>
-          <div className="text-lg sm:text-2xl font-black text-blue-900 mt-1">
-            {stats.paidCustomersCount} / {stats.totalApprovedCustomers}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">पूर्ण बिल भरलेले</div>
-        </div>
-
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-amber-200 shadow-xs flex flex-col justify-between">
-          <div className="text-[10px] sm:text-[11px] font-bold text-amber-700">थकबाकीदार ग्राहक</div>
-          <div className="text-lg sm:text-2xl font-black text-amber-900 mt-1">
-            {stats.unpaidCustomersCount}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">बाकी देयक</div>
-        </div>
-      </div>
-
-      {/* Tabs Selector */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-        <button
-          onClick={() => setActiveTab('invoices')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            activeTab === 'invoices' ? 'bg-[#205D48] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Receipt className="w-3.5 h-3.5" />
-          <span>ग्राहक मासिक बिले ({invoices.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('pendingVerification')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            activeTab === 'pendingVerification'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>पडताळणी प्रलंबित ({pendingPayments.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            activeTab === 'history' ? 'bg-slate-800 text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>सर्व पेमेंट इतिहास ({payments.length})</span>
-        </button>
-      </div>
-
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="ग्राहकाचे नाव, मोबाइल नंबर किंवा बिल क्रमांकाने शोधा..."
-          className="w-full pl-9 pr-3 py-2 bg-white border border-[#EAE3D2] rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#205D48]/30 shadow-xs"
-        />
-      </div>
-
-      {/* TAB 1: INVOICES & BILLS LIST */}
-      {activeTab === 'invoices' && (
-        <div className="space-y-3">
-          {filteredInvoices.map((inv) => {
-            const isPaid = inv.status === 'PAID';
-            const isPartial = inv.status === 'PARTIALLY_PAID';
-
-            return (
-              <div
-                key={inv.id}
-                className="bg-white rounded-2xl p-4 border border-[#EAE3D2] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-[#205D48]/30 transition-all"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm sm:text-base text-slate-900">{inv.customer?.name}</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-bold">
-                      {inv.invoiceNumber}
-                    </span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                        isPaid
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : isPartial
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {isPaid ? 'पूर्ण PAID' : isPartial ? 'अंशतः भरलेले' : 'UNPAID'}
-                    </span>
-                  </div>
-
-                  <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                    <span>फोन: {inv.customer?.phone}</span>
-                    <span>महिना: {inv.billingMonth}/{inv.billingYear}</span>
-                    <span>एकूण: ₹{Number(inv.totalAmount)}</span>
-                    <span className="font-bold text-rose-600">बाकी: ₹{Number(inv.balanceDue)}</span>
-                  </div>
-                </div>
-
-                {/* Owner Actions */}
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <button
-                    onClick={() => setBillModal({ open: true, invoice: inv })}
-                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
-                    title="बिल तपशील पहा"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    onClick={() => handleViewCustomerHistory(inv.customerId)}
-                    className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
-                  >
-                    इतिहास
-                  </button>
-
-                  {!isPaid && (
-                    <button
-                      disabled={actionLoading}
-                      onClick={() => handleToggleInvoice(inv.id, 'PAID')}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
-                    >
-                      PAID करा
-                    </button>
-                  )}
-
-                  {isPaid && (
-                    <button
-                      disabled={actionLoading}
-                      onClick={() => handleToggleInvoice(inv.id, 'UNPAID')}
-                      className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all"
-                    >
-                      UNPAID करा
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() =>
-                      setRecordModal({
-                        open: true,
-                        customerId: inv.customerId,
-                        invoiceId: inv.id,
-                        amount: String(inv.balanceDue),
-                        paymentMethod: 'CASH',
-                        transactionRef: '',
-                        remarks: `बिल ${inv.invoiceNumber} साठी रोख पेमेंट`,
-                      })
-                    }
-                    className="px-3 py-1.5 bg-[#205D48] hover:bg-[#184837] text-white rounded-xl text-xs font-bold transition-all shadow-xs"
-                  >
-                    पेमेंट जमा करा
-                  </button>
+      {/* 5 Financial KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mobile-cards-scroll admin-kpi-carousel">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              className={`rounded-2xl border p-3.5 sm:p-4 shadow-xs flex flex-col justify-between min-h-[118px] ${kpi.cardClass}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-extrabold leading-snug">{kpi.label}</span>
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconClass}`}>
+                  <Icon className="w-4 h-4" />
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <div className="mt-2">
+                <div className="text-xl sm:text-2xl font-black tracking-tight">{kpi.value}</div>
+                <div className="text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
-      {/* TAB 2: PENDING VERIFICATION REQUESTS */}
-      {activeTab === 'pendingVerification' && (
-        <div className="space-y-3">
-          {pendingPayments.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
-              <CheckCircle className="w-10 h-10 text-emerald-400 mx-auto" />
-              <div className="font-bold text-slate-700 text-sm">सर्व पेमेंट प्रमाणित आहेत!</div>
-              <p className="text-xs text-slate-400">सध्या कोणत्याही ग्राहकाचे पेमेंट पडताळणीसाठी प्रलंबित नाही.</p>
+      {/* Section 9: 6 Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-extrabold whitespace-nowrap border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#205D48] text-white border-[#205D48] shadow-xs'
+                  : 'bg-white text-[#123F30] border-[#EAE3D2] hover:bg-[#FAF6ED]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                  active ? 'bg-white/20 text-white' : 'bg-[#F0F6F2] text-[#205D48]'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Section 10 Filters Row */}
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-4 shadow-xs space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={
+                isMarathi
+                  ? 'ग्राहकाचे नाव, कोड, पावती क्र., UTR किंवा इनव्हॉइस शोधा...'
+                  : 'Search customer, code, receipt #, UTR, or invoice...'
+              }
+              className="w-full pl-9 pr-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-semibold text-[#123F30] focus:border-[#205D48] outline-hidden"
+            />
+          </div>
+
+          {['all', 'pending', 'verified', 'rejected'].includes(activeTab) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#FAF6ED] rounded-xl border border-[#EAE3D2]">
+                {[
+                  { key: 'all', label: isMarathi ? 'सर्व' : 'All' },
+                  { key: 'today', label: isMarathi ? 'आज' : 'Today' },
+                  { key: 'this_week', label: isMarathi ? 'हा आठवडा' : 'Week' },
+                  { key: 'this_month', label: isMarathi ? 'हा महिना' : 'Month' },
+                  { key: 'custom', label: isMarathi ? 'कस्टम' : 'Custom' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setDateFilter(opt.key)}
+                    className={`px-2.5 py-1.5 min-h-[34px] text-xs font-bold rounded-lg cursor-pointer ${
+                      dateFilter === opt.key ? 'bg-[#205D48] text-white' : 'text-stone-600 hover:text-[#123F30]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+                className="px-3 py-2 min-h-[38px] rounded-xl border border-[#EAE3D2] bg-[#FAF6ED] text-xs font-bold text-[#123F30]"
+              >
+                <option value="ALL">{isMarathi ? 'सर्व पद्धती' : 'All Methods'}</option>
+                <option value="CASH">{isMarathi ? 'रोख (Cash)' : 'Cash'}</option>
+                <option value="UPI">UPI</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {dateFilter === 'custom' && ['all', 'pending', 'verified', 'rejected'].includes(activeTab) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
+            <input
+              type="date"
+              value={customStart}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="px-3 py-1.5 min-h-[36px] rounded-xl border border-[#EAE3D2] bg-[#FAF6ED] font-semibold"
+            />
+            <span className="text-stone-400 font-bold">–</span>
+            <input
+              type="date"
+              value={customEnd}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="px-3 py-1.5 min-h-[36px] rounded-xl border border-[#EAE3D2] bg-[#FAF6ED] font-semibold"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* TAB CONTENT 1–4: TRANSACTIONS & VERIFICATION */}
+      {['all', 'pending', 'verified', 'rejected'].includes(activeTab) && (
+        <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+          {loading ? (
+            <div className="p-5 space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-16 bg-[#FAF6ED] rounded-xl animate-pulse" />
+              ))}
+            </div>
+          ) : filteredTransactions.length === 0 ? (
+            <div className="py-14 text-center space-y-2">
+              <CheckCircle2 className="w-10 h-10 text-stone-300 mx-auto" />
+              <p className="text-sm font-bold text-[#123F30]">
+                {activeTab === 'pending'
+                  ? (isMarathi ? 'सध्या कोणतेही पेमेंट पडताळणीसाठी प्रलंबित नाही!' : 'No payments pending verification!')
+                  : (isMarathi ? 'या फिल्टरनुसार कोणतेही व्यवहार आढळले नाहीत.' : 'No transactions match current filters.')}
+              </p>
             </div>
           ) : (
-            pendingPayments.map((p) => (
-              <div
-                key={p.id}
-                className="bg-white rounded-2xl p-4 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">{p.customer?.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 rounded-md font-bold">
-                      {p.paymentNumber}
-                    </span>
-                    <span className="text-xs font-mono font-bold text-emerald-600">₹{Number(p.amount)}</span>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                    <span>पद्धत: {p.paymentMethod}</span>
-                    {p.transactionRef && <span>UTR/Ref: {p.transactionRef}</span>}
-                    <span>दिनांक: {new Date(p.createdAt).toLocaleDateString('mr-IN')}</span>
-                  </div>
-                  {p.notes && <div className="text-[11px] text-slate-600 mt-0.5 font-medium">नोंद: {p.notes}</div>}
-                </div>
+            <>
+              {/* Mobile Cards (< lg) */}
+              <div className="lg:hidden p-3 space-y-3">
+                {filteredTransactions.map((p) => {
+                  const proofUrl = resolveProofUrl(p.screenshotUrl);
+                  return (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-[#EAE3D2] bg-[#FAF6ED]/50 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm text-[#123F30] truncate">{p.customer?.name}</div>
+                          <div className="font-mono text-[11px] text-[#205D48] font-bold">
+                            {p.paymentNumber} • {p.customer?.customerCode}
+                          </div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${getStatusBadgeStyle(p.status)}`}>
+                          {getStatusLabel(p.status, isMarathi)}
+                        </span>
+                      </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={actionLoading}
-                    onClick={() => handleConfirmPaid(p.id)}
-                    className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Confirm Paid (प्रमाणित करा)</span>
-                  </button>
+                      <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
+                        <div>
+                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'रक्कम व पद्धत' : 'Amount & Method'}</div>
+                          <div className="font-black text-sm text-[#205D48]">
+                            {formatCurrencyIN(p.amount)} <span className="text-[11px] text-stone-500">({p.paymentMethod})</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'इनव्हॉइस / तारीख' : 'Invoice / Date'}</div>
+                          <div className="font-bold text-[#123F30]">{p.invoice?.invoiceNumber || (isMarathi ? 'अगाऊ जमा' : 'Advance')}</div>
+                          <div className="text-[10px] text-stone-500">{formatDateIST(p.createdAt, isMarathi)}</div>
+                        </div>
+                      </div>
 
-                  <button
-                    disabled={actionLoading}
-                    onClick={() => handleRejectPayment(p.id)}
-                    className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    <span>नाकारा</span>
-                  </button>
-                </div>
+                      {(p.transactionRef || p.notes) && (
+                        <div className="text-[11px] text-stone-600 space-y-0.5">
+                          {p.transactionRef && <div className="font-mono">UTR/Ref: <strong>{p.transactionRef}</strong></div>}
+                          {p.notes && <div>{p.notes}</div>}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {proofUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setProofPreviewUrl(proofUrl)}
+                            className="px-3 py-2 min-h-[42px] bg-white border border-[#EAE3D2] text-[#123F30] font-extrabold rounded-xl cursor-pointer"
+                          >
+                            {isMarathi ? 'स्क्रीनशॉट पहा' : 'View Proof'}
+                          </button>
+                        )}
+                        {p.status === 'PENDING' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setVerifyTarget({ payment: p, mode: 'VERIFY' })}
+                              className="flex-1 py-2 px-3 min-h-[44px] bg-[#205D48] text-white font-extrabold rounded-xl cursor-pointer"
+                            >
+                              {isMarathi ? 'प्रमाणित करा' : 'Verify Payment'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setVerifyTarget({ payment: p, mode: 'REJECT' })}
+                              className="py-2 px-3 min-h-[44px] bg-rose-50 text-rose-700 border border-rose-200 font-extrabold rounded-xl cursor-pointer"
+                            >
+                              {isMarathi ? 'नाकारा' : 'Reject'}
+                            </button>
+                          </>
+                        )}
+                        {p.status === 'VERIFIED' && (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptPayment(p)}
+                            className="flex-1 py-2 px-3 min-h-[44px] bg-[#F0F6F2] text-[#123F30] border border-[#CCE6D8] font-extrabold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Receipt className="w-4 h-4 text-[#205D48]" />
+                            <span>{isMarathi ? 'पावती पहा / PDF' : 'Receipt & PDF'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))
+
+              {/* Desktop Table (lg+) */}
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                    <tr>
+                      <th className="py-3 px-4">{isMarathi ? 'व्यवहार ID' : 'Transaction ID'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'ग्राहक' : 'Customer'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'इनव्हॉइस क्र.' : 'Invoice #'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'दिनांक (IST)' : 'Payment Date'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'पद्धत' : 'Method'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'रक्कम' : 'Amount'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'संदर्भ / UTR' : 'Reference'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                      <th className="py-3 px-4 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5EFE6]">
+                    {filteredTransactions.map((p) => {
+                      const proofUrl = resolveProofUrl(p.screenshotUrl);
+                      return (
+                        <tr key={p.id} className="hover:bg-[#FAF6ED]/50 transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold text-[#123F30]">{p.paymentNumber}</td>
+                          <td className="py-3 px-4">
+                            <Link to={`/admin/customers/${p.customerId}`} className="font-extrabold text-[#123F30] hover:text-[#205D48]">
+                              {p.customer?.name}
+                            </Link>
+                            <div className="text-[10px] font-mono text-stone-400">{p.customer?.customerCode}</div>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-stone-600">
+                            {p.invoice?.invoiceNumber || (isMarathi ? 'अगाऊ जमा' : 'Advance')}
+                          </td>
+                          <td className="py-3 px-4 text-stone-600">{formatTimeIST(p.createdAt, isMarathi)}</td>
+                          <td className="py-3 px-4 font-bold">{p.paymentMethod}</td>
+                          <td className="py-3 px-4 font-black text-[#205D48]">{formatCurrencyIN(p.amount)}</td>
+                          <td className="py-3 px-4 font-mono text-stone-500">
+                            <div>{p.transactionRef || '—'}</div>
+                            {proofUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setProofPreviewUrl(proofUrl)}
+                                className="text-[10px] text-[#205D48] font-bold hover:underline cursor-pointer"
+                              >
+                                {isMarathi ? 'स्क्रीनशॉट पहा' : 'View Proof'}
+                              </button>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(p.status)}`}>
+                              {getStatusLabel(p.status, isMarathi)}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {p.status === 'PENDING' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setVerifyTarget({ payment: p, mode: 'VERIFY' })}
+                                    className="px-2.5 py-1.5 bg-[#205D48] hover:bg-[#123F30] text-white text-[11px] font-extrabold rounded-lg cursor-pointer"
+                                  >
+                                    {isMarathi ? 'प्रमाणित करा' : 'Verify'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setVerifyTarget({ payment: p, mode: 'REJECT' })}
+                                    className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold rounded-lg cursor-pointer"
+                                  >
+                                    {isMarathi ? 'नाकारा' : 'Reject'}
+                                  </button>
+                                </>
+                              )}
+                              {p.status === 'VERIFIED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setReceiptPayment(p)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F0F6F2] hover:bg-[#DDF1E7] text-[#123F30] border border-[#CCE6D8] text-[11px] font-extrabold rounded-lg cursor-pointer"
+                                >
+                                  <Receipt className="w-3.5 h-3.5 text-[#205D48]" />
+                                  <span>{isMarathi ? 'पावती' : 'Receipt'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
 
-      {/* TAB 3: ALL PAYMENT HISTORY */}
-      {activeTab === 'history' && (
-        <div className="space-y-2">
-          {payments.map((p) => (
-            <div
-              key={p.id}
-              className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs flex items-center justify-between gap-3 text-xs"
-            >
-              <div>
-                <div className="font-bold text-slate-900 flex items-center gap-2">
-                  <span>{p.customer?.name}</span>
-                  <span className="text-[10px] font-mono text-slate-500">{p.paymentNumber}</span>
-                  <span
-                    className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${
-                      p.status === 'VERIFIED'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : p.status === 'PENDING'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}
-                  >
-                    {p.status}
-                  </span>
-                </div>
-                <div className="text-slate-500 mt-0.5">
-                  {new Date(p.createdAt).toLocaleDateString('mr-IN')} • {p.paymentMethod} {p.transactionRef ? `• UTR: ${p.transactionRef}` : ''}
-                </div>
+      {/* TAB 5: OUTSTANDING DUES (Section 13) */}
+      {activeTab === 'dues' && (
+        <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+          {filteredDues.length === 0 ? (
+            <div className="py-14 text-center space-y-2">
+              <CheckCircle2 className="w-10 h-10 text-[#205D48] mx-auto" />
+              <p className="text-sm font-bold text-[#123F30]">
+                {isMarathi ? 'कोणाकडेही थकबाकी शिल्लक नाही!' : 'No outstanding dues remaining!'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="lg:hidden p-3 space-y-3">
+                {filteredDues.map((inv) => {
+                  const overdueDays = calcDaysOverdueIST(inv.dueDate);
+                  return (
+                    <div key={inv.id} className="p-3.5 rounded-2xl border border-[#FED7AA] bg-[#FFF7ED]/50 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-extrabold text-sm text-[#123F30]">{inv.customer?.name}</div>
+                          <div className="font-mono text-[11px] text-stone-500">
+                            {inv.customer?.customerCode} • {inv.invoiceNumber}
+                          </div>
+                        </div>
+                        {overdueDays > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">
+                            {overdueDays} {isMarathi ? 'दिवस उशीर' : 'd overdue'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
+                        <div>
+                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
+                          <div className="font-bold">{formatCurrencyIN(inv.totalAmount)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
+                          <div className="font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी' : 'Due'}</div>
+                          <div className="font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsAppReminder(inv)}
+                          className="py-2 px-3 min-h-[44px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>{isMarathi ? 'स्मरण पाठवा' : 'Remind'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRecordModal({
+                              open: true,
+                              prefill: {
+                                customerId: inv.customerId,
+                                invoiceId: inv.id,
+                                amount: String(Number(inv.balanceDue)),
+                                paymentMethod: 'CASH',
+                                remarks: `${inv.invoiceNumber} थकबाकी जमा`,
+                              },
+                            })
+                          }
+                          className="py-2 px-3 min-h-[44px] bg-[#205D48] text-white font-extrabold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <CreditCard className="w-4 h-4" />
+                          <span>{isMarathi ? 'पेमेंट जमा' : 'Record Pay'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="text-right">
-                <div className="font-black text-slate-900 text-sm">₹{Number(p.amount)}</div>
-                <div className="text-[10px] text-slate-400">
-                  {p.verifiedAt ? `प्रमाणित: ${new Date(p.verifiedAt).toLocaleDateString('mr-IN')}` : 'अद्याप अप्रमाणित'}
-                </div>
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                    <tr>
+                      <th className="py-3 px-4">{isMarathi ? 'ग्राहक' : 'Customer'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'इनव्हॉइस क्र.' : 'Invoice #'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'एकूण बिल' : 'Total Invoice'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'जमा रक्कम' : 'Amount Paid'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'बाकी रक्कम' : 'Remaining'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'देय तारीख / उशीर' : 'Due Date'}</th>
+                      <th className="py-3 px-4 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5EFE6]">
+                    {filteredDues.map((inv) => {
+                      const overdueDays = calcDaysOverdueIST(inv.dueDate);
+                      return (
+                        <tr key={inv.id} className="hover:bg-[#FAF6ED]/50">
+                          <td className="py-3 px-4">
+                            <Link to={`/admin/customers/${inv.customerId}`} className="font-extrabold text-[#123F30] hover:text-[#205D48]">
+                              {inv.customer?.name}
+                            </Link>
+                            <div className="text-[10px] font-mono text-stone-400">{inv.customer?.customerCode}</div>
+                          </td>
+                          <td className="py-3 px-4 font-mono font-bold">{inv.invoiceNumber}</td>
+                          <td className="py-3 px-4 font-semibold">{formatCurrencyIN(inv.totalAmount)}</td>
+                          <td className="py-3 px-4 font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</td>
+                          <td className="py-3 px-4 font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</td>
+                          <td className="py-3 px-4">
+                            <div>{formatDateIST(inv.dueDate, isMarathi)}</div>
+                            {overdueDays > 0 && (
+                              <span className="text-[10px] font-extrabold text-rose-700">
+                                {overdueDays} {isMarathi ? 'दिवस उशीर' : 'days overdue'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setInvoicePreview(inv)}
+                                className="p-1.5 bg-[#FAF6ED] border border-[#EAE3D2] text-[#123F30] rounded-lg cursor-pointer"
+                                title={isMarathi ? 'इनव्हॉइस पहा' : 'View Invoice'}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSendWhatsAppReminder(inv)}
+                                className="px-2.5 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold rounded-lg text-[11px] cursor-pointer"
+                              >
+                                {isMarathi ? 'स्मरण' : 'Remind'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRecordModal({
+                                    open: true,
+                                    prefill: {
+                                      customerId: inv.customerId,
+                                      invoiceId: inv.id,
+                                      amount: String(Number(inv.balanceDue)),
+                                      paymentMethod: 'CASH',
+                                      remarks: `${inv.invoiceNumber} पेमेंट जमा`,
+                                    },
+                                  })
+                                }
+                                className="px-2.5 py-1.5 bg-[#205D48] text-white font-extrabold rounded-lg text-[11px] cursor-pointer"
+                              >
+                                {isMarathi ? 'जमा करा' : 'Collect'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            </div>
-          ))}
+            </>
+          )}
         </div>
       )}
 
-      {/* MODAL: Record Cash / UPI Payment */}
-      {recordModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleRecordPayment}
-            className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl border border-slate-200"
-          >
-            <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-[#205D48]" />
-              <span>रोख / UPI पेमेंट नोंदवा</span>
-            </h3>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">ग्राहक निवडा</label>
-              <select
-                required
-                value={recordModal.customerId}
-                onChange={(e) => setRecordModal({ ...recordModal, customerId: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold bg-slate-50 focus:bg-white"
-              >
-                <option value="">-- ग्राहक निवडा --</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.customerCode}) - {c.phone}
-                  </option>
-                ))}
-              </select>
+      {/* TAB 6: INVOICES LIST (Section 14) */}
+      {activeTab === 'invoices' && (
+        <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+          {filteredInvoices.length === 0 ? (
+            <div className="py-14 text-center text-xs text-stone-500 font-bold">
+              {isMarathi ? 'कोणतेही इनव्हॉइस उपलब्ध नाहीत.' : 'No invoices found.'}
             </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700">रक्कम (₹)</label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  value={recordModal.amount}
-                  onChange={(e) => setRecordModal({ ...recordModal, amount: e.target.value })}
-                  placeholder="उदा. 2500"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700">पेमेंट पद्धत</label>
-                <select
-                  value={recordModal.paymentMethod}
-                  onChange={(e) => setRecordModal({ ...recordModal, paymentMethod: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold bg-slate-50"
-                >
-                  <option value="CASH">रोख (CASH)</option>
-                  <option value="UPI">UPI / ऑनलाइन</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">व्यवहार संदर्भ / UTR (पर्यायी)</label>
-              <input
-                type="text"
-                value={recordModal.transactionRef}
-                onChange={(e) => setRecordModal({ ...recordModal, transactionRef: e.target.value })}
-                placeholder="उदा. 123456789012"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">नोंद / शेरा</label>
-              <input
-                type="text"
-                value={recordModal.remarks}
-                onChange={(e) => setRecordModal({ ...recordModal, remarks: e.target.value })}
-                placeholder="उदा. मे महिन्याची पूर्ण फी मिळाली"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setRecordModal({ ...recordModal, open: false })}
-                className="flex-1 py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200"
-              >
-                रद्द करा
-              </button>
-              <button
-                type="submit"
-                disabled={actionLoading}
-                className="flex-1 py-2 text-xs font-bold text-white bg-[#205D48] hover:bg-[#184837] rounded-xl shadow-xs"
-              >
-                {actionLoading ? 'नोंद होत आहे...' : 'पेमेंट जमा करा'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: Customer History */}
-      {historyModal.open && historyModal.customer && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-xl border border-slate-200 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-2">
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">{historyModal.customer.name}</h3>
-                <p className="text-xs text-slate-500">
-                  {historyModal.customer.customerCode} • {historyModal.customer.phone}
-                </p>
-              </div>
-              <button
-                onClick={() => setHistoryModal({ open: false, customer: null, payments: [], invoices: [] })}
-                className="text-xs font-bold text-slate-500 hover:text-slate-800 p-1"
-              >
-                बंद करा
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <div className="font-bold text-xs text-slate-700">पेमेंट नोंदी ({historyModal.payments.length})</div>
-              {historyModal.payments.map((p) => (
-                <div key={p.id} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-slate-900">₹{Number(p.amount)}</span> • {p.paymentMethod}
-                    <div className="text-[10px] text-slate-400">
-                      {new Date(p.createdAt).toLocaleDateString('mr-IN')} • {p.status}
+          ) : (
+            <>
+              <div className="lg:hidden p-3 space-y-3">
+                {filteredInvoices.map((inv) => (
+                  <div key={inv.id} className="p-3.5 rounded-2xl border border-[#EAE3D2] bg-[#FAF6ED]/50 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-extrabold text-sm text-[#123F30]">{inv.customer?.name}</div>
+                        <div className="font-mono text-[11px] text-[#205D48] font-bold">
+                          {inv.invoiceNumber} • {inv.billingMonth}/{inv.billingYear}
+                        </div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(inv.status)}`}>
+                        {inv.status}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
+                      <div>
+                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
+                        <div className="font-bold">{formatCurrencyIN(inv.totalAmount)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
+                        <div className="font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी' : 'Balance'}</div>
+                        <div className="font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setInvoicePreview(inv)}
+                        className="flex-1 py-2 px-3 min-h-[42px] bg-white border border-[#EAE3D2] text-[#123F30] font-extrabold rounded-xl cursor-pointer"
+                      >
+                        {isMarathi ? 'पहा / प्रिंट' : 'View / Print'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) =>
+                            toast.error(e.message)
+                          )
+                        }
+                        className="flex-1 py-2 px-3 min-h-[42px] bg-[#205D48] text-white font-extrabold rounded-xl cursor-pointer"
+                      >
+                        PDF
+                      </button>
                     </div>
                   </div>
-                  {p.status === 'VERIFIED' && <span className="text-[10px] text-emerald-600 font-bold">प्रमाणित ✅</span>}
-                </div>
-              ))}
+                ))}
+              </div>
+
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                    <tr>
+                      <th className="py-3 px-4">{isMarathi ? 'इनव्हॉइस क्र.' : 'Invoice #'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'ग्राहक' : 'Customer'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'कालावधी' : 'Billing Period'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'तारीख / देय' : 'Invoice / Due Date'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'एकूण' : 'Total'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'जमा' : 'Paid'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'बाकी' : 'Balance'}</th>
+                      <th className="py-3 px-4">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                      <th className="py-3 px-4 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5EFE6]">
+                    {filteredInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-[#FAF6ED]/50">
+                        <td className="py-3 px-4 font-mono font-bold text-[#123F30]">{inv.invoiceNumber}</td>
+                        <td className="py-3 px-4 font-extrabold text-[#123F30]">{inv.customer?.name}</td>
+                        <td className="py-3 px-4">{inv.billingMonth}/{inv.billingYear}</td>
+                        <td className="py-3 px-4 text-stone-500">
+                          {formatDateIST(inv.createdAt, isMarathi)} • {formatDateIST(inv.dueDate, isMarathi)}
+                        </td>
+                        <td className="py-3 px-4 font-bold">{formatCurrencyIN(inv.totalAmount)}</td>
+                        <td className="py-3 px-4 font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</td>
+                        <td className="py-3 px-4 font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</td>
+                        <td className="py-3 px-4">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(inv.status)}`}>
+                            {inv.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setInvoicePreview(inv)}
+                              className="p-1.5 bg-[#FAF6ED] border border-[#EAE3D2] text-[#123F30] rounded-lg cursor-pointer"
+                              title={isMarathi ? 'पहा व प्रिंट' : 'View & Print'}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) =>
+                                  toast.error(e.message)
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F0F6F2] text-[#205D48] border border-[#CCE6D8] font-extrabold rounded-lg text-[11px] cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>PDF</span>
+                            </button>
+                            {Number(inv.balanceDue || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRecordModal({
+                                    open: true,
+                                    prefill: {
+                                      customerId: inv.customerId,
+                                      invoiceId: inv.id,
+                                      amount: String(Number(inv.balanceDue)),
+                                      paymentMethod: 'CASH',
+                                      remarks: `${inv.invoiceNumber} पेमेंट`,
+                                    },
+                                  })
+                                }
+                                className="px-2.5 py-1.5 bg-[#205D48] text-white font-extrabold rounded-lg text-[11px] cursor-pointer"
+                              >
+                                {isMarathi ? 'जमा' : 'Pay'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Modals */}
+      <RecordPaymentModal
+        open={recordModal.open}
+        onClose={() => setRecordModal({ open: false, prefill: null })}
+        customers={customers}
+        invoices={invoices}
+        prefill={recordModal.prefill}
+        onSaved={fetchData}
+        isMarathi={isMarathi}
+      />
+
+      <PaymentVerifyActionModal
+        target={verifyTarget.payment}
+        mode={verifyTarget.mode}
+        onClose={() => setVerifyTarget({ payment: null, mode: null })}
+        onCompleted={fetchData}
+        isMarathi={isMarathi}
+      />
+
+      <PaymentReceiptModal
+        payment={receiptPayment}
+        onClose={() => setReceiptPayment(null)}
+        isMarathi={isMarathi}
+      />
+
+      <InvoicePreviewModal
+        invoice={invoicePreview}
+        onClose={() => setInvoicePreview(null)}
+        onCollectPayment={(inv) =>
+          setRecordModal({
+            open: true,
+            prefill: {
+              customerId: inv.customerId,
+              invoiceId: inv.id,
+              amount: String(Number(inv.balanceDue)),
+              paymentMethod: 'CASH',
+              remarks: `${inv.invoiceNumber} पेमेंट`,
+            },
+          })
+        }
+        isMarathi={isMarathi}
+      />
+
+      {/* Uploaded Proof Viewer Modal (Note: Screenshot is informational only, not auto-verified) */}
+      {proofPreviewUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => setProofPreviewUrl(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between text-xs font-extrabold text-[#123F30]">
+              <span>{isMarathi ? 'अपलोड केलेला पेमेंट स्क्रीनशॉट (पडताळणीसाठी)' : 'Uploaded Payment Proof'}</span>
+              <button type="button" onClick={() => setProofPreviewUrl(null)} className="px-2 py-1 rounded-lg bg-stone-100 cursor-pointer">
+                ✕
+              </button>
             </div>
+            <img src={proofPreviewUrl} alt="Payment proof" className="w-full max-h-[65vh] object-contain rounded-2xl bg-stone-50" />
+            <a
+              href={proofPreviewUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 w-full py-2 bg-[#F0F6F2] text-[#205D48] text-xs font-extrabold rounded-xl"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'नवीन टॅबमध्ये उघडा' : 'Open Full Image'}</span>
+            </a>
           </div>
         </div>
       )}

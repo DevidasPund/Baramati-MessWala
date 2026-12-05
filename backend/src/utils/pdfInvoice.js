@@ -148,3 +148,75 @@ export const generateInvoicePDF = (invoice, customer, items = [], settings = {})
     }
   });
 };
+
+export const generatePaymentReceiptPDF = (payment, customer, invoice = null, settings = {}) => {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ margin: 40, size: 'A4' });
+      const buffers = [];
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+
+      const primary = '#205D48';
+      const dark = '#123F30';
+      const muted = '#57534E';
+      const cream = '#FAF6ED';
+
+      doc.rect(0, 0, doc.page.width, 14).fill(primary);
+      doc.fillColor(dark).fontSize(20).font('Helvetica-Bold').text(settings.businessName || 'BARAMATI MESSWALA', 40, 32);
+      doc.fillColor(primary).fontSize(10).font('Helvetica-Bold').text('OFFICIAL PAYMENT RECEIPT', 40, 56);
+      doc.fillColor(muted).fontSize(9).font('Helvetica')
+        .text(settings.address || 'College Corner, Vidyanagari, Baramati', 40, 72)
+        .text(`Phone: ${settings.phone || '+91 9822334455'}`, 40, 84);
+
+      doc.rect(360, 32, 195, 58).fillAndStroke(cream, '#EAE3D2');
+      doc.fillColor(dark).fontSize(9).font('Helvetica-Bold')
+        .text(`Receipt No: ${payment.paymentNumber}`, 370, 40)
+        .text(`Status: ${payment.status}`, 370, 55)
+        .text(`Date (IST): ${new Date(payment.verifiedAt || payment.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`, 370, 70, { width: 175 });
+
+      doc.moveTo(40, 108).lineTo(555, 108).strokeColor('#EAE3D2').stroke();
+
+      doc.rect(40, 122, 515, 76).fillAndStroke('#F0F6F2', '#CCE6D8');
+      doc.fillColor(primary).fontSize(10).font('Helvetica-Bold').text('RECEIVED FROM:', 52, 132);
+      doc.fillColor(dark).fontSize(12).font('Helvetica-Bold').text(customer.name || 'Customer', 52, 148);
+      doc.fillColor(muted).fontSize(9).font('Helvetica')
+        .text(`Customer ID: ${customer.customerCode}   |   Mobile: ${customer.phone}`, 52, 166)
+        .text(`Payment Method: ${payment.paymentMethod}${payment.transactionRef ? `   |   Ref / UTR: ${payment.transactionRef}` : ''}`, 52, 180);
+
+      let y = 218;
+      doc.rect(40, y, 515, 24).fill(dark);
+      doc.fillColor('#FFFFFF').fontSize(10).font('Helvetica-Bold')
+        .text('Payment Particulars', 52, y + 7)
+        .text('Reference', 300, y + 7)
+        .text('Amount', 450, y + 7, { width: 92, align: 'right' });
+
+      y += 24;
+      doc.rect(40, y, 515, 32).fillAndStroke('#FFFFFF', '#EAE3D2');
+      doc.fillColor(dark).fontSize(10).font('Helvetica')
+        .text(payment.notes || 'Mess Subscription / Bill Payment', 52, y + 10, { width: 240 })
+        .text(invoice ? invoice.invoiceNumber : 'Advance / General', 300, y + 10, { width: 140 })
+        .font('Helvetica-Bold')
+        .text(`Rs. ${Number(payment.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 450, y + 10, { width: 92, align: 'right' });
+
+      y += 50;
+      const remaining = invoice ? Number(invoice.balanceDue || 0) : 0;
+      doc.rect(315, y, 240, 74).fillAndStroke(cream, '#EAE3D2');
+      doc.fillColor(dark).fontSize(10).font('Helvetica-Bold')
+        .text('Amount Verified:', 328, y + 14)
+        .text(`Rs. ${Number(payment.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 435, y + 14, { width: 108, align: 'right' });
+      doc.fillColor(muted).fontSize(9).font('Helvetica')
+        .text('Invoice Balance Due:', 328, y + 34)
+        .text(`Rs. ${remaining.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 435, y + 34, { width: 108, align: 'right' })
+        .text('Verified By:', 328, y + 52)
+        .text(payment.verifiedById ? 'Authorized Owner/Admin' : 'System Admin', 435, y + 52, { width: 108, align: 'right' });
+
+      doc.fontSize(8).fillColor(muted).font('Helvetica')
+        .text('This is a computer-generated verified receipt from Baramati MessWala (MessMate).', 40, 748, { align: 'center', width: 515 });
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+};

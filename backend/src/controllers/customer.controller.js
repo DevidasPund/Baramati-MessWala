@@ -12,9 +12,21 @@ import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/
 
 export const getCustomers = async (req, res, next) => {
   try {
-    const { search = '', status, page = 1, limit = 10 } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
+    const {
+      search = '',
+      status,
+      planId,
+      paymentStatus,
+      sortBy = 'newest',
+      page = 1,
+      limit = 10,
+    } = req.query;
+
+    const currentPage = Math.max(1, Number(page) || 1);
+    const take = Math.max(1, Math.min(200, Number(limit) || 10));
+    const skip = (currentPage - 1) * take;
+    const now = new Date();
+    const in7Days = new Date(now.getTime() + 7 * 86400000);
 
     const where = {};
 
@@ -23,45 +35,127 @@ export const getCustomers = async (req, res, next) => {
         where.status = { in: ['ACTIVE', 'APPROVED'] };
       } else if (status === 'INACTIVE') {
         where.status = { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] };
+      } else if (status === 'EXPIRING_SOON') {
+        where.subscriptions = {
+          some: { status: 'ACTIVE', endDate: { gte: now, lte: in7Days } },
+        };
       } else {
         where.status = status;
       }
     }
 
+    if (planId && planId !== 'ALL') {
+      where.subscriptions = {
+        some: { planId, status: { in: ['ACTIVE', 'PAUSED'] } },
+      };
+    }
+
+    if (paymentStatus === 'UNPAID') {
+      where.invoices = {
+        some: { status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] }, balanceDue: { gt: 0 } },
+      };
+    } else if (paymentStatus === 'PAID') {
+      where.invoices = {
+        none: { status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] }, balanceDue: { gt: 0 } },
+      };
+    }
+
     if (search.trim()) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search } },
-        { customerCode: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search.trim(), mode: 'insensitive' } },
+        { phone: { contains: search.trim() } },
+        { customerCode: { contains: search.trim(), mode: 'insensitive' } },
+        { email: { contains: search.trim(), mode: 'insensitive' } },
       ];
     }
 
-    const [total, customers] = await Promise.all([
+    const dbOrderBy =
+      sortBy === 'oldest'
+        ? { createdAt: 'asc' }
+        : sortBy === 'name_asc'
+        ? { name: 'asc' }
+        : { createdAt: 'desc' };
+
+    const requiresMemorySort = sortBy === 'outstanding_desc' || sortBy === 'expiry_asc';
+
+    const customerInclude = {
+      subscriptions: {
+        include: { plan: true },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+      },
+      invoices: {
+        where: {
+          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceDue: { gt: 0 },
+        },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          balanceDue: true,
+          dueDate: true,
+          status: true,
+        },
+      },
+    };
+
+    const [
+      total,
+      rawCustomers,
+      totalCustomers,
+      activeCount,
+      pendingCount,
+      inactiveCount,
+      expiringSubCount,
+    ] = await Promise.all([
       prisma.customer.count({ where }),
       prisma.customer.findMany({
         where,
-        skip,
-        take,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          subscriptions: {
-            where: { status: 'ACTIVE' },
-            include: { plan: true },
-            orderBy: { createdAt: 'desc' },
-            take: 1,
-          },
-        },
+        ...(requiresMemorySort ? {} : { skip, take }),
+        orderBy: dbOrderBy,
+        include: customerInclude,
+      }),
+      prisma.customer.count(),
+      prisma.customer.count({ where: { status: { in: ['ACTIVE', 'APPROVED'] } } }),
+      prisma.customer.count({ where: { status: 'PENDING_APPROVAL' } }),
+      prisma.customer.count({ where: { status: { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] } } }),
+      prisma.subscription.count({
+        where: { status: 'ACTIVE', endDate: { gte: now, lte: in7Days } },
       }),
     ]);
 
+    const enriched = rawCustomers.map((c) => {
+      const pendingBalance = (c.invoices || []).reduce((s, inv) => s + Number(inv.balanceDue || 0), 0);
+      return { ...c, pendingBalance };
+    });
+
+    let finalList = enriched;
+    if (sortBy === 'outstanding_desc') {
+      finalList = [...enriched].sort((a, b) => b.pendingBalance - a.pendingBalance).slice(skip, skip + take);
+    } else if (sortBy === 'expiry_asc') {
+      finalList = [...enriched]
+        .sort((a, b) => {
+          const aEnd = a.subscriptions?.[0]?.endDate ? new Date(a.subscriptions[0].endDate).getTime() : Number.MAX_SAFE_INTEGER;
+          const bEnd = b.subscriptions?.[0]?.endDate ? new Date(b.subscriptions[0].endDate).getTime() : Number.MAX_SAFE_INTEGER;
+          return aEnd - bEnd;
+        })
+        .slice(skip, skip + take);
+    }
+
     return successResponse(res, 'Customers fetched', {
-      customers,
+      customers: finalList,
+      summary: {
+        totalCustomers,
+        activeCustomers: activeCount,
+        pendingApprovals: pendingCount,
+        inactiveCustomers: inactiveCount,
+        expiringSubscriptions: expiringSubCount,
+      },
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: Math.ceil(total / take),
+        page: currentPage,
+        limit: take,
+        totalPages: Math.max(1, Math.ceil(total / take)),
       },
     });
   } catch (error) {
@@ -82,17 +176,26 @@ export const getCustomerById = async (req, res, next) => {
           orderBy: { createdAt: 'desc' },
         },
         attendance: {
-          take: 30,
+          take: 50,
           orderBy: { scanTime: 'desc' },
         },
         invoices: {
           orderBy: { createdAt: 'desc' },
-          include: { items: true },
+          include: { items: true, payments: true },
         },
         payments: {
           orderBy: { createdAt: 'desc' },
+          include: { invoice: { select: { invoiceNumber: true, totalAmount: true, balanceDue: true } } },
         },
         extraMeals: {
+          orderBy: { createdAt: 'desc' },
+        },
+        mealRequests: {
+          take: 30,
+          orderBy: { createdAt: 'desc' },
+        },
+        notifications: {
+          take: 25,
           orderBy: { createdAt: 'desc' },
         },
         complaints: {
@@ -116,15 +219,18 @@ export const getCustomerById = async (req, res, next) => {
 
 export const createCustomer = async (req, res, next) => {
   try {
-    const { 
-      name, 
-      phone, 
-      email, 
-      address, 
-      emergencyContact, 
-      status = 'ACTIVE', 
-      planId, 
-      initialPaymentMethod, 
+    const {
+      name,
+      phone,
+      email,
+      address,
+      emergencyContact,
+      status = 'ACTIVE',
+      planId,
+      subscriptionStartDate,
+      initialPaymentMethod,
+      initialPaymentAmount,
+      advanceDeposit,
       notes,
       initialPin,
       deliveryRoute,
@@ -142,24 +248,31 @@ export const createCustomer = async (req, res, next) => {
     const cleanEmail = (email || `${cleanPhone}@baramatimesswala.com`).toLowerCase().trim();
 
     // Prevent duplicate phone
-    const existingPhone = await prisma.customer.findFirst({ 
-      where: { 
+    const existingPhone = await prisma.customer.findFirst({
+      where: {
         OR: [
           { phone: cleanPhone },
           { phone: { contains: cleanPhone } },
-        ]
-      } 
+        ],
+      },
     });
     if (existingPhone) {
       return errorResponse(res, 'A customer with this phone number already exists.', 409);
     }
 
+    const existingEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existingEmail) {
+      return errorResponse(res, 'An account with this email already exists.', 409);
+    }
+
     // 4-digit PIN setup: Owner specified or defaults to last 4 digits of phone
-    const pinString = (initialPin && /^\d{4}$/.test(String(initialPin).trim()))
-      ? String(initialPin).trim()
-      : cleanPhone.slice(-4);
+    const pinString =
+      initialPin && /^\d{4}$/.test(String(initialPin).trim())
+        ? String(initialPin).trim()
+        : cleanPhone.slice(-4);
 
     const passwordHash = await bcrypt.hash(pinString, 10);
+    const depositNum = Math.max(0, Number(advanceDeposit || 0) || 0);
 
     const result = await executeCustomerCreationWithRetry(async () => {
       return await prisma.$transaction(async (tx) => {
@@ -171,7 +284,7 @@ export const createCustomer = async (req, res, next) => {
             email: cleanEmail,
             passwordHash,
             role: 'CUSTOMER',
-            isActive: true,
+            isActive: status !== 'INACTIVE',
           },
         });
 
@@ -188,85 +301,125 @@ export const createCustomer = async (req, res, next) => {
             qrToken,
             notes: notes?.trim() || null,
             deliveryRoute: deliveryRoute?.trim() || null,
+            advanceBalance: depositNum,
             mustChangePassword: true,
           },
         });
 
-      let subscription = null;
-      let invoice = null;
+        let subscription = null;
+        let invoice = null;
+        const uniqueSuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
 
-      if (planId) {
-        const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
-        if (plan) {
-          const startDate = new Date();
-          const endDate = new Date();
-          endDate.setDate(endDate.getDate() + plan.durationDays);
+        if (planId) {
+          const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
+          if (plan) {
+            const startDate = subscriptionStartDate ? new Date(subscriptionStartDate) : new Date();
+            const safeStart = Number.isNaN(startDate.getTime()) ? new Date() : startDate;
+            const endDate = new Date(safeStart);
+            endDate.setDate(endDate.getDate() + plan.durationDays);
 
-          subscription = await tx.subscription.create({
-            data: {
-              customerId: customer.id,
-              planId: plan.id,
-              startDate,
-              endDate,
-              amount: plan.price,
-              status: 'ACTIVE',
-            },
-          });
+            const planPrice = Number(plan.price);
+            const hasPaid = Boolean(initialPaymentMethod && ['CASH', 'UPI'].includes(initialPaymentMethod));
+            const rawCollected =
+              hasPaid && initialPaymentAmount !== undefined && initialPaymentAmount !== ''
+                ? Math.max(0, Number(initialPaymentAmount) || 0)
+                : hasPaid
+                ? planPrice
+                : 0;
 
-          // Create first invoice
-          const invMonth = startDate.getMonth() + 1;
-          const invYear = startDate.getFullYear();
-          invoice = await tx.invoice.create({
-            data: {
-              invoiceNumber: `INV-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
-              customerId: customer.id,
-              subscriptionId: subscription.id,
-              billingMonth: invMonth,
-              billingYear: invYear,
-              periodStart: startDate,
-              periodEnd: endDate,
-              subscriptionAmount: plan.price,
-              totalAmount: plan.price,
-              paidAmount: initialPaymentMethod ? plan.price : 0.00,
-              balanceDue: initialPaymentMethod ? 0.00 : plan.price,
-              status: initialPaymentMethod ? 'PAID' : 'PENDING',
-              dueDate: new Date(startDate.getTime() + 5 * 24 * 3600 * 1000),
-              items: {
-                create: [
-                  {
-                    description: `${plan.name} (${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()})`,
-                    itemType: 'SUBSCRIPTION',
-                    quantity: 1,
-                    unitPrice: plan.price,
-                    amount: plan.price,
-                    date: startDate,
-                  },
-                ],
-              },
-            },
-          });
+            const appliedToInvoice = Math.min(rawCollected, planPrice);
+            const excessCollected = Math.max(0, rawCollected - appliedToInvoice);
+            const balanceDue = Math.max(0, planPrice - appliedToInvoice);
+            const invStatus = balanceDue <= 0 ? 'PAID' : appliedToInvoice > 0 ? 'PARTIALLY_PAID' : 'PENDING';
 
-          if (initialPaymentMethod) {
-            await tx.payment.create({
+            if (excessCollected > 0) {
+              await tx.customer.update({
+                where: { id: customer.id },
+                data: { advanceBalance: { increment: excessCollected } },
+              });
+            }
+
+            subscription = await tx.subscription.create({
               data: {
-                paymentNumber: `PAY-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
-                invoiceId: invoice.id,
                 customerId: customer.id,
-                amount: plan.price,
-                paymentMethod: initialPaymentMethod,
-                status: 'VERIFIED',
-                verifiedById: req.user.id,
-                verifiedAt: new Date(),
-                notes: 'Initial joining payment recorded by admin',
+                planId: plan.id,
+                startDate: safeStart,
+                endDate,
+                amount: planPrice,
+                paidAmount: appliedToInvoice,
+                status: 'ACTIVE',
               },
             });
+
+            const invMonth = safeStart.getMonth() + 1;
+            const invYear = safeStart.getFullYear();
+            invoice = await tx.invoice.create({
+              data: {
+                invoiceNumber: `INV-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
+                customerId: customer.id,
+                subscriptionId: subscription.id,
+                billingMonth: invMonth,
+                billingYear: invYear,
+                periodStart: safeStart,
+                periodEnd: endDate,
+                subscriptionAmount: planPrice,
+                totalAmount: planPrice,
+                paidAmount: appliedToInvoice,
+                balanceDue,
+                status: invStatus,
+                dueDate: new Date(safeStart.getTime() + 5 * 24 * 3600 * 1000),
+                items: {
+                  create: [
+                    {
+                      description: `${plan.name} (${safeStart.toLocaleDateString()} - ${endDate.toLocaleDateString()})`,
+                      itemType: 'SUBSCRIPTION',
+                      quantity: 1,
+                      unitPrice: planPrice,
+                      amount: planPrice,
+                      date: safeStart,
+                    },
+                  ],
+                },
+              },
+            });
+
+            if (hasPaid && rawCollected > 0) {
+              await tx.payment.create({
+                data: {
+                  paymentNumber: `PAY-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
+                  invoiceId: invoice.id,
+                  customerId: customer.id,
+                  amount: rawCollected,
+                  paymentMethod: initialPaymentMethod,
+                  status: 'VERIFIED',
+                  verifiedById: req.user.id,
+                  verifiedAt: new Date(),
+                  notes: 'Initial joining payment recorded by admin',
+                },
+              });
+            }
           }
         }
-      }
 
-      return { user, customer, subscription, invoice, tempPassword: pinString, customerCode: customer.customerCode };
-    }, { maxWait: 15000, timeout: 35000 });
-  });
+        if (depositNum > 0) {
+          const yr = new Date().getFullYear();
+          await tx.payment.create({
+            data: {
+              paymentNumber: `PAY-${yr}-DEP-${customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
+              customerId: customer.id,
+              amount: depositNum,
+              paymentMethod: initialPaymentMethod && ['CASH', 'UPI'].includes(initialPaymentMethod) ? initialPaymentMethod : 'CASH',
+              status: 'VERIFIED',
+              verifiedById: req.user.id,
+              verifiedAt: new Date(),
+              notes: 'Initial refundable/advance security deposit',
+            },
+          });
+        }
+
+        return { user, customer, subscription, invoice, tempPassword: pinString, customerCode: customer.customerCode };
+      }, { maxWait: 15000, timeout: 35000 });
+    });
 
     await logAudit(req.user.id, 'CREATE_CUSTOMER', 'Customer', result.customer.id, { customerCode: result.customer.customerCode }, req);
 
@@ -289,31 +442,49 @@ export const createCustomer = async (req, res, next) => {
 export const updateCustomer = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, phone, email, address, emergencyContact, status, notes } = req.body;
+    const { name, phone, email, address, emergencyContact, status, notes, deliveryRoute } = req.body;
 
-    const existing = await prisma.customer.findUnique({ where: { id } });
+    const existing = await prisma.customer.findUnique({ where: { id }, include: { user: true } });
     if (!existing) {
       return errorResponse(res, 'Customer not found', 404);
     }
 
+    let normalizedPhone = existing.phone;
     if (phone && phone !== existing.phone) {
-      const duplicate = await prisma.customer.findUnique({ where: { phone } });
+      const tenDigit = sanitizeTenDigitPhone(phone) || phone.trim().replace(/\D/g, '').slice(-10);
+      if (!tenDigit || tenDigit.length !== 10) {
+        return errorResponse(res, 'कृपया वैध १०-अंकी मोबाईल नंबर प्रविष्ट करा.', 400);
+      }
+      normalizedPhone = tenDigit;
+      const duplicate = await prisma.customer.findUnique({ where: { phone: normalizedPhone } });
       if (duplicate && duplicate.id !== id) {
         return errorResponse(res, 'Another customer with this phone number already exists.', 409);
       }
     }
 
-    const updated = await prisma.customer.update({
-      where: { id },
-      data: {
-        ...(name && { name }),
-        ...(phone && { phone }),
-        ...(email && { email }),
-        ...(address && { address }),
-        ...(emergencyContact && { emergencyContact }),
-        ...(status && { status }),
-        ...(notes !== undefined && { notes }),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const cust = await tx.customer.update({
+        where: { id },
+        data: {
+          ...(name && { name: name.trim() }),
+          ...(phone && { phone: normalizedPhone }),
+          ...(email !== undefined && { email: email ? email.trim().toLowerCase() : null }),
+          ...(address !== undefined && { address: address?.trim() || null }),
+          ...(emergencyContact !== undefined && { emergencyContact: emergencyContact?.trim() || null }),
+          ...(deliveryRoute !== undefined && { deliveryRoute: deliveryRoute?.trim() || null }),
+          ...(status && { status }),
+          ...(notes !== undefined && { notes }),
+        },
+      });
+
+      if (status && existing.userId) {
+        const shouldBeActive = ['ACTIVE', 'APPROVED', 'PAUSED'].includes(status);
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: { isActive: shouldBeActive },
+        });
+      }
+      return cust;
     });
 
     await logAudit(req.user.id, 'UPDATE_CUSTOMER', 'Customer', id, req.body, req);
@@ -337,12 +508,34 @@ export const deleteCustomer = async (req, res, next) => {
       return errorResponse(res, 'Customer not found', 404);
     }
 
-    // Deleting the User cascades delete to Customer and related records
-    await prisma.user.delete({ where: { id: customer.userId } });
+    // Soft-deactivate so invoices, payments, attendance, and audit history remain 100% intact
+    const updatedCustomer = await prisma.$transaction(async (tx) => {
+      await tx.subscription.updateMany({
+        where: { customerId: id, status: 'ACTIVE' },
+        data: { status: 'PAUSED', pausedAt: new Date(), notes: 'Deactivated by admin' },
+      });
 
-    await logAudit(req.user.id, 'DELETE_CUSTOMER', 'Customer', id, { customerCode: customer.customerCode }, req);
+      if (customer.userId) {
+        await tx.user.update({
+          where: { id: customer.userId },
+          data: { isActive: false },
+        });
+      }
 
-    return successResponse(res, 'Customer deleted successfully');
+      return await tx.customer.update({
+        where: { id },
+        data: { status: 'INACTIVE' },
+      });
+    });
+
+    await logAudit(req.user.id, 'DEACTIVATE_CUSTOMER', 'Customer', id, {
+      customerCode: customer.customerCode,
+      preservedHistory: true,
+    }, req);
+
+    return successResponse(res, 'Customer deactivated safely with financial and attendance history preserved.', {
+      customer: updatedCustomer,
+    });
   } catch (error) {
     next(error);
   }

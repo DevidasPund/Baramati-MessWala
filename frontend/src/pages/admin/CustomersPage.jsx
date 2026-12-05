@@ -1,321 +1,507 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Users,
+  UserCheck,
+  Clock,
+  UserX,
+  CalendarClock,
   Search,
   Plus,
-  Filter,
+  Download,
+  RefreshCw,
   Eye,
-  Trash2,
+  Edit3,
+  CreditCard,
   Phone,
-  QrCode,
   CheckCircle2,
-  XCircle,
-  PauseCircle,
-  AlertTriangle,
-  ShieldCheck,
-  Clock,
+  MoreVertical,
+  ArrowUpDown,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { downloadProtectedFile } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import { CustomerRegistrationWizard } from '../../components/admin/CustomerRegistrationWizard';
+import {
+  EditCustomerModal,
+  QuickCustomerPaymentModal,
+  RenewSubscriptionModal,
+  DeactivateCustomerModal,
+} from '../../components/admin/CustomerActionModals';
+import { formatDateIST, formatCurrencyIN, getStatusBadgeStyle, getStatusLabel } from '../../components/admin/DashboardSections';
 
 export const CustomersPage = () => {
+  const { isMarathi } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [customers, setCustomers] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [summary, setSummary] = useState({
+    totalCustomers: 0,
+    activeCustomers: 0,
+    pendingApprovals: 0,
+    inactiveCustomers: 0,
+    expiringSubscriptions: 0,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+
+  // Filters & Sorting
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [planFilter, setPlanFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ totalPages: 1, total: 0 });
 
-  // Add Customer Modal State
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [newCustomer, setNewCustomer] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    address: '',
-    emergencyContact: '',
-    planId: '',
-    initialPaymentMethod: 'UPI',
-    status: 'ACTIVE',
-    initialPin: '',
-    deliveryRoute: '',
-  });
+  // Modals
+  const [addModalOpen, setAddModalOpen] = useState(() => searchParams.get('action') === 'new');
+  const [editCustomer, setEditCustomer] = useState(null);
+  const [payCustomer, setPayCustomer] = useState(null);
+  const [renewCustomer, setRenewCustomer] = useState(null);
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
+  const [deactivating, setDeactivating] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState(null);
 
-  // Delete Confirmation State
-  const [deleteModalCustomer, setDeleteModalCustomer] = useState(null);
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setAddModalOpen(true);
+    }
+  }, [searchParams]);
 
-  const fetchCustomers = async () => {
+  const fetchCustomers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/customers', {
-        params: { search, status: statusFilter, page, limit: 10 },
+        params: {
+          search,
+          status: statusFilter,
+          planId: planFilter,
+          paymentStatus: paymentFilter === 'ALL' ? undefined : paymentFilter,
+          sortBy,
+          page,
+          limit: 10,
+        },
       });
       if (res?.data) {
-        setCustomers(res.data.customers);
-        setPagination(res.data.pagination);
+        setCustomers(res.data.customers || []);
+        if (res.data.summary) setSummary(res.data.summary);
+        if (res.data.pagination) setPagination(res.data.pagination);
       }
-    } catch (err) {
-      toast.error('ग्राहक माहिती लोड करण्यात अडचण आली');
+    } catch {
+      toast.error(isMarathi ? 'ग्राहक माहिती लोड करण्यात अडचण आली' : 'Failed to load customers');
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, statusFilter, planFilter, paymentFilter, sortBy, page, isMarathi]);
 
   useEffect(() => {
     fetchCustomers();
-  }, [search, statusFilter, page]);
+  }, [fetchCustomers]);
 
   useEffect(() => {
-    const fetchPlans = async () => {
-      try {
-        const res = await api.get('/subscriptions/plans');
-        if (res?.data?.plans) {
-          setPlans(res.data.plans);
-          if (res.data.plans.length > 0) {
-            setNewCustomer((prev) => ({ ...prev, planId: res.data.plans[0].id }));
-          }
-        }
-      } catch (err) {}
-    };
-    fetchPlans();
+    api
+      .get('/subscriptions/plans')
+      .then((res) => {
+        if (res?.data?.plans) setPlans(res.data.plans);
+      })
+      .catch(() => null);
   }, []);
 
-  const handleCreateCustomer = async (e) => {
-    e.preventDefault();
-    if (!newCustomer.name || !newCustomer.phone) {
-      toast.error('ग्राहकाचे नाव आणि मोबाईल क्रमांक आवश्यक आहे');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await api.post('/customers', newCustomer);
-      toast.success(res.message || 'नवीन ग्राहक यशस्वीरित्या नोंदवला गेला!');
-      setAddModalOpen(false);
-      setNewCustomer({
-        name: '',
-        phone: '',
-        email: '',
-        address: '',
-        emergencyContact: '',
-        planId: plans[0]?.id || '',
-        initialPaymentMethod: 'UPI',
-        status: 'ACTIVE',
-        initialPin: '',
-        deliveryRoute: '',
-      });
-      fetchCustomers();
-    } catch (err) {
-      toast.error(err.message || 'ग्राहक नोंदणी अयशस्वी');
-    } finally {
-      setSubmitting(false);
+  const handleCloseAddModal = () => {
+    setAddModalOpen(false);
+    if (searchParams.get('action')) {
+      setSearchParams({}, { replace: true });
     }
   };
 
-  const handleDeleteCustomer = async () => {
-    if (!deleteModalCustomer) return;
+  const handleExportCustomers = async () => {
+    setExporting(true);
     try {
-      await api.delete(`/customers/${deleteModalCustomer.id}`);
-      toast.success('ग्राहक यशस्वीरित्या हटवण्यात आला');
-      setDeleteModalCustomer(null);
-      fetchCustomers();
+      await downloadProtectedFile('/reports/export/excel?type=customers', 'MessMate_Customers.xlsx');
+      toast.success(isMarathi ? 'ग्राहक यादी डाउनलोड झाली!' : 'Customers exported!');
     } catch (err) {
-      toast.error(err.message || 'ग्राहक हटवता आला नाही');
+      toast.error(err.message || (isMarathi ? 'एक्सपोर्ट अयशस्वी.' : 'Export failed.'));
+    } finally {
+      setExporting(false);
     }
   };
 
   const handleQuickApprove = async (customerId, customerName) => {
     try {
-      await api.put(`/customers/${customerId}/verify-status`, {
-        status: 'ACTIVE',
-      });
-      toast.success(`${customerName || 'ग्राहक'} यशस्वीरीत्या मंजूर करण्यात आला!`);
+      await api.put(`/customers/${customerId}/verify-status`, { status: 'ACTIVE' });
+      toast.success(
+        isMarathi
+          ? `${customerName || 'ग्राहक'} यशस्वीरीत्या मंजूर करण्यात आला!`
+          : `${customerName || 'Customer'} approved!`
+      );
       fetchCustomers();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'मंजूर करताना त्रुटी आली.');
+      toast.error(err.message || (isMarathi ? 'मंजूर करताना त्रुटी आली.' : 'Approval failed.'));
     }
   };
 
-  const renderStatusBadge = (status) => {
-    if (status === 'ACTIVE' || status === 'APPROVED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-          {status === 'APPROVED' ? 'मंजूर / सक्रिय' : 'सक्रिय'}
-        </span>
+  const handleDeactivateConfirm = async () => {
+    if (!deactivateTarget) return;
+    setDeactivating(true);
+    try {
+      await api.delete(`/customers/${deactivateTarget.id}`);
+      toast.success(
+        isMarathi
+          ? 'ग्राहक निष्क्रिय केला गेला (आर्थिक व हजेरी इतिहास सुरक्षित आहे).'
+          : 'Customer deactivated cleanly with history preserved.'
       );
+      setDeactivateTarget(null);
+      fetchCustomers();
+    } catch (err) {
+      toast.error(err.message || (isMarathi ? 'निष्क्रिय करता आले नाही.' : 'Deactivation failed.'));
+    } finally {
+      setDeactivating(false);
     }
-    if (status === 'PENDING_APPROVAL') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-          <Clock className="w-3 h-3 text-amber-700" />
-          मंजुरी प्रलंबित
-        </span>
-      );
-    }
-    if (status === 'PAUSED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700">
-          <PauseCircle className="w-3 h-3 text-amber-600" />
-          स्थगित
-        </span>
-      );
-    }
-    if (status === 'SUSPENDED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700">
-          <AlertTriangle className="w-3 h-3 text-orange-600" />
-          निलंबित
-        </span>
-      );
-    }
-    if (status === 'REJECTED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">
-          <XCircle className="w-3 h-3 text-rose-600" />
-          नाकारलेले
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">
-        <XCircle className="w-3 h-3 text-rose-600" />
-        निष्क्रिय
-      </span>
-    );
   };
+
+  const kpiCards = [
+    {
+      key: 'ALL',
+      label: isMarathi ? 'एकूण ग्राहक' : 'Total Customers',
+      value: summary.totalCustomers,
+      desc: isMarathi ? 'सर्व नोंदणीकृत खाती' : 'All registered accounts',
+      icon: Users,
+      tint: 'bg-white border-[#EAE3D2] text-[#123F30]',
+      iconBg: 'bg-[#F0F6F2] text-[#205D48]',
+    },
+    {
+      key: 'ACTIVE',
+      label: isMarathi ? 'सक्रिय ग्राहक' : 'Active Customers',
+      value: summary.activeCustomers,
+      desc: isMarathi ? 'नियमित जेवण सभासद' : 'Currently active members',
+      icon: UserCheck,
+      tint: 'bg-[#F0F6F2] border-[#CCE6D8] text-[#123F30]',
+      iconBg: 'bg-[#205D48] text-white',
+    },
+    {
+      key: 'PENDING_APPROVAL',
+      label: isMarathi ? 'मंजुरी प्रलंबित' : 'Pending Approvals',
+      value: summary.pendingApprovals,
+      desc: isMarathi ? 'पडताळणी आवश्यक' : 'Awaiting approval',
+      icon: Clock,
+      tint: 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]',
+      iconBg: 'bg-[#FFC94A]/50 text-[#123F30]',
+    },
+    {
+      key: 'INACTIVE',
+      label: isMarathi ? 'निष्क्रिय ग्राहक' : 'Inactive Customers',
+      value: summary.inactiveCustomers,
+      desc: isMarathi ? 'बंद / इतिहास सुरक्षित' : 'Deactivated accounts',
+      icon: UserX,
+      tint: 'bg-stone-50 border-stone-200 text-stone-700',
+      iconBg: 'bg-stone-200 text-stone-700',
+    },
+    {
+      key: 'EXPIRING_SOON',
+      label: isMarathi ? 'संपणारे सबस्क्रिप्शन' : 'Expiring Soon',
+      value: summary.expiringSubscriptions,
+      desc: isMarathi ? 'पुढील ७ दिवसांत संपणार' : 'Expiring within 7 days',
+      icon: CalendarClock,
+      tint: 'bg-[#FFF7ED] border-[#FED7AA] text-[#9A3412]',
+      iconBg: 'bg-[#FDBA74]/45 text-[#9A3412]',
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="space-y-4 sm:space-y-6 font-sans">
+      {/* 1. Header */}
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Users className="w-6 h-6 text-blue-600" />
-            <span>ग्राहक व्यवस्थापन (Customers)</span>
+          <h1 className="text-xl sm:text-2xl font-black text-[#123F30] tracking-tight">
+            {isMarathi ? 'ग्राहक व्यवस्थापन' : 'Customer Management'}
           </h1>
-          <p className="text-xs text-slate-500 font-medium">
-            बारामती मेसवाला • एकूण {pagination.total} नोंदणीकृत मेस सभासद
+          <p className="text-xs sm:text-sm text-stone-500 font-semibold mt-0.5">
+            {isMarathi
+              ? 'सर्व ग्राहकांची माहिती, सबस्क्रिप्शन आणि पेमेंट एकाच ठिकाणी व्यवस्थापित करा.'
+              : 'Manage all customer records, subscriptions, and balances in one place.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-          <Link
-            to="/admin/customer-verification"
-            className="w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer"
           >
-            <ShieldCheck className="w-4 h-4" />
-            <span>ग्राहक पडताळणी / मंजुरी</span>
-          </Link>
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>{isMarathi ? 'नवीन ग्राहक' : 'New Customer'}</span>
+          </button>
 
           <button
-            onClick={() => setAddModalOpen(true)}
-            className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
+            type="button"
+            disabled={exporting}
+            onClick={handleExportCustomers}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50"
           >
-            <Plus className="w-4 h-4" />
-            <span>नवीन ग्राहक जोडा</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{exporting ? '...' : isMarathi ? 'Export Customers' : 'Export Excel'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={fetchCustomers}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white hover:bg-[#F0F6F2] text-[#205D48] border border-[#EAE3D2] rounded-xl cursor-pointer"
+            title={isMarathi ? 'रिफ्रेश करा' : 'Refresh'}
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* Search and Filters */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            placeholder="नाव, मोबाईल किंवा कोडने शोधा..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
-          />
-        </div>
+      {/* 2. 5 Customer KPI Cards (Mobile Carousel -> Desktop 5-col grid) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mobile-cards-scroll admin-kpi-carousel">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon;
+          const active = statusFilter === kpi.key;
+          return (
+            <button
+              key={kpi.key}
+              type="button"
+              onClick={() => {
+                setStatusFilter(kpi.key);
+                setPage(1);
+              }}
+              className={`text-left rounded-2xl border p-3.5 sm:p-4 shadow-xs transition-all flex flex-col justify-between min-h-[118px] cursor-pointer ${
+                kpi.tint
+              } ${active ? 'ring-2 ring-[#205D48] shadow-md' : 'hover:shadow-md'}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-extrabold leading-snug">{kpi.label}</span>
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconBg}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-2">
+                <div className="text-2xl font-black tracking-tight">{kpi.value}</div>
+                <div className="text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-          <select
-            value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 min-h-[40px]"
-          >
-            <option value="ALL">सर्व ग्राहक (All)</option>
-            <option value="PENDING_APPROVAL">मंजुरी प्रलंबित (Pending Approval)</option>
-            <option value="ACTIVE">सक्रिय सभासद (Active)</option>
-            <option value="PAUSED">स्थगित / रजेवर (Paused)</option>
-            <option value="INACTIVE">निष्क्रिय (Inactive)</option>
-          </select>
+      {/* 3. Search, Multi-Filters & Sorting */}
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-4 shadow-xs space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <div className="md:col-span-4 relative">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder={isMarathi ? 'नाव, मोबाईल नंबर किंवा ग्राहक ID ने शोधा...' : 'Search by name, mobile, or Customer ID...'}
+              className="w-full pl-9 pr-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-semibold text-[#123F30] focus:border-[#205D48] outline-hidden"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Customer status filter"
+              className="w-full px-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#123F30]"
+            >
+              <option value="ALL">{isMarathi ? 'सर्व ग्राहक' : 'All Customers'}</option>
+              <option value="ACTIVE">{isMarathi ? 'सक्रिय (Active)' : 'Active'}</option>
+              <option value="PENDING_APPROVAL">{isMarathi ? 'मंजुरी प्रलंबित' : 'Pending Approval'}</option>
+              <option value="EXPIRING_SOON">{isMarathi ? 'लवकरच संपणारे' : 'Expiring Soon'}</option>
+              <option value="PAUSED">{isMarathi ? 'तात्पुरते बंद' : 'Paused'}</option>
+              <option value="INACTIVE">{isMarathi ? 'निष्क्रिय (Inactive)' : 'Inactive'}</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <select
+              value={planFilter}
+              onChange={(e) => {
+                setPlanFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Subscription plan filter"
+              className="w-full px-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#123F30]"
+            >
+              <option value="ALL">{isMarathi ? 'सर्व प्लॅन्स' : 'All Plans'}</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <select
+              value={paymentFilter}
+              onChange={(e) => {
+                setPaymentFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Payment status filter"
+              className="w-full px-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#123F30]"
+            >
+              <option value="ALL">{isMarathi ? 'पेमेंट स्थिती: सर्व' : 'Payment: All'}</option>
+              <option value="UNPAID">{isMarathi ? 'थकबाकी बाकी (Due)' : 'Has Balance Due'}</option>
+              <option value="PAID">{isMarathi ? 'थकबाकी नाही (Paid)' : 'Fully Paid'}</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2 relative">
+            <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Sort customers"
+              className="w-full pl-8 pr-2 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#123F30]"
+            >
+              <option value="newest">{isMarathi ? 'नवीन नोंदणी प्रथम' : 'Recently Registered'}</option>
+              <option value="oldest">{isMarathi ? 'जुनी नोंदणी प्रथम' : 'Oldest First'}</option>
+              <option value="name_asc">{isMarathi ? 'नाव (A-Z)' : 'Alphabetical Name'}</option>
+              <option value="outstanding_desc">{isMarathi ? 'जास्त थकबाकी प्रथम' : 'Highest Outstanding'}</option>
+              <option value="expiry_asc">{isMarathi ? 'लवकर संपणारे प्रथम' : 'Subscription Expiry'}</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Customers Data Table & Mobile Cards */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
+      {/* 4 & 5. Desktop CRM Table & Mobile Responsive Customer Cards */}
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-slate-500 text-xs font-medium">ग्राहक माहिती लोड होत आहे...</div>
-        ) : customers.length > 0 ? (
+          <div className="p-5 space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-16 bg-[#FAF6ED] rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : customers.length === 0 ? (
+          <div className="py-16 text-center space-y-2">
+            <Users className="w-10 h-10 text-stone-300 mx-auto" />
+            <p className="text-sm font-bold text-[#123F30]">
+              {isMarathi ? 'निवडलेल्या निकषांनुसार ग्राहक सापडले नाहीत.' : 'No customers found matching your filters.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('ALL');
+                setPlanFilter('ALL');
+                setPaymentFilter('ALL');
+                setSortBy('newest');
+                setPage(1);
+              }}
+              className="px-4 py-2 text-xs font-extrabold text-[#205D48] bg-[#F0F6F2] rounded-xl cursor-pointer"
+            >
+              {isMarathi ? 'फिल्टर साफ करा' : 'Clear Filters'}
+            </button>
+          </div>
+        ) : (
           <>
-            {/* Mobile Cards Stack (sm:hidden) */}
-            <div className="sm:hidden divide-y divide-slate-100 p-3 space-y-3">
+            {/* Mobile Customer Cards (< lg) */}
+            <div className="lg:hidden p-3 space-y-3">
               {customers.map((c) => {
-                const activeSub = c.subscriptions?.[0];
+                const sub = c.subscriptions?.[0];
+                const subStatus = sub?.status || c.status;
+                const due = Number(c.pendingBalance || 0);
                 return (
-                  <div key={c.id} className="pt-3 first:pt-0 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-slate-900 text-sm">{c.name}</div>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                            {c.customerCode}
-                          </span>
-                          <a href={`tel:${c.phone}`} className="text-xs text-slate-500 font-mono flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-slate-400" />
+                  <div
+                    key={c.id}
+                    className="p-3.5 rounded-2xl border border-[#EAE3D2] bg-[#FAF6ED]/50 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {c.profilePhoto ? (
+                          <img
+                            src={c.profilePhoto}
+                            alt={c.name}
+                            className="w-11 h-11 rounded-xl object-cover border border-[#EAE3D2] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-xl bg-[#205D48] text-[#FFC94A] flex items-center justify-center font-black text-base shrink-0">
+                            {c.name?.charAt(0)?.toUpperCase() || 'G'}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm text-[#123F30] truncate">{c.name}</div>
+                          <div className="text-[11px] font-mono font-bold text-[#205D48]">{c.customerCode}</div>
+                          <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-xs text-stone-600 font-mono mt-0.5">
+                            <Phone className="w-3 h-3" />
                             <span>{c.phone}</span>
                           </a>
                         </div>
                       </div>
 
-                      {renderStatusBadge(c.status)}
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${getStatusBadgeStyle(subStatus)}`}>
+                        {getStatusLabel(subStatus, isMarathi)}
+                      </span>
                     </div>
 
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-500">सबस्क्रिप्शन:</span>
-                        <span className="font-semibold text-slate-800">{activeSub?.plan?.name || 'चालू योजना नाही'}</span>
+                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2] text-xs">
+                      <div>
+                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Plan'}</div>
+                        <div className="font-extrabold text-[#123F30] truncate">{sub?.plan?.name || (isMarathi ? 'प्लॅन नाही' : 'No plan')}</div>
+                        {sub?.endDate && (
+                          <div className="text-[10px] text-stone-500">
+                            {isMarathi ? 'वैध:' : 'Exp:'} {formatDateIST(sub.endDate, isMarathi)}
+                          </div>
+                        )}
                       </div>
-                      {activeSub && (
-                        <div className="flex items-center justify-between text-[10px] text-slate-400">
-                          <span>वैधता:</span>
-                          <span>{new Date(activeSub.endDate).toLocaleDateString('mr-IN')} पर्यंत</span>
+                      <div className="text-right">
+                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी रक्कम' : 'Balance Due'}</div>
+                        <div className={`font-black font-mono text-sm ${due > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
+                          {formatCurrencyIN(due)}
                         </div>
-                      )}
+                      </div>
                     </div>
 
                     {c.status === 'PENDING_APPROVAL' && (
                       <button
+                        type="button"
                         onClick={() => handleQuickApprove(c.id, c.name)}
-                        className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors min-h-[44px]"
+                        className="w-full py-2.5 px-3 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>नोंदणी मंजूर करा (Approve Customer)</span>
+                        <span>{isMarathi ? 'नोंदणी मंजूर करा' : 'Approve Customer'}</span>
                       </button>
                     )}
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="grid grid-cols-4 gap-1.5 pt-0.5">
                       <Link
                         to={`/admin/customers/${c.id}`}
-                        className="flex-1 py-2.5 px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[44px]"
+                        className="col-span-2 py-2 px-2 min-h-[44px] bg-[#F0F6F2] text-[#123F30] border border-[#CCE6D8] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"
                       >
-                        <Eye className="w-4 h-4" />
-                        <span>तपशील व QR कोड</span>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{isMarathi ? 'प्रोफाइल' : 'Profile'}</span>
                       </Link>
                       <button
-                        onClick={() => setDeleteModalCustomer(c)}
-                        className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-                        title="ग्राहक हटवा"
+                        type="button"
+                        onClick={() => setPayCustomer(c)}
+                        className="py-2 px-2 min-h-[44px] bg-[#205D48] text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                        title={isMarathi ? 'पेमेंट जमा' : 'Record Payment'}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>{isMarathi ? 'पे' : 'Pay'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenewCustomer(c)}
+                        className="py-2 px-2 min-h-[44px] bg-[#FFC94A] text-[#123F30] rounded-xl text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                        title={isMarathi ? 'नूतनीकरण' : 'Renew'}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -323,75 +509,155 @@ export const CustomersPage = () => {
               })}
             </div>
 
-            {/* Desktop Table (hidden sm:block) */}
-            <div className="hidden sm:block overflow-x-auto">
+            {/* Desktop CRM Table (lg+) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
                   <tr>
-                    <th className="py-3 px-5">ग्राहक कोड</th>
-                    <th className="py-3 px-5">नाव आणि संपर्क</th>
-                    <th className="py-3 px-5">चालू सबस्क्रिप्शन</th>
-                    <th className="py-3 px-5">स्थिती</th>
-                    <th className="py-3 px-5">नोंदणी तारीख</th>
-                    <th className="py-3 px-5 text-right">कृती</th>
+                    <th className="py-3 px-4">{isMarathi ? 'ग्राहक प्रोफाइल' : 'Customer Profile'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'ग्राहक ID' : 'Customer ID'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'मोबाईल नंबर' : 'Mobile'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Subscription Plan'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'सामील तारीख' : 'Joining Date'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'बाकी रक्कम' : 'Pending Balance'}</th>
+                    <th className="py-3 px-4 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                <tbody className="divide-y divide-[#F5EFE6] text-[#123F30]">
                   {customers.map((c) => {
-                    const activeSub = c.subscriptions?.[0];
+                    const sub = c.subscriptions?.[0];
+                    const subStatus = sub?.status || c.status;
+                    const due = Number(c.pendingBalance || 0);
                     return (
-                      <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3.5 px-5 font-bold font-mono text-blue-700">
-                          {c.customerCode}
-                        </td>
-                        <td className="py-3.5 px-5">
-                          <div className="font-bold text-slate-900">{c.name}</div>
-                          <div className="text-[11px] text-slate-400 font-mono">{c.phone}</div>
-                        </td>
-                        <td className="py-3.5 px-5">
-                          {activeSub ? (
+                      <tr key={c.id} className="hover:bg-[#FAF6ED]/50 transition-colors">
+                        <td className="py-3.5 px-4">
+                          <Link to={`/admin/customers/${c.id}`} className="flex items-center gap-2.5 group">
+                            {c.profilePhoto ? (
+                              <img
+                                src={c.profilePhoto}
+                                alt={c.name}
+                                className="w-9 h-9 rounded-xl object-cover border border-[#EAE3D2] shrink-0"
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-xl bg-[#205D48] text-[#FFC94A] flex items-center justify-center font-black text-xs shrink-0">
+                                {c.name?.charAt(0)?.toUpperCase() || 'G'}
+                              </div>
+                            )}
                             <div>
-                              <span className="font-semibold text-slate-800">{activeSub.plan.name}</span>
-                              <div className="text-[10px] text-slate-400">
-                                वैधता: {new Date(activeSub.endDate).toLocaleDateString('mr-IN')} पर्यंत
+                              <div className="font-extrabold group-hover:text-[#205D48]">{c.name}</div>
+                              {c.deliveryRoute && (
+                                <div className="text-[10px] text-stone-400 font-medium">{c.deliveryRoute}</div>
+                              )}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-[#205D48]">{c.customerCode}</td>
+                        <td className="py-3.5 px-4 font-mono text-stone-700">{c.phone}</td>
+                        <td className="py-3.5 px-4">
+                          {sub ? (
+                            <div>
+                              <div className="font-bold">{sub.plan?.name}</div>
+                              <div className="text-[10px] text-stone-400">
+                                {isMarathi ? 'वैध:' : 'Ends:'} {formatDateIST(sub.endDate, isMarathi)}
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">कोणतीही चालू योजना नाही</span>
+                            <span className="text-stone-400 italic">{isMarathi ? 'प्लॅन नाही' : 'No plan'}</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-5">
-                          {renderStatusBadge(c.status)}
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-col gap-1 items-start">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(c.status)}`}>
+                              {getStatusLabel(c.status, isMarathi)}
+                            </span>
+                            {sub && sub.status !== c.status && (
+                              <span className="text-[10px] font-semibold text-stone-500">
+                                {isMarathi ? 'प्लॅन:' : 'Sub:'} {getStatusLabel(subStatus, isMarathi)}
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="py-3.5 px-5 text-slate-500">
-                          {new Date(c.joiningDate).toLocaleDateString('mr-IN')}
+                        <td className="py-3.5 px-4 text-stone-500 font-medium">
+                          {formatDateIST(c.joiningDate || c.createdAt, isMarathi)}
                         </td>
-                        <td className="py-3.5 px-5 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                        <td className="py-3.5 px-4">
+                          <span className={`font-black font-mono ${due > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
+                            {formatCurrencyIN(due)}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center justify-end gap-1 relative">
                             {c.status === 'PENDING_APPROVAL' && (
                               <button
+                                type="button"
                                 onClick={() => handleQuickApprove(c.id, c.name)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
-                                title="नोंदणी त्वरित मंजूर करा"
+                                className="px-2.5 py-1.5 bg-[#205D48] hover:bg-[#123F30] text-white text-[11px] font-extrabold rounded-lg cursor-pointer"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>मंजूर करा</span>
+                                {isMarathi ? 'मंजूर' : 'Approve'}
                               </button>
                             )}
                             <Link
                               to={`/admin/customers/${c.id}`}
-                              className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              title="संपूर्ण प्रोफाइल आणि QR कोड पहा"
+                              className="p-1.5 bg-[#F0F6F2] text-[#205D48] hover:bg-[#205D48] hover:text-white rounded-lg transition-colors"
+                              title={isMarathi ? 'तपशील पहा' : 'View Details'}
                             >
                               <Eye className="w-4 h-4" />
                             </Link>
                             <button
-                              onClick={() => setDeleteModalCustomer(c)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                              title="ग्राहक हटवा"
+                              type="button"
+                              onClick={() => setEditCustomer(c)}
+                              className="p-1.5 text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer"
+                              title={isMarathi ? 'संपादन' : 'Edit'}
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Edit3 className="w-4 h-4" />
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setPayCustomer(c)}
+                              className="p-1.5 text-[#205D48] hover:bg-[#F0F6F2] rounded-lg cursor-pointer"
+                              title={isMarathi ? 'पेमेंट जमा' : 'Record Payment'}
+                            >
+                              <CreditCard className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRenewCustomer(c)}
+                              className="p-1.5 text-amber-700 hover:bg-amber-50 rounded-lg cursor-pointer"
+                              title={isMarathi ? 'नूतनीकरण' : 'Renew Subscription'}
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOpenMenuId(openMenuId === c.id ? null : c.id)}
+                              className="p-1.5 text-stone-500 hover:bg-stone-100 rounded-lg cursor-pointer"
+                              title={isMarathi ? 'अधिक पर्याय' : 'More Options'}
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+
+                            {openMenuId === c.id && (
+                              <div className="absolute right-0 top-9 z-30 w-44 bg-white rounded-xl border border-[#EAE3D2] shadow-lg py-1 text-left">
+                                <Link
+                                  to={`/admin/customers/${c.id}`}
+                                  onClick={() => setOpenMenuId(null)}
+                                  className="block px-3 py-2 text-xs font-bold text-[#123F30] hover:bg-[#F0F6F2]"
+                                >
+                                  {isMarathi ? 'संपूर्ण प्रोफाइल व QR' : 'Full Profile & QR'}
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setDeactivateTarget(c);
+                                  }}
+                                  className="w-full text-left px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  {isMarathi ? 'ग्राहक निष्क्रिय करा' : 'Deactivate Customer'}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -401,220 +667,78 @@ export const CustomersPage = () => {
               </table>
             </div>
           </>
-        ) : (
-          <div className="text-center py-16 space-y-2">
-            <Users className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-xs font-semibold text-slate-500">शोध निकषानुसार कोणताही ग्राहक आढळला नाही.</p>
-          </div>
         )}
 
-        {/* Pagination Controls */}
+        {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-4 py-3 border-t border-[#F5EFE6] flex items-center justify-between text-xs text-stone-600 font-bold">
             <span>
-              पान {page} / {pagination.totalPages}
+              {isMarathi ? `पान ${page} / ${pagination.totalPages} (${pagination.total} ग्राहक)` : `Page ${page} of ${pagination.totalPages} (${pagination.total})`}
             </span>
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                className="px-3 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 rounded-lg font-semibold"
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-40 cursor-pointer"
               >
-                मागे
+                {isMarathi ? 'मागे' : 'Prev'}
               </button>
               <button
+                type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(page + 1)}
-                className="px-3 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 rounded-lg font-semibold"
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-40 cursor-pointer"
               >
-                पुढे
+                {isMarathi ? 'पुढे' : 'Next'}
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Add Customer Modal */}
-      {addModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">नवीन मेस ग्राहक नोंदणी</h3>
-              <button onClick={() => setAddModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
-            </div>
+      {/* Modals */}
+      <CustomerRegistrationWizard
+        open={addModalOpen}
+        onClose={handleCloseAddModal}
+        plans={plans}
+        onCreated={() => fetchCustomers()}
+        isMarathi={isMarathi}
+      />
 
-            <form onSubmit={handleCreateCustomer} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">ग्राहकाचे नाव *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="उदा. स्वप्नील पाटील"
-                  value={newCustomer.name}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-medium"
-                />
-              </div>
+      <EditCustomerModal
+        customer={editCustomer}
+        open={Boolean(editCustomer)}
+        onClose={() => setEditCustomer(null)}
+        onSaved={fetchCustomers}
+        isMarathi={isMarathi}
+      />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मोबाईल क्रमांक *</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="9822334455"
-                    value={newCustomer.phone}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-mono"
-                  />
-                </div>
+      <QuickCustomerPaymentModal
+        customer={payCustomer}
+        open={Boolean(payCustomer)}
+        onClose={() => setPayCustomer(null)}
+        onSaved={fetchCustomers}
+        isMarathi={isMarathi}
+      />
 
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">ईमेल पत्ता</label>
-                  <input
-                    type="email"
-                    placeholder="swapnil@example.com"
-                    value={newCustomer.email}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-mono"
-                  />
-                </div>
-              </div>
+      <RenewSubscriptionModal
+        customer={renewCustomer}
+        plans={plans}
+        open={Boolean(renewCustomer)}
+        onClose={() => setRenewCustomer(null)}
+        onSaved={fetchCustomers}
+        isMarathi={isMarathi}
+      />
 
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मेस सबस्क्रिप्शन योजना</label>
-                <select
-                  value={newCustomer.planId}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, planId: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold"
-                >
-                  <option value="">कोणतीही योजना नाही (केवळ नोंदणी)</option>
-                  {plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — ₹{Number(p.price).toFixed(0)} ({p.durationDays} दिवस)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {newCustomer.planId && (
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">प्रारंभिक देयक पद्धत</label>
-                  <select
-                    value={newCustomer.initialPaymentMethod}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, initialPaymentMethod: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold"
-                  >
-                    <option value="UPI">UPI द्वारे प्राप्त (Auto-verified)</option>
-                    <option value="CASH">रोख रक्कम प्राप्त (Cash)</option>
-                    <option value="">बाकी / नंतर देणार (Unpaid)</option>
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">स्थानिक पत्ता / रूम / वसतिगृह</label>
-                <input
-                  type="text"
-                  placeholder="उदा. व्ही.पी. कॉलेज हॉस्टेल, रूम १०२"
-                  value={newCustomer.address}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">आणीबाणी संपर्क / पालकांचा फोन</label>
-                <input
-                  type="text"
-                  placeholder="उदा. ९८२२००११२२ (वडील)"
-                  value={newCustomer.emergencyContact}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, emergencyContact: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    सुरुवातीचा ४-अंकी लॉगिन पिन
-                  </label>
-                  <input
-                    type="password"
-                    maxLength={4}
-                    placeholder="उदा. 1234 (ऐच्छिक)"
-                    value={newCustomer.initialPin}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, initialPin: e.target.value.replace(/\D/g, '') })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-mono tracking-widest"
-                  />
-                  <p className="text-[10px] text-slate-500 mt-0.5">रिकामे ठेवल्यास फोनचे शेवटचे ४ अंक राहतील</p>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    डबा वितरण रूट / वसतिगृह
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="उदा. विद्या प्रतिष्ठान / MIDC"
-                    value={newCustomer.deliveryRoute}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, deliveryRoute: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setAddModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700"
-                >
-                  रद्द करा
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
-                >
-                  {submitting ? 'नोंद होत आहे...' : 'ग्राहक जतन करा'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deleteModalCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-1">
-              <h4 className="font-bold text-slate-900 text-base">ग्राहक हटवायचा आहे का?</h4>
-              <p className="text-xs text-slate-500">
-                तुम्हाला खात्री आहे का की <strong>{deleteModalCustomer.name}</strong> ({deleteModalCustomer.customerCode}) कायमचा हटवायचा आहे?
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                onClick={() => setDeleteModalCustomer(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
-              >
-                रद्द करा
-              </button>
-              <button
-                onClick={handleDeleteCustomer}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl"
-              >
-                होय, हटवा
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeactivateCustomerModal
+        customer={deactivateTarget}
+        open={Boolean(deactivateTarget)}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={handleDeactivateConfirm}
+        loading={deactivating}
+        isMarathi={isMarathi}
+      />
     </div>
   );
 };

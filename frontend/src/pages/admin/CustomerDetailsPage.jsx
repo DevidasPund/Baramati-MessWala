@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
-  User,
   Phone,
   Mail,
   MapPin,
@@ -15,62 +14,178 @@ import {
   Receipt,
   IndianRupee,
   Utensils,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
   KeyRound,
   Copy,
   Check,
+  Edit3,
+  PauseCircle,
+  PlayCircle,
+  UserX,
+  CalendarOff,
+  Bell,
+  TrendingUp,
+  Printer,
+  FileText,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import {
+  EditCustomerModal,
+  QuickCustomerPaymentModal,
+  RenewSubscriptionModal,
+  DeactivateCustomerModal,
+} from '../../components/admin/CustomerActionModals';
+import {
+  formatCurrencyIN,
+  formatDateIST,
+  formatTimeIST,
+  getStatusBadgeStyle,
+  getStatusLabel,
+} from '../../components/admin/DashboardSections';
 
 export const CustomerDetailsPage = () => {
   const { id } = useParams();
+  const { isMarathi } = useLanguage();
+
   const [customer, setCustomer] = useState(null);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('attendance');
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [subActionLoading, setSubActionLoading] = useState(false);
   const [pinModal, setPinModal] = useState({ open: false, pin: '', copied: false });
+  const [receiptPayment, setReceiptPayment] = useState(null);
+
+  const fetchCustomer = useCallback(async () => {
+    try {
+      const [custRes, planRes] = await Promise.all([
+        api.get(`/customers/${id}`),
+        api.get('/subscriptions/plans').catch(() => ({ data: { plans: [] } })),
+      ]);
+      if (custRes?.data?.customer) setCustomer(custRes.data.customer);
+      if (planRes?.data?.plans) setPlans(planRes.data.plans);
+    } catch {
+      toast.error(isMarathi ? 'ग्राहक तपशील लोड करण्यात अडचण आली' : 'Failed to load customer details');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, isMarathi]);
+
+  useEffect(() => {
+    fetchCustomer();
+  }, [fetchCustomer]);
+
+  const activeSub = customer?.subscriptions?.find((s) => s.status === 'ACTIVE');
+  const pausedSub = customer?.subscriptions?.find((s) => s.status === 'PAUSED');
+  const latestSub = activeSub || pausedSub || customer?.subscriptions?.[0];
+
+  const totalPendingBalance = useMemo(
+    () =>
+      (customer?.invoices || []).reduce(
+        (sum, inv) => sum + (inv.status !== 'PAID' ? Number(inv.balanceDue || 0) : 0),
+        0
+      ),
+    [customer]
+  );
+
+  // Unified customer activity timeline in IST
+  const activityTimeline = useMemo(() => {
+    if (!customer) return [];
+    const events = [
+      ...(customer.attendance || []).map((a) => ({
+        id: `att-${a.id}`,
+        title: `${isMarathi ? 'हजेरी' : 'Attendance'} (${a.mealType})`,
+        detail: a.method,
+        ts: a.scanTime || a.createdAt,
+      })),
+      ...(customer.payments || []).map((p) => ({
+        id: `pay-${p.id}`,
+        title: `${isMarathi ? 'पेमेंट' : 'Payment'} ${formatCurrencyIN(p.amount)} (${p.status})`,
+        detail: `${p.paymentNumber} • ${p.paymentMethod}`,
+        ts: p.verifiedAt || p.createdAt,
+      })),
+      ...(customer.invoices || []).map((inv) => ({
+        id: `inv-${inv.id}`,
+        title: `${isMarathi ? 'इनव्हॉइस' : 'Invoice'} ${inv.invoiceNumber}`,
+        detail: `${formatCurrencyIN(inv.totalAmount)} (${inv.status})`,
+        ts: inv.createdAt,
+      })),
+      ...(customer.mealRequests || []).map((mr) => ({
+        id: `mr-${mr.id}`,
+        title: `${mr.requestType} (${mr.status})`,
+        detail: mr.reason || '',
+        ts: mr.createdAt,
+      })),
+    ];
+    return events
+      .filter((e) => e.ts)
+      .sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
+      .slice(0, 20);
+  }, [customer, isMarathi]);
 
   const handleResetPin = async () => {
-    if (!window.confirm(`${customer?.name} चा पासवर्ड/पिन रीसेट करायचा आहे का? नवीन तात्पुरता ६-अंकी पिन तयार होईल.`)) return;
+    if (!window.confirm(isMarathi ? `${customer?.name} चा पिन रीसेट करायचा का?` : `Reset login PIN for ${customer?.name}?`)) return;
     try {
       const res = await api.post(`/admin/customers/${id}/reset-pin`);
       if (res?.data?.temporaryPin) {
         setPinModal({ open: true, pin: res.data.temporaryPin, copied: false });
-        toast.success('नवीन तात्पुरता पिन तयार केला!');
+        toast.success(isMarathi ? 'नवीन तात्पुरता पिन तयार केला!' : 'Temporary PIN created!');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'पिन रीसेट करताना त्रुटी आली');
+      toast.error(err.message || (isMarathi ? 'पिन रीसेट अयशस्वी.' : 'PIN reset failed.'));
     }
   };
 
-  const fetchCustomer = async () => {
+  const handlePauseOrResume = async (sub, action) => {
+    if (!sub) return;
+    setSubActionLoading(true);
     try {
-      const res = await api.get(`/customers/${id}`);
-      if (res?.data?.customer) {
-        setCustomer(res.data.customer);
-      }
-    } catch (err) {
-      toast.error('ग्राहक तपशील लोड करण्यात अडचण आली');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchCustomer();
-  }, [id]);
-
-  const handleRegenerateQr = async () => {
-    if (!window.confirm('QR टोकन पुन्हा तयार करायचे आहे का? जुना QR कोड तात्काळ अकार्यक्षम होईल.')) return;
-    try {
-      const res = await api.post(`/customers/${id}/regenerate-qr`);
-      toast.success(res.message || 'नवीन QR कोड तयार केला!');
+      await api.put(`/subscriptions/${sub.id}/${action}`, { notes: `Admin ${action}` });
+      toast.success(
+        action === 'pause'
+          ? (isMarathi ? 'सबस्क्रिप्शन पॉज केले गेले!' : 'Subscription paused!')
+          : (isMarathi ? 'सबस्क्रिप्शन पुन्हा सुरू झाले!' : 'Subscription resumed!')
+      );
       fetchCustomer();
     } catch (err) {
-      toast.error('QR कोड पुन्हा तयार करता आला नाही');
+      toast.error(err.message || 'Action failed');
+    } finally {
+      setSubActionLoading(false);
+    }
+  };
+
+  const handleDeactivateConfirm = async () => {
+    setSubActionLoading(true);
+    try {
+      await api.delete(`/customers/${id}`);
+      toast.success(
+        isMarathi
+          ? 'ग्राहक निष्क्रिय केला गेला (आर्थिक व हजेरी इतिहास सुरक्षित आहे).'
+          : 'Customer deactivated cleanly with history preserved.'
+      );
+      setDeactivateOpen(false);
+      fetchCustomer();
+    } catch (err) {
+      toast.error(err.message || 'Deactivation failed');
+    } finally {
+      setSubActionLoading(false);
+    }
+  };
+
+  const handleRegenerateQr = async () => {
+    if (!window.confirm(isMarathi ? 'नवीन QR टोकन तयार करायचे का?' : 'Regenerate QR token? Old QR will stop working.')) return;
+    try {
+      await api.post(`/customers/${id}/regenerate-qr`);
+      toast.success(isMarathi ? 'नवीन QR कोड तयार केला!' : 'QR regenerated!');
+      fetchCustomer();
+    } catch {
+      toast.error(isMarathi ? 'QR बदलता आला नाही' : 'Failed to regenerate QR');
     }
   };
 
@@ -85,176 +200,247 @@ export const CustomerDetailsPage = () => {
       canvas.width = img.width;
       canvas.height = img.height;
       ctx.drawImage(img, 0, 0);
-      const pngFile = canvas.toDataURL('image/png');
-      const downloadLink = document.createElement('a');
-      downloadLink.download = `${customer.customerCode}_QR.png`;
-      downloadLink.href = pngFile;
-      downloadLink.click();
+      const a = document.createElement('a');
+      a.download = `${customer.customerCode}_QR.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
     };
     img.src = 'data:image/svg+xml;base64,' + btoa(svgData);
   };
 
   if (loading || !customer) {
-    return <div className="p-8 text-center text-xs text-slate-500 font-medium">ग्राहक तपशील लोड होत आहे...</div>;
+    return <div className="p-8 text-center text-xs text-stone-500 font-semibold">{isMarathi ? 'ग्राहक तपशील लोड होत आहे...' : 'Loading customer profile...'}</div>;
   }
 
-  const activeSub = customer.subscriptions?.find((s) => s.status === 'ACTIVE');
+  const tabs = [
+    { id: 'attendance', label: `${isMarathi ? 'हजेरी' : 'Attendance'} (${customer.attendance?.length || 0})`, icon: Clock },
+    { id: 'billing', label: `${isMarathi ? 'बिले व पेमेंट' : 'Billing & Payments'} (${(customer.invoices?.length || 0) + (customer.payments?.length || 0)})`, icon: Receipt },
+    { id: 'skips', label: `${isMarathi ? 'सुट्टी विनंत्या' : 'Meal Skips'} (${customer.mealRequests?.length || 0})`, icon: CalendarOff },
+    { id: 'extraMeals', label: `${isMarathi ? 'अतिरिक्त जेवण' : 'Extra Meals'} (${customer.extraMeals?.length || 0})`, icon: Utensils },
+    { id: 'timeline', label: `${isMarathi ? 'घडामोडी' : 'Timeline'}`, icon: TrendingUp },
+    { id: 'notifications', label: `${isMarathi ? 'सूचना' : 'Notifications'} (${customer.notifications?.length || 0})`, icon: Bell },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Back button & Title */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 font-sans">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/admin/customers"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200"
+          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#123F30] bg-white px-3.5 py-2 min-h-[40px] rounded-xl border border-[#EAE3D2] hover:border-[#205D48]"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>ग्राहकांच्या यादीकडे परत जा</span>
+          <ArrowLeft className="w-4 h-4" />
+          <span>{isMarathi ? 'ग्राहक यादीकडे जा' : 'Back to Customers'}</span>
         </Link>
-        <span className="text-xs font-mono font-bold text-slate-400">ID: {customer.id}</span>
-      </div>
 
-      {/* Top Profile & QR Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Customer Info */}
-        <div className="lg:col-span-8 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6">
-          <div className="flex items-start justify-between pb-6 border-b border-slate-100">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md">
-                {customer.name.charAt(0)}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-2xl font-black text-slate-900">{customer.name}</h2>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    customer.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                  }`}>
-                    {customer.status === 'ACTIVE' ? 'सक्रिय सभासद' : 'निष्क्रिय'}
-                  </span>
-                </div>
-                <p className="text-xs font-mono font-bold text-blue-600 mt-0.5">{customer.customerCode}</p>
-              </div>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-white hover:bg-[#FAF6ED] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            <span>{isMarathi ? 'संपादित करा' : 'Edit'}</span>
+          </button>
 
+          <button
+            type="button"
+            onClick={() => setPayOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl cursor-pointer"
+          >
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>{isMarathi ? 'पेमेंट जमा करा' : 'Record Payment'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRenewOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] bg-[#FFC94A] hover:bg-[#f6be39] text-[#123F30] text-xs font-black rounded-xl cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>{isMarathi ? 'नूतनीकरण' : 'Renew Plan'}</span>
+          </button>
+
+          {activeSub && (
             <button
-              onClick={handleResetPin}
-              className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-[#D70D2E] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors border border-rose-200 shadow-xs cursor-pointer shrink-0"
+              type="button"
+              disabled={subActionLoading}
+              onClick={() => handlePauseOrResume(activeSub, 'pause')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-extrabold rounded-xl cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>पिन रीसेट करा</span>
+              <PauseCircle className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'पॉज' : 'Pause'}</span>
             </button>
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl">
-              <Phone className="w-4 h-4 text-slate-400" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">मोबाईल क्रमांक</span>
-                <span className="font-bold text-slate-800 font-mono">{customer.phone}</span>
-              </div>
-            </div>
+          {pausedSub && !activeSub && (
+            <button
+              type="button"
+              disabled={subActionLoading}
+              onClick={() => handlePauseOrResume(pausedSub, 'resume')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-emerald-50 hover:bg-emerald-100 text-[#205D48] border border-emerald-200 text-xs font-extrabold rounded-xl cursor-pointer"
+            >
+              <PlayCircle className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'सुरू करा' : 'Resume'}</span>
+            </button>
+          )}
 
-            <div className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl">
-              <Mail className="w-4 h-4 text-slate-400" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">ईमेल पत्ता</span>
-                <span className="font-bold text-slate-800 truncate font-mono">{customer.email || 'उपलब्ध नाही'}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl">
-              <Calendar className="w-4 h-4 text-slate-400" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">नोंदणी तारीख</span>
-                <span className="font-bold text-slate-800">{new Date(customer.joiningDate).toLocaleDateString('mr-IN')}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl">
-              <Phone className="w-4 h-4 text-slate-400" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">आणीबाणी संपर्क</span>
-                <span className="font-bold text-slate-800 font-mono">{customer.emergencyContact || 'नोंद नाही'}</span>
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 flex items-start gap-2.5 p-3 bg-slate-50 rounded-xl">
-              <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">स्थानिक पत्ता / वसतिगृह</span>
-                <span className="font-bold text-slate-800">{customer.address || 'अहिल्यानगर / बारामती'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Active Subscription Banner */}
-          {activeSub ? (
-            <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">सक्रिय मेस सबस्क्रिप्शन</span>
-                <h4 className="text-sm font-bold text-emerald-950 mt-0.5">{activeSub.plan.name}</h4>
-                <p className="text-[11px] text-emerald-700">
-                  वैधता: {new Date(activeSub.startDate).toLocaleDateString('mr-IN')} ते {new Date(activeSub.endDate).toLocaleDateString('mr-IN')}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-lg font-black text-emerald-900">₹{Number(activeSub.amount).toLocaleString('en-IN')}</span>
-                <span className="text-[10px] font-semibold text-emerald-700 block">जेवण: दुपार + रात्र</span>
-              </div>
-            </div>
-          ) : (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold text-amber-900">कोणतेही सक्रिय सबस्क्रिप्शन नाही</h4>
-                <p className="text-[10px] text-amber-700">QR हजेरी सुरू करण्यासाठी या ग्राहकाला नवीन योजना जोडा.</p>
-              </div>
-              <Link
-                to="/admin/subscriptions"
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg"
-              >
-                योजना जोडा
-              </Link>
-            </div>
+          {customer.status !== 'INACTIVE' && (
+            <button
+              type="button"
+              onClick={() => setDeactivateOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold rounded-xl cursor-pointer"
+            >
+              <UserX className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'निष्क्रिय करा' : 'Deactivate'}</span>
+            </button>
           )}
         </div>
+      </div>
 
-        {/* Right: Personal QR Code Card */}
-        <div className="lg:col-span-4 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-4 text-center flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-blue-600 mb-2">
-              <QrCode className="w-4 h-4" />
-              <span>वैयक्तिक डायनिंग QR कोड</span>
+      {/* Sections A & B: Personal Information + Subscription + QR Pass */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 bg-white rounded-3xl p-5 sm:p-6 border border-[#EAE3D2] shadow-xs space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#F5EFE6]">
+            <div className="flex items-center gap-3.5">
+              {customer.profilePhoto ? (
+                <img src={customer.profilePhoto} alt={customer.name} className="w-16 h-16 rounded-2xl object-cover border border-[#EAE3D2]" />
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-[#205D48] text-[#FFC94A] flex items-center justify-center text-2xl font-black">
+                  {customer.name?.charAt(0)?.toUpperCase() || 'G'}
+                </div>
+              )}
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-xl sm:text-2xl font-black text-[#123F30]">{customer.name}</h2>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(customer.status)}`}>
+                    {getStatusLabel(customer.status, isMarathi)}
+                  </span>
+                </div>
+                <p className="text-xs font-mono font-bold text-[#205D48] mt-0.5">{customer.customerCode}</p>
+              </div>
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">हजेरी स्कॅनर कोड</h3>
-            <p className="text-[11px] text-slate-400">मेस काऊंटरवर स्कॅन करण्यासाठी</p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetPin}
+                className="px-3 py-2 min-h-[40px] bg-[#FAF6ED] hover:bg-rose-50 text-rose-700 text-xs font-extrabold rounded-xl flex items-center gap-1.5 border border-[#EAE3D2] cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{isMarathi ? 'पिन रीसेट' : 'Reset PIN'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center mx-auto">
-            <QRCodeSVG
-              id="customer-qr-code"
-              value={customer.qrToken}
-              size={160}
-              level="H"
-              includeMargin={true}
-            />
+          {/* Financial Snapshots */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-[#FFF7ED] border border-[#FED7AA]">
+              <div className="text-[10px] font-extrabold text-[#9A3412]">{isMarathi ? 'बाकी बिल रक्कम' : 'Balance Due'}</div>
+              <div className="text-lg font-black text-[#9A3412]">{formatCurrencyIN(totalPendingBalance)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[#F0F6F2] border border-[#CCE6D8]">
+              <div className="text-[10px] font-extrabold text-[#205D48]">{isMarathi ? 'अगाऊ जमा (Advance)' : 'Advance Balance'}</div>
+              <div className="text-lg font-black text-[#123F30]">{formatCurrencyIN(customer.advanceBalance || 0)}</div>
+            </div>
+            <div className="col-span-2 sm:col-span-1 p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+              <div className="text-[10px] font-extrabold text-stone-500">{isMarathi ? 'सामील तारीख' : 'Joined On'}</div>
+              <div className="text-sm font-black text-[#123F30] mt-0.5">{formatDateIST(customer.joiningDate || customer.createdAt, isMarathi)}</div>
+            </div>
           </div>
 
-          <div className="text-[10px] font-mono text-slate-400 truncate px-2">
-            टोकन: {customer.qrToken.slice(0, 16)}...
+          {/* Personal Info Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="flex items-center gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
+              <Phone className="w-4 h-4 text-[#205D48]" />
+              <div>
+                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'मोबाईल' : 'Mobile'}</span>
+                <span className="font-bold font-mono text-[#123F30]">{customer.phone}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
+              <Mail className="w-4 h-4 text-[#205D48]" />
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'ईमेल' : 'Email'}</span>
+                <span className="font-bold font-mono text-[#123F30] truncate block">{customer.email || '-'}</span>
+              </div>
+            </div>
+            <div className="sm:col-span-2 flex items-start gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
+              <MapPin className="w-4 h-4 text-[#205D48] shrink-0 mt-0.5" />
+              <div>
+                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'पत्ता व डबा रूट' : 'Address & Delivery Route'}</span>
+                <span className="font-bold text-[#123F30]">
+                  {customer.address || '-'} {customer.deliveryRoute ? `• ${customer.deliveryRoute}` : ''}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center justify-center gap-2 pt-2 border-t border-slate-100">
+          {/* Section B: Subscription Info */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
+              {isMarathi ? 'सबस्क्रिप्शन माहिती' : 'Subscription Information'}
+            </h3>
+            {latestSub ? (
+              <div className="p-4 bg-[#F0F6F2] border border-[#CCE6D8] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-sm font-black text-[#123F30]">{latestSub.plan?.name}</h4>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(latestSub.status)}`}>
+                      {getStatusLabel(latestSub.status, isMarathi)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#205D48] font-semibold mt-0.5">
+                    {formatDateIST(latestSub.startDate, isMarathi)} – {formatDateIST(latestSub.endDate, isMarathi)} • {(latestSub.plan?.includedMeals || ['LUNCH', 'DINNER']).join(' + ')}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <span className="text-lg font-black text-[#123F30]">{formatCurrencyIN(latestSub.amount)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 bg-[#FFFBEB] border border-[#FDE68A] rounded-2xl flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#78350F]">{isMarathi ? 'सक्रिय सबस्क्रिप्शन नाही' : 'No active subscription'}</span>
+                <button
+                  type="button"
+                  onClick={() => setRenewOpen(true)}
+                  className="px-3 py-1.5 bg-[#205D48] text-white text-xs font-extrabold rounded-xl cursor-pointer"
+                >
+                  {isMarathi ? 'प्लॅन जोडा' : 'Assign Plan'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: QR Pass Card */}
+        <div className="lg:col-span-4 bg-white rounded-3xl p-5 sm:p-6 border border-[#EAE3D2] shadow-xs flex flex-col justify-between text-center space-y-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#205D48] bg-[#F0F6F2] px-3 py-1 rounded-full">
+              <QrCode className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'डायनिंग QR पास' : 'Dining QR Pass'}</span>
+            </div>
+            <h3 className="font-extrabold text-[#123F30] text-sm mt-2">{isMarathi ? 'काऊंटर हजेरी कोड' : 'Counter Scan Code'}</h3>
+          </div>
+
+          <div className="p-4 bg-[#FAF6ED] border border-[#EAE3D2] rounded-2xl mx-auto">
+            <QRCodeSVG id="customer-qr-code" value={customer.qrToken} size={156} level="H" includeMargin />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2 border-t border-[#F5EFE6]">
             <button
+              type="button"
               onClick={handleDownloadQr}
-              className="flex-1 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>QR डाउनलोड करा</span>
+              <span>{isMarathi ? 'QR डाउनलोड' : 'Download QR'}</span>
             </button>
             <button
+              type="button"
               onClick={handleRegenerateQr}
-              title="नवीन QR टोकन तयार करा"
-              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              title={isMarathi ? 'नवीन QR टोकन' : 'Regenerate QR'}
+              className="min-w-[42px] min-h-[42px] flex items-center justify-center bg-[#FAF6ED] border border-[#EAE3D2] text-[#123F30] rounded-xl cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -262,26 +448,19 @@ export const CustomerDetailsPage = () => {
         </div>
       </div>
 
-      {/* Tabs Section: Attendance, Invoices, Payments, Extra Meals */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-        {/* Tab Headers */}
-        <div className="flex items-center border-b border-slate-200 px-6 overflow-x-auto">
-          {[
-            { id: 'attendance', label: `दैनिक हजेरी (${customer.attendance?.length || 0})`, icon: Clock },
-            { id: 'invoices', label: `मासिक बिले (${customer.invoices?.length || 0})`, icon: Receipt },
-            { id: 'payments', label: `पेमेंट इतिहास (${customer.payments?.length || 0})`, icon: IndianRupee },
-            { id: 'extraMeals', label: `अतिरिक्त जेवणे (${customer.extraMeals?.length || 0})`, icon: Utensils },
-          ].map((tab) => {
+      {/* Sections C–H Tabs */}
+      <div className="bg-white rounded-3xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+        <div className="flex items-center border-b border-[#EAE3D2] px-3 sm:px-5 overflow-x-auto">
+          {tabs.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+            const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-4 px-4 font-bold text-xs flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
-                  isActive
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                className={`py-3.5 px-3 sm:px-4 font-extrabold text-xs flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  active ? 'border-[#205D48] text-[#205D48]' : 'border-transparent text-stone-500 hover:text-[#123F30]'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -291,223 +470,278 @@ export const CustomerDetailsPage = () => {
           })}
         </div>
 
-        {/* Tab Body */}
-        <div className="p-6">
-          {/* Attendance History Tab */}
+        <div className="p-4 sm:p-6">
+          {/* C. Attendance History */}
           {activeTab === 'attendance' && (
-            <div className="space-y-4">
-              {customer.attendance?.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-4">तारीख</th>
-                        <th className="py-2.5 px-4">जेवणाची वेळ</th>
-                        <th className="py-2.5 px-4">स्कॅन वेळ</th>
-                        <th className="py-2.5 px-4">पद्धत</th>
-                        <th className="py-2.5 px-4">स्थिती</th>
+            customer.attendance?.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                    <tr>
+                      <th className="py-2.5 px-3">{isMarathi ? 'तारीख' : 'Date'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'जेवण' : 'Meal'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'स्कॅन वेळ (IST)' : 'Scan Time (IST)'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'पद्धत' : 'Method'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5EFE6]">
+                    {customer.attendance.map((a) => (
+                      <tr key={a.id}>
+                        <td className="py-2.5 px-3 font-bold">{a.date}</td>
+                        <td className="py-2.5 px-3 font-bold text-[#205D48]">{a.mealType}</td>
+                        <td className="py-2.5 px-3 font-mono">{formatTimeIST(a.scanTime, isMarathi)}</td>
+                        <td className="py-2.5 px-3 text-stone-500">{a.method}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                      {customer.attendance.map((a) => (
-                        <tr key={a.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4 font-bold text-slate-900">{a.date}</td>
-                          <td className="py-2.5 px-4">
-                            <span className="font-bold text-blue-700">
-                              {a.mealType === 'LUNCH' ? 'दुपारचे जेवण' : a.mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 font-mono">{new Date(a.scanTime).toLocaleTimeString('mr-IN')}</td>
-                          <td className="py-2.5 px-4 text-slate-500">{a.method === 'CUSTOMER_QR' ? 'काउंटर स्कॅन' : 'मॅन्युअल नोंद'}</td>
-                          <td className="py-2.5 px-4">
-                            <span className="text-emerald-600 font-bold">✓ नोंद झाली</span>
-                          </td>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-xs text-stone-500 text-center py-8">{isMarathi ? 'अद्याप हजेरी नोंद नाही.' : 'No attendance records yet.'}</p>
+            )
+          )}
+
+          {/* D. Billing & Payment History */}
+          {activeTab === 'billing' && (
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-xs font-black text-[#123F30] uppercase tracking-wider mb-2">
+                  {isMarathi ? 'मासिक बिले / इनव्हॉइस' : 'Invoices'} ({customer.invoices?.length || 0})
+                </h4>
+                {customer.invoices?.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                        <tr>
+                          <th className="py-2.5 px-3">Invoice #</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'महिना' : 'Period'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'एकूण' : 'Total'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'बाकी' : 'Balance'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                          <th className="py-2.5 px-3 text-right">PDF</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-8">अद्याप कोणतीही हजेरी नोंद नाही.</p>
-              )}
+                      </thead>
+                      <tbody className="divide-y divide-[#F5EFE6]">
+                        {customer.invoices.map((inv) => (
+                          <tr key={inv.id}>
+                            <td className="py-2.5 px-3 font-mono font-bold">{inv.invoiceNumber}</td>
+                            <td className="py-2.5 px-3">{inv.billingMonth}/{inv.billingYear}</td>
+                            <td className="py-2.5 px-3 font-bold">{formatCurrencyIN(inv.totalAmount)}</td>
+                            <td className="py-2.5 px-3 font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(inv.status)}`}>
+                                {inv.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
+                                className="inline-flex items-center gap-1 text-[#205D48] font-extrabold hover:underline cursor-pointer"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>PDF</span>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-stone-500">{isMarathi ? 'कोणतेही बिल नाही.' : 'No invoices yet.'}</p>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-xs font-black text-[#123F30] uppercase tracking-wider mb-2">
+                  {isMarathi ? 'पेमेंट व्यवहार इतिहास' : 'Payments History'} ({customer.payments?.length || 0})
+                </h4>
+                {customer.payments?.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                        <tr>
+                          <th className="py-2.5 px-3">{isMarathi ? 'पावती क्र.' : 'Receipt #'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'दिनांक (IST)' : 'Date (IST)'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'रक्कम' : 'Amount'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'पद्धत' : 'Method'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'UTR / संदर्भ' : 'Ref / UTR'}</th>
+                          <th className="py-2.5 px-3">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                          <th className="py-2.5 px-3 text-right">{isMarathi ? 'पावती' : 'Receipt'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F5EFE6]">
+                        {customer.payments.map((p) => (
+                          <tr key={p.id}>
+                            <td className="py-2.5 px-3 font-mono font-bold text-[#123F30]">{p.paymentNumber}</td>
+                            <td className="py-2.5 px-3">{formatDateIST(p.verifiedAt || p.createdAt, isMarathi)}</td>
+                            <td className="py-2.5 px-3 font-black text-[#205D48]">{formatCurrencyIN(p.amount)}</td>
+                            <td className="py-2.5 px-3 font-bold">{p.paymentMethod}</td>
+                            <td className="py-2.5 px-3 font-mono text-stone-500">{p.transactionRef || '—'}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(p.status)}`}>
+                                {getStatusLabel(p.status, isMarathi)}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              {p.status === 'VERIFIED' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadProtectedFile(`/payments/${p.id}/receipt/pdf`, `Receipt_${p.paymentNumber}.pdf`).catch((e) => toast.error(e.message))}
+                                  className="inline-flex items-center gap-1 text-[#205D48] font-extrabold hover:underline cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  <span>{isMarathi ? 'पावती PDF' : 'Receipt'}</span>
+                                </button>
+                              ) : (
+                                <span className="text-[10px] text-stone-400">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-stone-500">{isMarathi ? 'अद्याप पेमेंट नोंद नाही.' : 'No payment records yet.'}</p>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Invoices Tab */}
-          {activeTab === 'invoices' && (
-            <div className="space-y-4">
-              {customer.invoices?.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-4">इनव्हॉइस क्र.</th>
-                        <th className="py-2.5 px-4">महिना / वर्ष</th>
-                        <th className="py-2.5 px-4">एकूण रक्कम</th>
-                        <th className="py-2.5 px-4">बाकी रक्कम</th>
-                        <th className="py-2.5 px-4">स्थिती</th>
-                        <th className="py-2.5 px-4 text-right">PDF डाउनलोड</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                      {customer.invoices.map((inv) => (
-                        <tr key={inv.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4 font-bold font-mono text-slate-900">{inv.invoiceNumber}</td>
-                          <td className="py-2.5 px-4">{inv.billingMonth}/{inv.billingYear}</td>
-                          <td className="py-2.5 px-4 font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4 font-bold text-rose-600">₹{Number(inv.balanceDue).toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              inv.status === 'PAID' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                            }`}>
-                              {inv.status === 'PAID' ? 'पूर्ण भरले' : 'बाकी'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
-                              className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 font-bold cursor-pointer"
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                              <span>PDF</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-8">कोणतेही बिल उपलब्ध नाही.</p>
-              )}
-            </div>
+          {/* E. Meal Skip Requests */}
+          {activeTab === 'skips' && (
+            customer.mealRequests?.length ? (
+              <div className="space-y-2">
+                {customer.mealRequests.map((mr) => (
+                  <div key={mr.id} className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-extrabold text-[#123F30]">{mr.requestType} • {mr.mealType || 'ALL'}</div>
+                      <div className="text-[11px] text-stone-500">
+                        {formatDateIST(mr.startDate, isMarathi)} {mr.reason ? `• ${mr.reason}` : ''}
+                      </div>
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(mr.status)}`}>
+                      {mr.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-stone-500 text-center py-8">{isMarathi ? 'कोणतीही सुट्टी विनंती नाही.' : 'No meal skip requests.'}</p>
+            )
           )}
 
-          {/* Payments Tab */}
-          {activeTab === 'payments' && (
-            <div className="space-y-4">
-              {customer.payments?.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-4">तारीख</th>
-                        <th className="py-2.5 px-4">रक्कम</th>
-                        <th className="py-2.5 px-4">पद्धत</th>
-                        <th className="py-2.5 px-4">UTR / संदर्भ क्र.</th>
-                        <th className="py-2.5 px-4">स्थिती</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                      {customer.payments.map((p) => (
-                        <tr key={p.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4">{new Date(p.paymentDate).toLocaleDateString('mr-IN')}</td>
-                          <td className="py-2.5 px-4 font-bold text-emerald-600">₹{Number(p.amount).toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4 font-bold">{p.paymentMethod}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-500">{p.transactionId || '—'}</td>
-                          <td className="py-2.5 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                              मंजूर (Verified)
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-8">अद्याप कोणताही पेमेंट रेकॉर्ड नाही.</p>
-              )}
-            </div>
-          )}
-
-          {/* Extra Meals Tab */}
+          {/* F. Extra Meals */}
           {activeTab === 'extraMeals' && (
-            <div className="space-y-4">
-              {customer.extraMeals?.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-4">तारीख</th>
-                        <th className="py-2.5 px-4">जेवण</th>
-                        <th className="py-2.5 px-4">नग</th>
-                        <th className="py-2.5 px-4">दर</th>
-                        <th className="py-2.5 px-4">स्थिती</th>
+            customer.extraMeals?.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
+                    <tr>
+                      <th className="py-2.5 px-3">{isMarathi ? 'तारीख' : 'Date'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'जेवण' : 'Meal'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'नग' : 'Count'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'रक्कम' : 'Amount'}</th>
+                      <th className="py-2.5 px-3">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5EFE6]">
+                    {customer.extraMeals.map((em) => (
+                      <tr key={em.id}>
+                        <td className="py-2.5 px-3">{em.date}</td>
+                        <td className="py-2.5 px-3 font-bold">{em.mealType}</td>
+                        <td className="py-2.5 px-3">{em.count}</td>
+                        <td className="py-2.5 px-3 font-bold">{formatCurrencyIN(em.totalAmount)}</td>
+                        <td className="py-2.5 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(em.status)}`}>
+                            {em.status}
+                          </span>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                      {customer.extraMeals.map((em) => (
-                        <tr key={em.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4">{new Date(em.date).toLocaleDateString('mr-IN')}</td>
-                          <td className="py-2.5 px-4 font-bold text-slate-800">{em.mealType}</td>
-                          <td className="py-2.5 px-4">{em.quantity}</td>
-                          <td className="py-2.5 px-4 font-bold">₹{Number(em.totalPrice).toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                              मंजूर
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-8">अतिरिक्त जेवणाची नोंद नाही.</p>
-              )}
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-xs text-stone-500 text-center py-8">{isMarathi ? 'अतिरिक्त जेवणाची नोंद नाही.' : 'No extra meal orders.'}</p>
+            )
+          )}
+
+          {/* G. Timeline */}
+          {activeTab === 'timeline' && (
+            activityTimeline.length ? (
+              <div className="divide-y divide-[#F5EFE6]">
+                {activityTimeline.map((ev) => (
+                  <div key={ev.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-extrabold text-[#123F30]">{ev.title}</div>
+                      <div className="text-[11px] text-stone-500">{ev.detail}</div>
+                    </div>
+                    <div className="text-[11px] text-stone-400 font-semibold shrink-0">
+                      {formatTimeIST(ev.ts, isMarathi)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-stone-500 text-center py-8">{isMarathi ? 'कोणत्याही नोंदी उपलब्ध नाहीत.' : 'No timeline events.'}</p>
+            )
+          )}
+
+          {/* H. Notifications */}
+          {activeTab === 'notifications' && (
+            customer.notifications?.length ? (
+              <div className="space-y-2">
+                {customer.notifications.map((n) => (
+                  <div key={n.id} className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] flex items-start justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-extrabold text-[#123F30]">{n.title}</div>
+                      <div className="text-[11px] text-stone-600 mt-0.5">{n.message}</div>
+                    </div>
+                    <span className="text-[10px] text-stone-400 shrink-0">{formatTimeIST(n.createdAt, isMarathi)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-stone-500 text-center py-8">{isMarathi ? 'अद्याप सूचना पाठवलेल्या नाहीत.' : 'No notifications sent.'}</p>
+            )
           )}
         </div>
       </div>
 
-      {/* Admin Temporary PIN Modal */}
+      {/* Shared Modals */}
+      <EditCustomerModal customer={customer} open={editOpen} onClose={() => setEditOpen(false)} onSaved={fetchCustomer} isMarathi={isMarathi} />
+      <QuickCustomerPaymentModal customer={customer} open={payOpen} onClose={() => setPayOpen(false)} onSaved={fetchCustomer} isMarathi={isMarathi} />
+      <RenewSubscriptionModal customer={customer} plans={plans} open={renewOpen} onClose={() => setRenewOpen(false)} onSaved={fetchCustomer} isMarathi={isMarathi} />
+      <DeactivateCustomerModal customer={customer} open={deactivateOpen} onClose={() => setDeactivateOpen(false)} onConfirm={handleDeactivateConfirm} loading={subActionLoading} isMarathi={isMarathi} />
+
+      {/* Temporary PIN Modal */}
       {pinModal.open && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-slate-200 text-center">
-            <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto text-amber-600 border border-amber-200">
-              <KeyRound className="w-6 h-6" />
-            </div>
-
-            <div>
-              <h3 className="font-extrabold text-base text-slate-900">
-                नवीन तात्पुरता पिन (Temporary PIN)
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                हा पिन फक्त एकदाच दाखवला जाईल. कृपया हा पिन ग्राहकाला द्या.
-              </p>
-            </div>
-
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-center gap-3">
-              <span className="text-3xl font-mono font-black tracking-widest text-[#D70D2E]">
-                {pinModal.pin}
-              </span>
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#EAE3D2] shadow-2xl text-center">
+            <h3 className="font-extrabold text-base text-[#123F30]">{isMarathi ? 'नवीन तात्पुरता पिन' : 'Temporary PIN'}</h3>
+            <div className="p-4 bg-[#FAF6ED] rounded-2xl border border-[#EAE3D2] flex items-center justify-center gap-3">
+              <span className="text-3xl font-mono font-black tracking-widest text-[#205D48]">{pinModal.pin}</span>
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(pinModal.pin);
                   setPinModal({ ...pinModal, copied: true });
-                  toast.success('पिन क्लिपबोर्डवर कॉपी केला!');
-                  setTimeout(() => setPinModal((prev) => ({ ...prev, copied: false })), 2000);
+                  toast.success(isMarathi ? 'पिन कॉपी केला!' : 'Copied!');
                 }}
-                className="p-2 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 transition-colors shadow-xs cursor-pointer"
-                title="पिन कॉपी करा"
+                className="p-2 bg-white rounded-xl border border-[#EAE3D2] cursor-pointer"
               >
-                {pinModal.copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {pinModal.copied ? <Check className="w-4 h-4 text-[#205D48]" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
-
-            <div className="p-3 bg-amber-50 rounded-xl text-left border border-amber-200 text-[11px] text-amber-800 space-y-1">
-              <div className="font-bold">⚠️ महत्त्वाची सूचना:</div>
-              <div>ग्राहक जेव्हा पहिल्यांदा या पिनने लॉगिन करेल, तेव्हा सिस्टीम त्याला त्वरित नवीन सुरक्षित पासवर्ड सेट करण्यास सांगेल.</div>
-            </div>
-
             <button
+              type="button"
               onClick={() => setPinModal({ open: false, pin: '', copied: false })}
-              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+              className="w-full py-2.5 bg-[#123F30] text-white font-extrabold rounded-xl text-xs cursor-pointer"
             >
-              पूर्ण झाले (Done)
+              {isMarathi ? 'पूर्ण झाले' : 'Done'}
             </button>
           </div>
         </div>
