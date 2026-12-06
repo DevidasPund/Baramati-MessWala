@@ -8,7 +8,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test', 'staging']).default('development'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DIRECT_URL: z.string().optional(),
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
+  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   FRONTEND_URL: z.string().optional(),
   EMAIL_PROVIDER: z.enum(['resend', 'brevo']).default('resend'),
@@ -41,6 +41,13 @@ export const validateEnv = () => {
   }
 
   const envData = result.data;
+  if (['production', 'staging'].includes(envData.NODE_ENV)) {
+    const secret = envData.JWT_SECRET || '';
+    const weak = ['changeme', 'change_me', 'your_secret', 'secret123', 'messmate_super_secret'];
+    if (secret.length < 32 || weak.some((item) => secret.toLowerCase().includes(item))) {
+      throw new Error('JWT_SECRET must be at least 32 characters and cannot be a placeholder/default value.');
+    }
+  }
 
   // Refuse to start in production if FRONTEND_URL is missing
   if (envData.NODE_ENV === 'production' && (!process.env.FRONTEND_URL || !process.env.FRONTEND_URL.trim())) {
