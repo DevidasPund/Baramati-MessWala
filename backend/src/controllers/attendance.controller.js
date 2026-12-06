@@ -166,48 +166,41 @@ export const processAttendanceRecord = async ({
     };
   }
 
-  // 5. Verify no duplicate attendance
-  const existingAttendance = await prisma.attendance.findUnique({
-    where: {
-      unique_customer_meal_date: {
+  // 5. Verify no duplicate attendance & create atomically (handles simultaneous scans via P2002)
+  let attendance;
+  try {
+    attendance = await prisma.attendance.create({
+      data: {
         customerId: customer.id,
-        mealType: mealType,
+        mealType,
         date: dateStr,
+        scanTime: new Date(),
+        method,
+        scannedById: staffId,
+        isVerified: true,
+        notes,
       },
-    },
-  });
-
-  if (existingAttendance) {
-    return {
-      allowed: false,
-      reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
-    };
-  }
-
-  // 6. Record attendance
-  const attendance = await prisma.attendance.create({
-    data: {
-      customerId: customer.id,
-      mealType,
-      date: dateStr,
-      scanTime: new Date(),
-      method,
-      scannedById: staffId,
-      isVerified: true,
-      notes,
-    },
-    include: {
-      customer: {
-        select: {
-          id: true,
-          name: true,
-          customerCode: true,
-          phone: true,
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            customerCode: true,
+            phone: true,
+          },
         },
+        scannedByStaff: true,
       },
-      scannedByStaff: true,
-    },
-  });
+    });
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      return {
+        allowed: false,
+        reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
+      };
+    }
+    throw err;
+  }
 
   return {
     allowed: true,
@@ -270,6 +263,9 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
     }
 
     const effectiveMealType = mealType || (await getCurrentMealType());
+    if (!['BREAKFAST', 'LUNCH', 'DINNER'].includes(effectiveMealType)) {
+      return errorResponse(res, 'अवैध जेवणाचा प्रकार. (Invalid meal type.)', 400);
+    }
     const customer = await prisma.customer.findUnique({
       where: { qrToken: qrToken.trim() },
       include: {

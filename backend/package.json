@@ -11,7 +11,7 @@
     "dev": "node src/server.js",
     "start": "node src/server.js",
     "build": "prisma generate",
-    "test": "node --test tests/billingMath.test.js tests/customerDashboard.test.js tests/customerIsolation.test.js tests/customerIsolationHttp.test.js tests/passwordRecovery.test.js tests/loginFlow.test.js tests/dummyCustomerAuth.test.js tests/registrationAndAuthQA.test.js tests/securityHardening.test.js tests/customerApprovalPayment.test.js",
+    "test": "node --test tests/billingMath.test.js tests/customerDashboard.test.js tests/customerIsolation.test.js tests/customerIsolationHttp.test.js tests/passwordRecovery.test.js tests/loginFlow.test.js tests/dummyCustomerAuth.test.js tests/registrationAndAuthQA.test.js tests/securityHardening.test.js tests/customerApprovalPayment.test.js tests/qrAttendance.test.js",
     "test:recovery": "node --test tests/passwordRecovery.test.js",
     "test:billing": "node --test tests/billingMath.test.js",
     "test:customer": "node --test tests/customerDashboard.test.js",
