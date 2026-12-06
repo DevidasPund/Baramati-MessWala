@@ -753,6 +753,15 @@ export const verifyCustomerStatus = async (req, res, next) => {
           include: { plan: true },
         });
 
+        // A pending registration must have a subscription to activate.
+        // Previously this was optional, allowing a customer to become ACTIVE
+        // with no ACTIVE subscription; QR attendance then always failed.
+        if (!pendingSub) {
+          const err = new Error('Cannot approve customer: no pending subscription exists. Assign a plan and collect its payment first.');
+          err.statusCode = 400;
+          throw err;
+        }
+
         const verifiedPayments = await tx.payment.findMany({
           where: { customerId: id, status: 'VERIFIED' },
           include: {
@@ -784,7 +793,7 @@ export const verifyCustomerStatus = async (req, res, next) => {
           throw err;
         }
 
-        const requiredAmount = pendingSub ? Number(pendingSub.amount || pendingSub.plan?.price || 0) : 0;
+        const requiredAmount = Number(pendingSub.amount || pendingSub.plan?.price || 0);
         const totalVerifiedAmount = validAdminVerifiedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
         if (totalVerifiedAmount <= 0 || totalVerifiedAmount < requiredAmount) {
