@@ -8,7 +8,7 @@ services:
     buildCommand: npm install && npx prisma generate
     startCommand: node src/server.js
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
