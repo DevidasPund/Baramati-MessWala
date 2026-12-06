@@ -734,7 +734,73 @@ export const verifyCustomerStatus = async (req, res, next) => {
     const isApproved = status === 'APPROVED' || status === 'ACTIVE';
     const isDeactivated = status === 'REJECTED' || status === 'SUSPENDED';
 
+    if (isApproved) {
+      if (['APPROVED', 'ACTIVE'].includes(customer.status)) {
+        return errorResponse(res, 'Customer is already approved and active.', 409);
+      }
+      if (customer.status !== 'PENDING_APPROVAL') {
+        return errorResponse(res, `Only customers with PENDING_APPROVAL status can be approved (current: ${customer.status}).`, 400);
+      }
+    }
+
     const result = await prisma.$transaction(async (tx) => {
+      let activatedSubscription = null;
+
+      if (isApproved) {
+        const pendingSub = await tx.subscription.findFirst({
+          where: { customerId: id, status: 'PENDING' },
+          orderBy: { createdAt: 'desc' },
+          include: { plan: true },
+        });
+
+        const verifiedPayments = await tx.payment.findMany({
+          where: { customerId: id, status: 'VERIFIED' },
+          include: {
+            invoice: { select: { id: true, customerId: true } },
+          },
+          orderBy: { verifiedAt: 'desc' },
+        });
+
+        const verifierIds = verifiedPayments.map((p) => p.verifiedById).filter(Boolean);
+        const authorizedVerifiers = verifierIds.length > 0
+          ? await tx.user.findMany({
+              where: { id: { in: verifierIds }, role: { in: ['ADMIN', 'SUPER_ADMIN'] } },
+              select: { id: true },
+            })
+          : [];
+        const authorizedVerifierSet = new Set(authorizedVerifiers.map((u) => u.id));
+
+        const validAdminVerifiedPayments = verifiedPayments.filter(
+          (p) =>
+            p.customerId === id &&
+            p.verifiedById &&
+            authorizedVerifierSet.has(p.verifiedById) &&
+            (!p.invoice || p.invoice.customerId === id)
+        );
+
+        if (validAdminVerifiedPayments.length === 0) {
+          const err = new Error('Cannot approve customer: no admin-verified registration payment found.');
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const requiredAmount = pendingSub ? Number(pendingSub.amount || pendingSub.plan?.price || 0) : 0;
+        const totalVerifiedAmount = validAdminVerifiedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+        if (totalVerifiedAmount <= 0 || totalVerifiedAmount < requiredAmount) {
+          const err = new Error('Cannot approve customer: verified payment amount does not satisfy the required registration amount.');
+          err.statusCode = 400;
+          throw err;
+        }
+
+        if (pendingSub) {
+          activatedSubscription = await tx.subscription.update({
+            where: { id: pendingSub.id },
+            data: { status: 'ACTIVE' },
+          });
+        }
+      }
+
       const updatedCustomer = await tx.customer.update({
         where: { id },
         data: {
@@ -759,16 +825,20 @@ export const verifyCustomerStatus = async (req, res, next) => {
         });
       }
 
-      return updatedCustomer;
+      return { updatedCustomer, activatedSubscription };
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, `CUSTOMER_${status}`, 'Customer', id, {
       status,
       reason,
       approvedById: isApproved ? req.user.id : null,
+      activatedSubscriptionId: result.activatedSubscription?.id || null,
     }, req);
 
-    return successResponse(res, `ग्राहकाची स्थिती ${status} म्हणून नोंदवली गेली.`, { customer: result });
+    return successResponse(res, `ग्राहकाची स्थिती ${status} म्हणून नोंदवली गेली.`, {
+      customer: result.updatedCustomer,
+      subscription: result.activatedSubscription,
+    });
   } catch (error) {
     next(error);
   }

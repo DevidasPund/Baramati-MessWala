@@ -591,7 +591,14 @@ describe('MessMate – Complete Customer Registration & QA Audit (Staging DB)', 
     assert.strictEqual(listRes.status, 200);
     assert.ok(listRes.data.data.customers.some((c) => c.id === custId), 'Pending customer must be listed');
 
-    // 4. Approve via verify-status endpoint (mimics Admin UI button)
+    // 4. Record admin-verified registration payment, then approve via verify-status endpoint
+    const payRes = await apiCall('/api/payments', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: { customerId: custId, amount: 3500, paymentMethod: 'UPI', transactionRef: `QA-REG-${Date.now()}` },
+    });
+    assert.strictEqual(payRes.status, 201);
+
     const approveRes = await apiCall(`/api/customers/${custId}/verify-status`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${adminToken}` },
