@@ -7,6 +7,7 @@ validateEnv();
 import app from './app.js';
 import { initCronJobs } from './jobs/cronJobs.js';
 import { storageService } from './integrations/storage.js';
+import { ensureCanonicalTwoPlans } from './controllers/subscription.controller.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -30,6 +31,10 @@ const server = app.listen(PORT, () => {
   // Initialize storage buckets safely without crashing if unconfigured
   storageService.initBuckets().catch((err) => {
     console.warn('[Storage Service] Bucket initialization warning:', err.message);
+  });
+
+  ensureCanonicalTwoPlans({ forceUpdate: true }).catch((err) => {
+    console.warn('[Plans Sync] Subscription plans sync warning:', err.message);
   });
 
   // Initialize automated cron schedulers
