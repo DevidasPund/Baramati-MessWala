@@ -606,7 +606,16 @@ export const RegisterPage = () => {
                             </span>
                           </div>
                           <div className="text-[11px] font-semibold text-[#758179] mt-1">
-                            {p.durationDays} {isMarathi ? 'दिवस' : 'days'}
+                            {Array.isArray(p.includedMeals) && p.includedMeals.length > 0
+                              ? isMarathi
+                                ? `दिवसातून ${p.includedMeals.length} वेळ • `
+                                : `${p.includedMeals.length} ${p.includedMeals.length === 1 ? 'meal' : 'meals'}/day • `
+                              : ''}
+                            {p.durationDays === 30
+                              ? isMarathi
+                                ? '१ महिना (३० दिवस)'
+                                : '1 month (30 days)'
+                              : `${p.durationDays} ${isMarathi ? 'दिवस' : 'days'}`}
                           </div>
                         </button>
                       );
@@ -625,9 +634,23 @@ export const RegisterPage = () => {
                   <div className="space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[#758179]">{t('register.selectedPlan')}</span>
-                      <span className="font-extrabold text-[#24352D]">
-                        {selectedPlan.nameMarathi || selectedPlan.name} ({selectedPlan.durationDays}{' '}
-                        {isMarathi ? 'दिवस' : 'days'})
+                      <span className="font-extrabold text-[#24352D] text-right">
+                        {selectedPlan.nameMarathi || selectedPlan.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#758179]">{isMarathi ? 'कालावधी व जेवण' : 'Duration & Meals'}</span>
+                      <span className="font-bold text-[#24352D]">
+                        {selectedPlan.durationDays === 30
+                          ? isMarathi
+                            ? '१ महिना'
+                            : '1 month'
+                          : `${selectedPlan.durationDays} ${isMarathi ? 'दिवस' : 'days'}`}
+                        {Array.isArray(selectedPlan.includedMeals) && selectedPlan.includedMeals.length > 0
+                          ? isMarathi
+                            ? ` • दिवसातून ${selectedPlan.includedMeals.length} वेळ`
+                            : ` • ${selectedPlan.includedMeals.length} ${selectedPlan.includedMeals.length === 1 ? 'meal' : 'meals'}/day`
+                          : ''}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">

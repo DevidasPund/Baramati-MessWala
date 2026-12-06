@@ -61,65 +61,54 @@ async function main() {
   });
   console.log('✔ Business Settings created.');
 
-  // 2. Subscription Plans
+  // 2. Subscription Plans (Strictly 2 active monthly plans; obsolete plans deactivated without deleting history)
   const plansData = [
     {
-      name: 'Full Day Monthly (Lunch + Dinner)',
+      name: '2 वेळचे जेवण (2 Meals Per Day)',
       code: 'M-FULL-2MEAL',
       planType: 'MONTHLY',
       durationDays: 30,
-      price: 3200.00,
+      price: 3500.00,
       includedMeals: ['LUNCH', 'DINNER'],
-      description: 'Daily unlimited delicious Lunch and Dinner with weekly Sunday feast.',
+      description: 'दररोज दुपारचे आणि रात्रीचे जेवण • दिवसातून २ वेळा • १ महिना',
+      isActive: true,
     },
     {
-      name: 'All Three Meals Monthly (Breakfast + Lunch + Dinner)',
-      code: 'M-ALL-3MEAL',
-      planType: 'MONTHLY',
-      durationDays: 30,
-      price: 4200.00,
-      includedMeals: ['BREAKFAST', 'LUNCH', 'DINNER'],
-      description: 'Complete nutritional cover: Healthy breakfast with tea, wholesome lunch and dinner.',
-    },
-    {
-      name: 'Lunch Only Monthly',
+      name: '1 वेळचे जेवण (1 Meal Per Day)',
       code: 'M-LUNCH-ONLY',
       planType: 'MONTHLY',
       durationDays: 30,
       price: 1800.00,
       includedMeals: ['LUNCH'],
-      description: 'Ideal for college students and working professionals for midday meals.',
-    },
-    {
-      name: 'Dinner Only Monthly',
-      code: 'M-DINNER-ONLY',
-      planType: 'MONTHLY',
-      durationDays: 30,
-      price: 1800.00,
-      includedMeals: ['DINNER'],
-      description: 'Fresh, warm home-style dinner every evening.',
-    },
-    {
-      name: 'Weekly Trial Pack (Lunch + Dinner)',
-      code: 'W-TRIAL-2MEAL',
-      planType: 'WEEKLY',
-      durationDays: 7,
-      price: 850.00,
-      includedMeals: ['LUNCH', 'DINNER'],
-      description: '7-day trial to experience Baramati Messwala taste and hygiene.',
+      description: 'दररोज १ वेळचे घरगुती जेवण • दिवसातून १ वेळ • १ महिना',
+      isActive: true,
     },
   ];
+
+  const activeCodes = plansData.map((p) => p.code);
+  await prisma.subscriptionPlan.updateMany({
+    where: { code: { notIn: activeCodes } },
+    data: { isActive: false },
+  });
 
   const createdPlans = [];
   for (const p of plansData) {
     const plan = await prisma.subscriptionPlan.upsert({
       where: { code: p.code },
-      update: {},
+      update: {
+        name: p.name,
+        planType: p.planType,
+        durationDays: p.durationDays,
+        price: p.price,
+        includedMeals: p.includedMeals,
+        description: p.description,
+        isActive: true,
+      },
       create: p,
     });
     createdPlans.push(plan);
   }
-  console.log(`✔ Created ${createdPlans.length} subscription plans.`);
+  console.log(`✔ Synced ${createdPlans.length} active subscription plans.`);
 
   // 3. Admin User
   const adminPasswordHash = await bcrypt.hash('Admin@123', 10);

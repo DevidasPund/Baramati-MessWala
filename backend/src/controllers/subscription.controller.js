@@ -6,8 +6,10 @@ import { whatsappService } from '../integrations/whatsapp.js';
 // --- PLAN CONTROLLERS ---
 export const getPlans = async (req, res, next) => {
   try {
+    const includeInactive = req.query.includeInactive === 'true';
     const plans = await prisma.subscriptionPlan.findMany({
-      orderBy: { price: 'asc' },
+      where: includeInactive ? undefined : { isActive: true },
+      orderBy: { price: 'desc' },
     });
     return successResponse(res, 'Subscription plans fetched', { plans });
   } catch (error) {
