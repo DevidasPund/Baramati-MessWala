@@ -17,13 +17,16 @@ export const errorHandler = (err, req, res, next) => {
       friendlyMessage = 'हा ग्राहक कोड आधीच वापरात आहे. कृपया पुन्हा प्रयत्न करा. (A record with this customer code already exists. Please retry.)';
     }
     
-    return errorResponse(res, friendlyMessage, 409, err);
+    return errorResponse(res, friendlyMessage, 409);
   }
 
   // Prisma record not found (P2025)
   if (err.code === 'P2025') {
-    return errorResponse(res, 'Requested record was not found.', 404, err);
+    return errorResponse(res, 'Requested record was not found.', 404);
   }
+
+  if (err.name === 'MulterError') return errorResponse(res, 'Invalid file upload or file size exceeds the 5MB limit.', 400);
+  if (String(err.message || '').startsWith('CORS Error')) return errorResponse(res, 'Origin not permitted.', 403);
 
   // Multer file size error
   if (err.code === 'LIMIT_FILE_SIZE') {
@@ -31,7 +34,7 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   const statusCode = err.statusCode || 500;
-  const message = err.message || 'Internal server error occurred.';
-
-  return errorResponse(res, message, statusCode, process.env.NODE_ENV === 'development' ? err.stack : null);
+  const production = process.env.NODE_ENV === 'production';
+  const message = production && statusCode >= 500 ? 'Internal server error occurred. Please try again.' : (err.message || 'Internal server error occurred.');
+  return errorResponse(res, message, statusCode, production ? null : err.stack);
 };
