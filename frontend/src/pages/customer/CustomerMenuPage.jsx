@@ -58,18 +58,16 @@ export const CustomerMenuPage = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
+      <div className="bg-gradient-to-br from-[#205D48] to-[#123F30] text-white rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden">
         <div className="relative z-10 space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur-xs rounded-full text-[11px] font-bold tracking-wide uppercase">
-            <Sparkles className="w-3.5 h-3.5" />
-            बारामती मेसवाला • अस्सल घरगुती चव
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 rounded-full text-[11px] font-bold tracking-wide text-[#FAF6ED]">
+            <Sparkles className="w-3.5 h-3.5 text-[#FFC94A]" />
+            बारामतीचा डबेवाला • अस्सल घरगुती चव
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
             आजचा ताजा मेस मेनू
           </h1>
-          <p className="text-xs sm:text-sm text-amber-100 font-medium">
+          <p className="text-xs sm:text-sm text-[#FAF6ED]/85 font-medium">
             {defaultMenu.day}, {defaultMenu.date} रोजीचे रुचकर व सात्त्विक जेवण
           </p>
         </div>

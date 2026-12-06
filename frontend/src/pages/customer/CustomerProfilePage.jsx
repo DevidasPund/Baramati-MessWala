@@ -57,8 +57,8 @@ export const CustomerProfilePage = () => {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-          <User className="w-6 h-6 text-blue-600" />
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight flex items-center gap-2">
+          <User className="w-6 h-6 text-[#205D48]" />
           <span>माझे सभासद प्रोफाइल</span>
         </h1>
         <p className="text-xs text-slate-500 font-medium">

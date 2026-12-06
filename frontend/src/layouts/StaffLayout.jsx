@@ -6,55 +6,73 @@ import {
   CalendarCheck,
   Search,
   LogOut,
-  Utensils,
   ShieldCheck,
+  Globe,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { FloatingScanCta } from '../components/common/FloatingScanCta';
 
 export const StaffLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { t, isMarathi, toggleLang } = useLanguage();
   const staff = user?.staff;
 
   const navLinks = [
-    { name: 'Dashboard', path: '/staff/dashboard', icon: LayoutDashboard },
-    { name: 'QR Scanner', path: '/staff/qr-scanner', icon: Scan },
-    { name: "Today's Scans", path: '/staff/attendance', icon: CalendarCheck },
-    { name: 'Customer Search', path: '/staff/search', icon: Search },
+    { name: t('staff.dashboard'), path: '/staff/dashboard', icon: LayoutDashboard },
+    { name: t('staff.qrScanner'), path: '/staff/qr-scanner', icon: Scan },
+    { name: t('staff.todayScans'), path: '/staff/attendance', icon: CalendarCheck },
+    { name: t('staff.customerSearch'), path: '/staff/search', icon: Search },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F0F6F2] flex flex-col pb-24 md:pb-6 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col pb-20 md:pb-8 overflow-x-hidden">
       {/* Header */}
-      <header className="bg-white border-b border-[#DDF1E7] sticky top-0 z-40">
-        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <header className="bg-[#205D48] text-white border-b border-[#123F30] sticky top-0 z-40 shadow-sm">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link to="/staff/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#205D48] text-white flex items-center justify-center font-bold shadow-xs shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center font-bold shadow-xs shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="font-extrabold text-sm text-[#123F30] leading-tight truncate">बारामती मेसवाला</div>
-              <div className="text-[10px] text-[#205D48] font-bold uppercase tracking-wider truncate">Staff Terminal</div>
+              <div className="font-extrabold text-sm leading-tight truncate">
+                {t('brand.shortName')}
+              </div>
+              <div className="text-[11px] text-[#FAF6ED]/80 font-bold truncate">
+                {t('brand.staffSubtitle')}
+              </div>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold text-slate-900">{staff?.name || 'Staff Member'}</div>
-              <div className="text-[10px] font-mono text-slate-400 font-bold">{staff?.staffCode || 'STAFF'}</div>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="text-right hidden sm:block mr-1">
+              <div className="text-xs font-bold text-white">{staff?.name || (isMarathi ? 'स्टाफ' : 'Staff Member')}</div>
+              <div className="text-[10px] font-mono text-[#FAF6ED]/75 font-bold">{staff?.staffCode || 'STAFF'}</div>
             </div>
 
             <button
+              type="button"
+              onClick={toggleLang}
+              aria-label="Switch language"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-[#FAF6ED] hover:bg-white text-[#123F30] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#205D48] shrink-0" />
+              <span>{isMarathi ? 'मराठी' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 logout();
-                toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+                toast.success(t('common.logoutSuccess'));
                 navigate('/login', { replace: true });
               }}
-              title="Logout"
-              className="min-h-[44px] min-w-[44px] p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer flex items-center justify-center"
+              title={t('common.logout')}
+              aria-label={t('common.logout')}
+              className="min-h-[44px] min-w-[44px] p-2 text-white bg-[#123F30]/60 hover:bg-[#D94A43] rounded-xl transition-colors cursor-pointer flex items-center justify-center"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -62,19 +80,19 @@ export const StaffLayout = () => {
         </div>
 
         {/* Desktop secondary nav */}
-        <div className="hidden md:block border-t border-slate-100 bg-[#FAF6ED]/70">
+        <div className="hidden md:block border-t border-white/10 bg-[#123F30]">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center gap-2 py-2">
             {navLinks.map((item) => {
               const isActive = location.pathname === item.path;
               const Icon = item.icon;
               return (
                 <Link
-                  key={item.name}
+                  key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[38px] ${
                     isActive
-                      ? 'bg-[#205D48] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-[#123F30] hover:bg-[#DDF1E7]/60'
+                      ? 'bg-[#FAF6ED] text-[#123F30] shadow-xs'
+                      : 'text-[#FAF6ED]/85 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -96,20 +114,26 @@ export const StaffLayout = () => {
       )}
 
       {/* Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 shadow-lg px-2 py-1 pb-safe flex items-center justify-around h-16">
+      <nav
+        aria-label="Staff bottom navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EAE3D2] shadow-lg px-1 py-1 pb-safe grid grid-cols-4 items-stretch h-16"
+      >
         {navLinks.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
           return (
             <Link
-              key={item.name}
+              key={item.path}
               to={item.path}
-              className={`min-h-[44px] flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-                isActive ? 'text-[#205D48] font-bold' : 'text-slate-400'
+              className={`relative min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
+                isActive ? 'text-[#205D48] font-extrabold' : 'text-[#758179] font-semibold'
               }`}
             >
+              {isActive && (
+                <span className="absolute top-0 w-7 h-0.5 rounded-b-full bg-[#205D48]" />
+              )}
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] mt-0.5 whitespace-nowrap">{item.name}</span>
+              <span className="text-[11px] mt-0.5 whitespace-nowrap truncate max-w-full">{item.name}</span>
             </Link>
           );
         })}

@@ -21,6 +21,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { buildWhatsAppUrl } from '../../utils/phone';
+import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
 
 export const DabbaManagementPage = () => {
   const todayStr = new Date().toISOString().split('T')[0];
@@ -246,8 +247,11 @@ export const DabbaManagementPage = () => {
         </div>
       </div>
 
-      {/* 4 Summary Cards (Tab Selectors) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mobile-cards-scroll mobile-cards-scroll-compact">
+      {/* 4 Summary Cards (Compact 2x2 mobile / 4-col desktop) */}
+      {loading ? (
+        <PaymentsSkeleton />
+      ) : (
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 min-w-0 max-w-full">
         <button
           onClick={() => setActiveTab('toBeGiven')}
           className={`p-3.5 rounded-2xl border text-left transition-all ${
@@ -316,6 +320,7 @@ export const DabbaManagementPage = () => {
           </div>
         </button>
       </div>
+      )}
 
       {/* Search Input */}
       <div className="relative">

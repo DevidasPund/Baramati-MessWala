@@ -120,7 +120,7 @@ export const CustomerBillsPage = () => {
               const unpaid = invoices.find((i) => i.status !== 'PAID') || invoices[0];
               if (unpaid) openPayModal(unpaid);
             }}
-            className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center gap-2"
+            className="min-h-[44px] px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
           >
             <CreditCard className="w-4 h-4" />
             <span>थकबाकी भरा (₹{totalOutstanding.toLocaleString('en-IN')})</span>
@@ -159,8 +159,8 @@ export const CustomerBillsPage = () => {
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-blue-600" />
-            <h3 className="text-sm font-bold text-slate-900">मासिक बिल स्टेटमेंट यादी</h3>
+            <Receipt className="w-5 h-5 text-[#205D48]" />
+            <h3 className="text-sm font-bold text-[#24352D]">मासिक बिल स्टेटमेंट यादी</h3>
           </div>
           <span className="text-xs text-slate-400 font-medium">एकूण: {invoices.length} बिले</span>
         </div>
@@ -208,7 +208,7 @@ export const CustomerBillsPage = () => {
                       <button
                         type="button"
                         onClick={() => openPayModal(inv)}
-                        className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px]"
+                        className="flex-1 py-2 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[44px] cursor-pointer"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>पैसे भरा</span>

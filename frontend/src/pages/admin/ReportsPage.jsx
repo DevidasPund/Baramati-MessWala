@@ -56,8 +56,8 @@ export const ReportsPage = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-blue-600" />
+          <h1 className="text-xl sm:text-2xl font-black text-[#24352D] tracking-tight flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-[#205D48]" />
             <span>मेस व्यवसाय अहवाल व ॲनालिटिक्स (Reports)</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium">
@@ -150,7 +150,7 @@ export const ReportsPage = () => {
             </div>
             <button
               onClick={() => handleExport('attendance')}
-              className="w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] py-2 bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#EAE3D2] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>हजेरी Excel डाउनलोड</span>
@@ -167,7 +167,7 @@ export const ReportsPage = () => {
             </div>
             <button
               onClick={() => handleExport('revenue')}
-              className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] py-2 bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#EAE3D2] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>उत्पन्न Excel डाउनलोड</span>
@@ -184,7 +184,7 @@ export const ReportsPage = () => {
             </div>
             <button
               onClick={() => handleExport('customers')}
-              className="w-full py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] py-2 bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#EAE3D2] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>ग्राहक Excel डाउनलोड</span>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { DashboardSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomerSubscriptionPage = () => {
   const { user } = useAuth();
@@ -81,7 +82,7 @@ export const CustomerSubscriptionPage = () => {
 
         <Link
           to="/customer/bills"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
         >
           <CreditCard className="w-4 h-4" />
           <span>योजना नूतनीकरण / पेमेंट</span>
@@ -89,10 +90,7 @@ export const CustomerSubscriptionPage = () => {
       </div>
 
       {loading ? (
-        <div className="p-12 text-center bg-white rounded-3xl border border-slate-200">
-          <RefreshCw className="w-6 h-6 text-blue-600 animate-spin mx-auto mb-2" />
-          <p className="text-xs text-slate-500 font-medium">सबस्क्रिप्शन तपशील लोड होत आहे...</p>
-        </div>
+        <DashboardSkeleton variant="customer" />
       ) : subscription ? (
         <div className="space-y-6">
           {/* Active Plan Card */}

@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Scan, CalendarCheck, Search, Users, Coffee, Utensils, Moon, ArrowRight } from 'lucide-react';
+import { Scan, CalendarCheck, Search, Coffee, Utensils, Moon, ChevronRight } from 'lucide-react';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import { HeroCard, StatTile, SurfaceCard } from '../../components/common/DesignSystem';
+import { ListSkeleton, EmptyState } from '../../components/common/StatePrimitives';
 
 export const StaffDashboardPage = () => {
+  const { isMarathi, t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -24,86 +28,126 @@ export const StaffDashboardPage = () => {
   }, []);
 
   return (
-    <div className="space-y-6">
-      {/* Quick Launch Hero */}
-      <div className="bg-gradient-to-r from-blue-700 to-indigo-800 rounded-3xl p-6 sm:p-8 text-white shadow-md space-y-4">
+    <div className="space-y-5">
+      {/* Forest-Green Counter Hero */}
+      <HeroCard className="space-y-4">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 bg-blue-600/40 px-2.5 py-0.5 rounded-full">
-            Staff Counter Mode
+          <span className="inline-flex items-center text-[11px] font-extrabold uppercase tracking-wider text-[#123F30] bg-[#FFC94A] px-2.5 py-0.5 rounded-full">
+            {t('brand.staffSubtitle')}
           </span>
-          <h1 className="text-2xl font-black tracking-tight mt-2">Counter Attendance Terminal</h1>
-          <p className="text-xs text-blue-100 max-w-lg mt-1">
-            Scan arriving member passes or search customers to verify valid meal plans in real time.
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2">
+            {isMarathi ? 'काउंटर हजेरी टर्मिनल' : 'Counter Attendance Terminal'}
+          </h1>
+          <p className="text-xs sm:text-sm text-[#FAF6ED]/85 max-w-lg mt-1">
+            {isMarathi
+              ? 'ग्राहकांचा QR पास स्कॅन करा किंवा कोड/फोनद्वारे सदस्य तपासा.'
+              : 'Scan arriving member passes or search customers to verify valid meal plans in real time.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
+        <div className="flex flex-wrap gap-2.5 pt-1">
           <Link
             to="/staff/qr-scanner"
-            className="px-6 py-3 bg-white text-blue-900 font-bold rounded-xl text-xs shadow hover:bg-blue-50 transition-colors flex items-center gap-2"
+            className="min-h-[48px] px-5 py-2.5 bg-[#FFC94A] hover:bg-[#f5bc38] text-[#123F30] font-extrabold rounded-xl text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center gap-2"
           >
-            <Scan className="w-4 h-4 text-blue-600" />
-            <span>Open High-Speed Camera Scanner</span>
+            <Scan className="w-4 h-4" />
+            <span>{isMarathi ? 'QR कॅमेरा स्कॅनर उघडा' : 'Open QR Camera Scanner'}</span>
           </Link>
           <Link
             to="/staff/search"
-            className="px-5 py-3 bg-blue-900/60 hover:bg-blue-900 text-white font-bold rounded-xl text-xs border border-blue-400/30 transition-colors flex items-center gap-2"
+            className="min-h-[48px] px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white font-bold rounded-xl text-xs sm:text-sm border border-white/20 transition-colors inline-flex items-center gap-2"
           >
             <Search className="w-4 h-4" />
-            <span>Search Member Code / Phone</span>
+            <span>{t('staff.customerSearch')}</span>
           </Link>
         </div>
-      </div>
+      </HeroCard>
 
-      {/* KPI Counters */}
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Today's Scans</span>
-            <div className="text-2xl font-black text-slate-900 mt-1">{stats.todayAttendance?.total || 0}</div>
-          </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600">Breakfast</span>
-            <div className="text-2xl font-black text-orange-600 mt-1">{stats.todayAttendance?.breakfast || 0}</div>
-          </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Lunch</span>
-            <div className="text-2xl font-black text-emerald-600 mt-1">{stats.todayAttendance?.lunch || 0}</div>
-          </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Dinner</span>
-            <div className="text-2xl font-black text-indigo-600 mt-1">{stats.todayAttendance?.dinner || 0}</div>
-          </div>
+      {/* 2x2 Mobile / 4-col Desktop KPI Counters */}
+      {loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 animate-pulse motion-reduce:animate-none">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-24 rounded-2xl bg-white border border-[#EAE3D2] p-4 space-y-2">
+              <div className="h-3 w-16 rounded bg-stone-200" />
+              <div className="h-6 w-12 rounded bg-[#FAF6ED]" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <StatTile
+            label={isMarathi ? 'आजचे एकूण स्कॅन' : "Today's Scans"}
+            value={stats?.todayAttendance?.total || 0}
+            icon={CalendarCheck}
+            iconTone="bg-[#205D48] text-white"
+          />
+          <StatTile
+            label={isMarathi ? 'नाश्ता' : 'Breakfast'}
+            value={stats?.todayAttendance?.breakfast || 0}
+            icon={Coffee}
+            iconTone="bg-[#E8A33A]/15 text-[#9A630E]"
+          />
+          <StatTile
+            label={isMarathi ? 'दुपारचे जेवण' : 'Lunch'}
+            value={stats?.todayAttendance?.lunch || 0}
+            icon={Utensils}
+            iconTone="bg-[#21865B]/15 text-[#21865B]"
+          />
+          <StatTile
+            label={isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
+            value={stats?.todayAttendance?.dinner || 0}
+            icon={Moon}
+            iconTone="bg-[#FAF6ED] text-[#205D48]"
+          />
         </div>
       )}
 
       {/* Recent Scans Feed */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-bold text-xs text-slate-900">Recent Scans Today</h3>
-          <Link to="/staff/attendance" className="text-xs text-blue-600 font-bold hover:underline">
-            View All Scans →
+      <SurfaceCard padding="p-0 overflow-hidden">
+        <div className="p-4 border-b border-[#EAE3D2] flex items-center justify-between">
+          <h2 className="font-extrabold text-sm text-[#24352D]">
+            {isMarathi ? 'आजच्या ताज्या हजेरी नोंदी' : 'Recent Scans Today'}
+          </h2>
+          <Link
+            to="/staff/attendance"
+            className="text-xs text-[#205D48] font-bold hover:underline inline-flex items-center gap-1"
+          >
+            <span>{t('common.viewAll')}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {stats?.recentScans?.length > 0 ? (
-          <div className="divide-y divide-slate-100 text-xs">
+        {loading ? (
+          <div className="p-4">
+            <ListSkeleton rows={3} />
+          </div>
+        ) : stats?.recentScans?.length > 0 ? (
+          <div className="divide-y divide-[#F5EFE6] text-xs">
             {stats.recentScans.map((s) => (
-              <div key={s.id} className="p-4 flex items-center justify-between">
-                <div>
-                  <div className="font-bold text-slate-900">{s.customer?.name}</div>
-                  <div className="text-[10px] text-slate-400">{s.customer?.customerCode} • {s.mealType}</div>
+              <div key={s.id} className="p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-extrabold text-sm text-[#24352D] truncate">
+                    {s.customer?.name}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#758179] mt-0.5">
+                    {s.customer?.customerCode} • {s.mealType}
+                  </div>
                 </div>
-                <span className="text-slate-500 font-medium">
+                <span className="px-2.5 py-1 rounded-lg bg-[#FAF6ED] text-[#205D48] font-bold shrink-0">
                   {new Date(s.scanTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="p-8 text-center text-xs text-slate-400">No scans recorded yet today.</p>
+          <div className="p-4">
+            <EmptyState
+              icon={CalendarCheck}
+              title={isMarathi ? 'आज अद्याप कोणतीही नोंद नाही.' : 'No scans recorded yet today.'}
+            />
+          </div>
         )}
-      </div>
+      </SurfaceCard>
     </div>
   );
 };
