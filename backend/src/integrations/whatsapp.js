@@ -6,7 +6,16 @@ export class WhatsAppService {
     this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
     this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     this.apiVersion = process.env.WHATSAPP_API_VERSION || 'v21.0';
-    this.isEnabled = process.env.WHATSAPP_ENABLED === 'true' && Boolean(this.accessToken) && Boolean(this.phoneNumberId);
+   const isTestEnvironment =
+  process.env.NODE_ENV === 'test' ||
+  process.env.QA_TEST_MODE === 'true' ||
+  process.env.npm_lifecycle_event === 'test';
+
+this.isEnabled =
+  !isTestEnvironment &&
+  process.env.WHATSAPP_ENABLED === 'true' &&
+  Boolean(this.accessToken) &&
+  Boolean(this.phoneNumberId);
   }
 
   // Format message text based on template and data
@@ -65,7 +74,18 @@ export class WhatsAppService {
     let deliveryStatus = 'MOCKED';
     let whatsappMessageId = null;
 
-    if (this.isEnabled && phone) {
+    const isTestEnv =
+      process.env.NODE_ENV === 'test' ||
+      process.env.QA_TEST_MODE === 'true' ||
+      process.env.npm_lifecycle_event === 'test';
+    const canSendLive =
+      !isTestEnv &&
+      this.isEnabled &&
+      process.env.WHATSAPP_ENABLED === 'true' &&
+      Boolean(this.accessToken) &&
+      Boolean(this.phoneNumberId);
+
+    if (canSendLive && phone) {
       try {
         // Clean phone number: international standard (e.g. 919876543210)
         let formattedPhone = phone.replace(/\D/g, '');

@@ -44,7 +44,10 @@ const verifyResetTokenLimiter = rateLimit({
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour window
   max: 8,
-  skip: () => process.env.NODE_ENV === 'test' || process.env.npm_lifecycle_event === 'test',
+ skip: () =>
+  process.env.QA_TEST_MODE === 'true' ||
+  process.env.NODE_ENV === 'test' ||
+  process.env.npm_lifecycle_event === 'test',
   validate: false,
   standardHeaders: true,
   legacyHeaders: false,
