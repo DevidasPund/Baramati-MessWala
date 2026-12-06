@@ -43,6 +43,14 @@ export const TRANSLATIONS = {
       searchPlaceholder: 'नाव किंवा मोबाईल नंबर शोधा...',
     },
     customer: {
+      home: {
+        monthlyAttendance: 'मासिक हजेरी',
+        profileTitle: 'प्रोफाइल',
+        editProfile: 'प्रोफाइल बदला',
+        mobile: 'मोबाईल',
+        address: 'पत्ता',
+        plan: 'सबस्क्रिप्शन प्लॅन',
+      },
       nav: {
         home: 'होम',
         dailyAttendance: 'हजेरी',
@@ -171,6 +179,19 @@ export const TRANSLATIONS = {
       customerSearch: 'ग्राहक शोधा',
       scanQrCta: 'QR स्कॅन',
     },
+    register: {
+      personalDetails: '१. वैयक्तिक माहिती',
+      planSelection: '२. प्लॅन निवडा',
+      paymentSection: '३. पेमेंट सारांश',
+      confirmation: '४. नोंदणी आणि पेमेंट स्थिती',
+      selectPlan: 'प्लॅन निवडा',
+      selectedPlan: 'निवडलेला प्लॅन',
+      totalPayable: 'एकूण देय रक्कम',
+      payNow: 'आता पैसे भरा',
+      proceedToPayment: 'पेमेंट करा',
+      payLater: 'नंतर पैसे भरा (नोंदणी करा)',
+      awaitingVerification: 'पेमेंट पडताळणी बाकी',
+    },
   },
   en: {
     brand: {
@@ -212,6 +233,14 @@ export const TRANSLATIONS = {
       searchPlaceholder: 'Search by name or mobile number...',
     },
     customer: {
+      home: {
+        monthlyAttendance: 'Monthly Attendance',
+        profileTitle: 'Profile',
+        editProfile: 'Edit Profile',
+        mobile: 'Mobile',
+        address: 'Address',
+        plan: 'Subscription Plan',
+      },
       nav: {
         home: 'Home',
         dailyAttendance: 'Attendance',
@@ -339,6 +368,19 @@ export const TRANSLATIONS = {
       todayScans: "Today's Scans",
       customerSearch: 'Customer Search',
       scanQrCta: 'Scan QR',
+    },
+    register: {
+      personalDetails: '1. Personal Details',
+      planSelection: '2. Select Plan',
+      paymentSection: '3. Payment Summary',
+      confirmation: '4. Registration & Payment Status',
+      selectPlan: 'Select Plan',
+      selectedPlan: 'Selected Plan',
+      totalPayable: 'Total Payable',
+      payNow: 'Pay Now',
+      proceedToPayment: 'Proceed to Payment',
+      payLater: 'Pay Later (Complete Registration)',
+      awaitingVerification: 'Awaiting Payment Verification',
     },
   },
 };

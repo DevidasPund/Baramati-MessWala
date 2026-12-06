@@ -51,21 +51,18 @@ export const CustomerLayout = () => {
     navigate('/login', { replace: true });
   };
 
-  // Primary & supporting routes (preserving all existing customer URLs)
+  // Primary Customer Portal links (Menu & Attendance tab removed from Customer nav)
   const desktopNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
-    { label: t('customer.nav.dailyAttendance'), path: '/customer/attendance', icon: CalendarCheck },
     { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
     { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
-    { label: t('customer.nav.menu'), path: '/customer/menu', icon: UtensilsCrossed },
-    { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
     { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
+    { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
-  // Mobile bottom navigation anchored on 3 primary sections + Home + Security
+  // Mobile 4-tab bottom navigation: Home | Payments | My QR | Security
   const bottomNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
-    { label: t('customer.nav.dailyAttendance'), path: '/customer/attendance', icon: CalendarCheck },
     { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
     { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
     { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
@@ -170,12 +167,12 @@ export const CustomerLayout = () => {
         <Outlet />
       </main>
 
-      {/* Mobile Fixed Bottom Navigation (5 equal-width 44px+ targets) */}
+      {/* Mobile Fixed Bottom Navigation (4 equal-width 44px+ targets) */}
       <nav
         aria-label="Customer bottom navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-lg pb-safe"
       >
-        <div className="grid grid-cols-5 items-stretch h-16 px-1">
+        <div className="grid grid-cols-4 items-stretch h-16 px-1">
           {bottomNavLinks.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
