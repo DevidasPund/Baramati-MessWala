@@ -16,6 +16,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomerBillsPage = () => {
   const { user } = useAuth();
@@ -127,11 +128,11 @@ export const CustomerBillsPage = () => {
         )}
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 mobile-cards-scroll">
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बाकी रक्कम</span>
-          <div className={`text-xl sm:text-2xl font-extrabold mt-0.5 sm:mt-1 ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+      {/* Summary KPI Cards (Compact 2-col on mobile, 3-col on tablet/desktop) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 min-w-0 max-w-full">
+        <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण बाकी रक्कम</span>
+          <div className={`text-lg sm:text-2xl font-extrabold mt-0.5 sm:mt-1 break-words ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
             ₹{totalOutstanding.toLocaleString('en-IN')}
           </div>
           <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
@@ -139,15 +140,15 @@ export const CustomerBillsPage = () => {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण बिले</span>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
+        <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण बिले</span>
+          <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
           <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">मासिक स्टेटमेंट्स</div>
         </div>
 
-        <div className="col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">एकूण भरलेली रक्कम</span>
-          <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1">
+        <div className="min-w-0 max-w-full col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block break-words">एकूण भरलेली रक्कम</span>
+          <div className="text-lg sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1 break-words">
             ₹{payments.filter(p => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}
           </div>
           <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">यशस्वी जमा व्यवहार</div>
@@ -165,9 +166,8 @@ export const CustomerBillsPage = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-16 text-xs text-slate-400 font-bold space-y-2">
-            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p>बिल माहिती लोड होत आहे...</p>
+          <div className="p-4">
+            <PaymentsSkeleton />
           </div>
         ) : invoices.length > 0 ? (
           <>

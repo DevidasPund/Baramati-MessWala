@@ -3,6 +3,7 @@ import { CalendarCheck, Coffee, Utensils, Moon, CheckCircle2, Clock, Filter, Ale
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomerAttendancePage = () => {
   const { user } = useAuth();
@@ -104,9 +105,8 @@ export const CustomerAttendancePage = () => {
       {/* History Table & Mobile Cards */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs font-bold text-slate-400 space-y-2">
-            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p>हजेरी नोंद लोड होत आहे...</p>
+          <div className="p-4">
+            <AttendanceSkeleton />
           </div>
         ) : filteredRecords.length > 0 ? (
           <>

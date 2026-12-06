@@ -86,7 +86,7 @@ export const AdminLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { lang, setLang, isMarathi } = useLanguage();
+  const { lang, setLang, isMarathi, t } = useLanguage();
 
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
@@ -603,15 +603,13 @@ export const AdminLayout = () => {
         >
           {[
             {
-              nameMr: 'होम',
-              nameEn: 'Home',
+              labelKey: 'admin.bottomTabs.home',
               path: '/admin/dashboard',
               icon: LayoutDashboard,
               isActive: (p) => p === '/admin' || p === '/admin/dashboard',
             },
             {
-              nameMr: 'ग्राहक',
-              nameEn: 'Customers',
+              labelKey: 'admin.bottomTabs.customers',
               path: '/admin/customers',
               icon: Users,
               isActive: (p) =>
@@ -619,15 +617,13 @@ export const AdminLayout = () => {
                 (p.startsWith('/admin/customers/') && !p.includes('customer-verification')),
             },
             {
-              nameMr: 'अहवाल',
-              nameEn: 'Reports',
+              labelKey: 'admin.bottomTabs.reports',
               path: '/admin/reports',
               icon: BarChart3,
               isActive: (p) => p.startsWith('/admin/reports'),
             },
             {
-              nameMr: 'पेमेंट',
-              nameEn: 'Payments',
+              labelKey: 'admin.bottomTabs.payments',
               path: '/admin/payment-management',
               icon: CreditCard,
               isActive: (p) =>
@@ -636,8 +632,7 @@ export const AdminLayout = () => {
                 p.startsWith('/admin/payments'),
             },
             {
-              nameMr: 'मेनू',
-              nameEn: 'Menu',
+              labelKey: 'admin.bottomTabs.menu',
               path: '/admin/menu',
               icon: UtensilsCrossed,
               isActive: (p) => p.startsWith('/admin/menu') || p.startsWith('/admin/extra-meals'),
@@ -645,7 +640,7 @@ export const AdminLayout = () => {
           ].map((item) => {
             const active = item.isActive(location.pathname);
             const Icon = item.icon;
-            const label = isMarathi ? item.nameMr : item.nameEn;
+            const label = t(item.labelKey);
             return (
               <Link
                 key={item.path}

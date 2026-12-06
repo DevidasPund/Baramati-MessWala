@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import api from '../../services/api';
+import { MenuSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomerMenuPage = () => {
   const [todayMenu, setTodayMenu] = useState(null);
@@ -75,6 +76,9 @@ export const CustomerMenuPage = () => {
       </div>
 
       {/* Meal Breakdown Grid */}
+      {loading ? (
+        <MenuSkeleton />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {/* Lunch Card */}
         <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden">
@@ -200,6 +204,7 @@ export const CustomerMenuPage = () => {
           </p>
         </div>
       </div>
+      )}
 
       {/* Hygiene and Quality Assurance */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { MenuSkeleton } from '../../components/common/StatePrimitives';
 
 export const FoodMenuPage = () => {
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -280,7 +281,7 @@ export const FoodMenuPage = () => {
 
       {/* Menus Grid */}
       {loading ? (
-        <div className="text-center py-20 text-xs text-slate-500 font-medium">मेनू लोड होत आहे...</div>
+        <MenuSkeleton />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[

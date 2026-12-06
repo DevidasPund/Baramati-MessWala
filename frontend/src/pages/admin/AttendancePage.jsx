@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
+import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
 
 export const AttendancePage = () => {
   const [searchParams] = useSearchParams();
@@ -221,7 +222,9 @@ export const AttendancePage = () => {
       {/* Attendance Records Table & Mobile Cards */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs text-slate-500 font-medium">हजेरी नोंदी लोड होत आहेत...</div>
+          <div className="p-4">
+            <AttendanceSkeleton />
+          </div>
         ) : records.length > 0 ? (
           <>
             {/* Mobile Cards View (sm:hidden) */}

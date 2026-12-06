@@ -24,6 +24,7 @@ import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { buildWhatsAppUrl } from '../../utils/phone';
+import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
 import {
   formatCurrencyIN,
   formatDateIST,
@@ -305,56 +306,62 @@ export const PaymentManagementPage = () => {
         </div>
       </div>
 
-      {/* 5 Financial KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mobile-cards-scroll admin-kpi-carousel">
+      {/* 5 Financial KPI Cards (Compact 2-col on mobile, 5-col on desktop) */}
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5 lg:gap-3 min-w-0 max-w-full">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
             <div
               key={kpi.label}
-              className={`rounded-2xl border p-3.5 sm:p-4 shadow-xs flex flex-col justify-between min-h-[118px] ${kpi.cardClass}`}
+              className={`min-w-0 max-w-full rounded-2xl border p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[104px] ${kpi.cardClass}`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-extrabold leading-snug">{kpi.label}</span>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconClass}`}>
-                  <Icon className="w-4 h-4" />
+              <div className="flex items-start justify-between gap-1.5 min-w-0">
+                <span className="text-[11px] sm:text-xs font-extrabold leading-snug break-words min-w-0">{kpi.label}</span>
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconClass}`}>
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="mt-2">
-                <div className="text-xl sm:text-2xl font-black tracking-tight">{kpi.value}</div>
-                <div className="text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
+              <div className="mt-2 min-w-0">
+                <div className="text-lg sm:text-2xl font-black tracking-tight break-words">{kpi.value}</div>
+                <div className="text-[10px] sm:text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Section 9: 6 Navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        {tabs.map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-extrabold whitespace-nowrap border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#205D48] text-white border-[#205D48] shadow-xs'
-                  : 'bg-white text-[#123F30] border-[#EAE3D2] hover:bg-[#FAF6ED]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                  active ? 'bg-white/20 text-white' : 'bg-[#F0F6F2] text-[#205D48]'
+      {/* Section 9: 6 Navigation Tabs with right-edge scroll fade */}
+      <div className="relative max-w-full">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-8 scrollbar-none">
+          {tabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-extrabold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-[#205D48] text-white border-[#205D48] shadow-xs'
+                    : 'bg-white text-[#123F30] border-[#EAE3D2] hover:bg-[#FAF6ED]'
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    active ? 'bg-white/20 text-white' : 'bg-[#F0F6F2] text-[#205D48]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 bottom-1 w-8 bg-gradient-to-l from-[#FAF6ED] to-transparent"
+        />
       </div>
 
       {/* Section 10 Filters Row */}
@@ -434,10 +441,8 @@ export const PaymentManagementPage = () => {
       {['all', 'pending', 'verified', 'rejected'].includes(activeTab) && (
         <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
           {loading ? (
-            <div className="p-5 space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 bg-[#FAF6ED] rounded-xl animate-pulse" />
-              ))}
+            <div className="p-4">
+              <PaymentsSkeleton />
             </div>
           ) : filteredTransactions.length === 0 ? (
             <div className="py-14 text-center space-y-2">

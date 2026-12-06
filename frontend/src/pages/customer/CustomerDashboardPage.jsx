@@ -553,10 +553,10 @@ export const CustomerDashboardPage = () => {
           </Link>
         </section>
 
-        {/* 4. QR Pass directly below Summary Tiles */}
-        <section className="rounded-2xl bg-white border border-stone-200/80 p-5 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
-            <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2 flex-1">
+        {/* 4. Compact QR Pass Action Card (QR image opens on tap) */}
+        <section className="rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
               <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[#205D48] bg-[#FAF6ED] px-3 py-1 rounded-full border border-[#205D48]/15">
                 <QrCode className="w-3.5 h-3.5" />
                 <span>{t('customer.qr.title')}</span>
@@ -566,46 +566,18 @@ export const CustomerDashboardPage = () => {
                   </span>
                 )}
               </div>
-              <h2 className="text-lg font-extrabold text-[#24352D]">{customerCode}</h2>
-              <p className="text-xs sm:text-sm text-[#758179] max-w-md">{t('customer.qr.subtitle')}</p>
-
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setQrModalOpen(true)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Maximize2 className="w-4 h-4" />
-                  <span>{t('customer.qr.fullscreen')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadQrPng}
-                  disabled={!qrToken}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#24352D] border border-stone-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4 text-[#205D48]" />
-                  <span>{t('customer.qr.downloadPng')}</span>
-                </button>
-              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#24352D]">{customerCode}</h2>
+              <p className="text-xs sm:text-sm text-[#758179]">{t('customer.qr.subtitle')}</p>
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#FAF6ED] border border-stone-200 shrink-0">
-              {qrToken ? (
-                <QRCodeSVG
-                  id="customer-dashboard-qr-svg"
-                  value={qrToken}
-                  size={136}
-                  bgColor="#FFFFFF"
-                  fgColor="#123F30"
-                  level="M"
-                />
-              ) : (
-                <div className="w-[136px] h-[136px] flex items-center justify-center text-xs text-[#758179] text-center p-2">
-                  {t('common.noData')}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer shrink-0"
+            >
+              <QrCode className="w-4 h-4 text-[#FFC94A]" />
+              <span>{t('customer.hero.showQr')}</span>
+            </button>
           </div>
         </section>
 
@@ -878,12 +850,29 @@ export const CustomerDashboardPage = () => {
               </div>
               <div className="p-4 rounded-2xl bg-[#FAF6ED] inline-block border border-stone-200">
                 {qrToken ? (
-                  <QRCodeSVG value={qrToken} size={220} bgColor="#FFFFFF" fgColor="#123F30" level="M" />
+                  <QRCodeSVG
+                    id="customer-dashboard-qr-svg"
+                    value={qrToken}
+                    size={220}
+                    bgColor="#FFFFFF"
+                    fgColor="#123F30"
+                    level="M"
+                  />
                 ) : (
                   <p className="text-xs text-[#758179]">{t('common.noData')}</p>
                 )}
               </div>
               <p className="text-xs text-[#758179]">{t('customer.qr.subtitle')}</p>
+              {qrToken && (
+                <button
+                  type="button"
+                  onClick={handleDownloadQrPng}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#205D48] border border-[#205D48]/25 text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{t('customer.qr.downloadPng')}</span>
+                </button>
+              )}
             </div>
           </div>
         )}

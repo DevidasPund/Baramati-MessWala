@@ -337,10 +337,10 @@ export const LoginPage = () => {
               
               <div className="relative flex items-center">
                 {roleTab === 'CUSTOMER' ? (
-                  <>
-                    <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-stone-500">
-                      <Phone className="w-4 h-4 text-[#9B521F]" />
-                      <span className="text-xs font-bold text-stone-600 dark:text-stone-400 border-r border-stone-300 dark:border-stone-700 pr-1.5 font-sans">
+                  <div className="flex items-center w-full h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-[#d6112b]/25 focus-within:border-[#d6112b] transition-all">
+                    <div className="flex items-center gap-1.5 pl-3 pr-2.5 h-full bg-[#FAF6ED]/80 dark:bg-[#3E1D0E] border-r border-stone-200 dark:border-[#4A200E] shrink-0 select-none">
+                      <Phone className="w-4 h-4 text-[#9B521F] shrink-0" />
+                      <span className="text-xs font-bold text-stone-700 dark:text-stone-300 font-sans">
                         +91
                       </span>
                     </div>
@@ -366,9 +366,9 @@ export const LoginPage = () => {
                         }
                       }}
                       placeholder={isMarathi ? '१०-अंकी मोबाइल नंबर' : '10-digit mobile number'}
-                      className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
+                      className="flex-1 min-w-0 h-full px-3 bg-transparent text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none font-sans"
                     />
-                  </>
+                  </div>
                 ) : (
                   <>
                     <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-400">

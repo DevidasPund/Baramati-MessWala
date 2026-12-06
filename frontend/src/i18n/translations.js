@@ -45,7 +45,7 @@ export const TRANSLATIONS = {
     customer: {
       nav: {
         home: 'होम',
-        dailyAttendance: 'दैनिक हजेरी',
+        dailyAttendance: 'हजेरी',
         payments: 'जमा रक्कम',
         myQr: 'माझा QR',
         menu: 'मेनू',
@@ -153,7 +153,7 @@ export const TRANSLATIONS = {
       bottomTabs: {
         home: 'होम',
         customers: 'ग्राहक',
-        scan: 'स्कॅन',
+        reports: 'अहवाल',
         payments: 'पेमेंट',
         menu: 'मेनू',
       },
@@ -214,7 +214,7 @@ export const TRANSLATIONS = {
     customer: {
       nav: {
         home: 'Home',
-        dailyAttendance: 'Daily Attendance',
+        dailyAttendance: 'Attendance',
         payments: 'Payments',
         myQr: 'My QR',
         menu: 'Menu',
@@ -322,7 +322,7 @@ export const TRANSLATIONS = {
       bottomTabs: {
         home: 'Home',
         customers: 'Customers',
-        scan: 'Scan',
+        reports: 'Reports',
         payments: 'Payments',
         menu: 'Menu',
       },

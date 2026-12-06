@@ -29,6 +29,7 @@ import {
   DeactivateCustomerModal,
 } from '../../components/admin/CustomerActionModals';
 import { formatDateIST, formatCurrencyIN, getStatusBadgeStyle, getStatusLabel } from '../../components/admin/DashboardSections';
+import { CustomersSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomersPage = () => {
   const { isMarathi } = useLanguage();
@@ -381,15 +382,37 @@ export const CustomersPage = () => {
             </select>
           </div>
         </div>
+
+        {/* Test-customer toggle (disabled until backend exposes explicit is_test field) */}
+        <div className="pt-2 border-t border-[#F5EFE6] flex flex-wrap items-center justify-between gap-2">
+          <label
+            title={
+              isMarathi
+                ? 'डेटाबेसमध्ये is_test फील्ड उपलब्ध नसल्याने हा पर्याय सध्या बंद आहे.'
+                : 'Unavailable until backend customer API exposes an explicit is_test flag.'
+            }
+            className="inline-flex items-center gap-2 text-xs font-bold text-stone-400 cursor-not-allowed select-none"
+          >
+            <input
+              type="checkbox"
+              checked={false}
+              disabled
+              aria-label={isMarathi ? 'चाचणी ग्राहक दाखवा' : 'Show test customers'}
+              className="w-4 h-4 rounded border-stone-300 accent-[#205D48] disabled:opacity-50"
+            />
+            <span>{isMarathi ? 'चाचणी ग्राहक दाखवा' : 'Show test customers'}</span>
+            <span className="px-2 py-0.5 rounded-full bg-stone-100 text-[10px] font-bold text-stone-500">
+              {isMarathi ? 'API मध्ये अनुपलब्ध' : 'No API flag'}
+            </span>
+          </label>
+        </div>
       </div>
 
       {/* 4 & 5. Desktop CRM Table & Mobile Responsive Customer Cards */}
-      <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-visible">
         {loading ? (
-          <div className="p-5 space-y-3">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-16 bg-[#FAF6ED] rounded-xl animate-pulse" />
-            ))}
+          <div className="p-4">
+            <CustomersSkeleton />
           </div>
         ) : customers.length === 0 ? (
           <div className="py-16 text-center space-y-2">
@@ -482,31 +505,59 @@ export const CustomersPage = () => {
                       </button>
                     )}
 
-                    <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-                      <Link
-                        to={`/admin/customers/${c.id}`}
-                        className="col-span-2 py-2 px-2 min-h-[44px] bg-[#F0F6F2] text-[#123F30] border border-[#CCE6D8] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>{isMarathi ? 'प्रोफाइल' : 'Profile'}</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => setPayCustomer(c)}
-                        className="py-2 px-2 min-h-[44px] bg-[#205D48] text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
-                        title={isMarathi ? 'पेमेंट जमा' : 'Record Payment'}
-                      >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        <span>{isMarathi ? 'पे' : 'Pay'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRenewCustomer(c)}
-                        className="py-2 px-2 min-h-[44px] bg-[#FFC94A] text-[#123F30] rounded-xl text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
-                        title={isMarathi ? 'नूतनीकरण' : 'Renew'}
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex items-center justify-end gap-2 pt-0.5 relative">
+                      {due > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayCustomer(c)}
+                          className="flex-1 py-2 px-3 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                          title={isMarathi ? 'पेमेंट जमा' : 'Record Payment'}
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>{isMarathi ? 'पैसे भरा (Pay)' : 'Pay'}</span>
+                        </button>
+                      )}
+
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenMenuId((prev) => (prev === c.id ? null : c.id))}
+                          aria-label={isMarathi ? 'इतर पर्याय' : 'More actions'}
+                          aria-expanded={openMenuId === c.id}
+                          className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F0F6F2] hover:bg-[#FAF6ED] text-[#123F30] border border-[#CCE6D8] flex items-center justify-center cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+
+                        {openMenuId === c.id && (
+                          <div
+                            role="menu"
+                            className="absolute right-0 bottom-12 z-30 w-44 rounded-xl bg-white border border-[#EAE3D2] shadow-xl py-1.5 text-xs font-bold text-[#123F30]"
+                          >
+                            <Link
+                              to={`/admin/customers/${c.id}`}
+                              role="menuitem"
+                              onClick={() => setOpenMenuId(null)}
+                              className="flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-[#F0F6F2]"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-[#205D48]" />
+                              <span>{isMarathi ? 'प्रोफाइल पहा' : 'Profile'}</span>
+                            </Link>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                fetchCustomers();
+                              }}
+                              className="w-full flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-[#F0F6F2] text-left cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5 text-[#205D48]" />
+                              <span>{isMarathi ? 'रिफ्रेश करा' : 'Refresh'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

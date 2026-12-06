@@ -87,7 +87,7 @@ export const StaffLayout = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 p-3 sm:p-6">
+      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 p-3 sm:p-6 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
         <Outlet />
       </main>
 

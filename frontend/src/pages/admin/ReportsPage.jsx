@@ -66,58 +66,65 @@ export const ReportsPage = () => {
         </div>
 
         {/* Date Range Picker */}
-        <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
-          <Calendar className="w-4 h-4 text-blue-600" />
+        <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs w-full sm:w-auto max-w-full">
+          <Calendar className="w-4 h-4 text-[#205D48] shrink-0" />
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
+            className="min-w-0 flex-1 sm:flex-none px-2 py-1.5 min-h-[38px] bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
           />
           <span className="text-xs text-slate-400 font-semibold">ते</span>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
+            className="min-w-0 flex-1 sm:flex-none px-2 py-1.5 min-h-[38px] bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
           />
         </div>
       </div>
 
-      {/* Analytics KPI Summary Cards */}
+      {/* Analytics KPI Summary Cards (2-col mobile, 4-col desktop) */}
       {loading || !report ? (
-        <div className="h-40 bg-slate-100 rounded-3xl animate-pulse"></div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 animate-pulse motion-reduce:animate-none">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-24 bg-white border border-stone-200/80 rounded-2xl p-4 space-y-2">
+              <div className="h-3 w-20 rounded bg-stone-200" />
+              <div className="h-6 w-16 rounded bg-[#FAF6ED]" />
+            </div>
+          ))}
+        </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mobile-cards-scroll">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">एकूण जमा महसूल</span>
-            <div className="text-2xl font-black text-emerald-600">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 min-w-0 max-w-full">
+          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण जमा महसूल</span>
+            <div className="text-xl sm:text-2xl font-black text-emerald-600 break-words">
               ₹{Number(report.summary.totalRevenue).toLocaleString('en-IN')}
             </div>
             <p className="text-[10px] text-slate-400 font-medium">निवडलेल्या कालावधीतील रोख + UPI</p>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">एकूण हजेरी नोंदी</span>
-            <div className="text-2xl font-black text-slate-900 font-mono">
+          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण हजेरी नोंदी</span>
+            <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
               {report.summary.totalAttendance}
             </div>
-            <p className="text-[10px] text-slate-400 font-medium">
+            <p className="text-[10px] text-slate-400 font-medium break-words">
               नाश्ता: {report.summary.breakfastCount} | दुपार: {report.summary.lunchCount} | रात्र: {report.summary.dinnerCount}
             </p>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">मंजूर अतिरिक्त जेवणे</span>
-            <div className="text-2xl font-black text-blue-700 font-mono">
+          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">मंजूर अतिरिक्त जेवणे</span>
+            <div className="text-xl sm:text-2xl font-black text-blue-700 font-mono">
               {report.summary.totalExtraMeals}
             </div>
             <p className="text-[10px] text-slate-400 font-medium">बिलिंगमध्ये समाविष्ट केलेले</p>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">नवीन ग्राहक नोंदणी</span>
-            <div className="text-2xl font-black text-indigo-600 font-mono">
+          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">नवीन ग्राहक नोंदणी</span>
+            <div className="text-xl sm:text-2xl font-black text-indigo-600 font-mono">
               {report.summary.newCustomers}
             </div>
             <p className="text-[10px] text-slate-400 font-medium">या कालावधीत जोडलेले सभासद</p>
