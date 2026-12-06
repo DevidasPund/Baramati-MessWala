@@ -1,28 +1,32 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  UtensilsCrossed,
+  Users,
+  Wallet,
+  CalendarClock,
   AlertCircle,
-  UserPlus,
-  QrCode,
-  RefreshCw,
   CheckCircle2,
+  ChevronRight,
+  Search,
+  CreditCard,
   X,
+  Phone,
+  ArrowUpRight,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { buildWhatsAppUrl } from '../../utils/phone';
+import { formatCurrencyIN } from '../../components/admin/DashboardSections';
 import {
-  BusinessKpiCards,
-  QuickActionsGrid,
-  BusinessAttentionSection,
-  RevenueAnalyticsSection,
-  AttendanceAndMenuSection,
-  CustomerOverviewSection,
-  SubscriptionsAndActivitiesRow,
-  OutstandingInvoicesSection,
-  formatCurrencyIN,
-} from '../../components/admin/DashboardSections';
+  DashboardSkeleton,
+  EmptyState,
+  ErrorState,
+  ColdStartBanner,
+} from '../../components/common/StatePrimitives';
+import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
+import { FloatingScanCta } from '../../components/common/FloatingScanCta';
 
 const getTodayISTStr = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -30,67 +34,26 @@ const getTodayISTStr = () =>
 const getDateISTStr = (dateInput) =>
   new Date(dateInput).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-const getISTHeaderDate = (isMarathi) => {
-  const now = new Date();
-  if (!isMarathi) {
-    return now.toLocaleDateString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  }
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'numeric',
-    year: 'numeric',
-  }).formatToParts(now);
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  const weekdays = {
-    Sun: 'रविवार',
-    Mon: 'सोमवार',
-    Tue: 'मंगळवार',
-    Wed: 'बुधवार',
-    Thu: 'गुरुवार',
-    Fri: 'शुक्रवार',
-    Sat: 'शनिवार',
-  };
-  const months = [
-    'जानेवारी', 'फेब्रुवारी', 'मार्च', 'एप्रिल', 'मे', 'जून',
-    'जुलै', 'ऑगस्ट', 'सप्टेंबर', 'ऑक्टोबर', 'नोव्हेंबर', 'डिसेंबर',
-  ];
-  const toDev = (v) => String(v).replace(/\d/g, (d) => '०१२३४५६७८९'[d]);
-  return `${weekdays[map.weekday] || ''}, ${toDev(map.day)} ${months[Math.max(0, Number(map.month || 1) - 1)]} ${toDev(map.year)}`;
-};
-
 export const AdminDashboardPage = () => {
   const { user } = useAuth();
-  const { isMarathi } = useLanguage();
+  const { t, isMarathi } = useLanguage();
 
-  // Primary & operational dashboard states
   const [stats, setStats] = useState(null);
-  const [menuData, setMenuData] = useState(null);
   const [customersList, setCustomersList] = useState([]);
   const [subscriptionsList, setSubscriptionsList] = useState([]);
   const [paymentsList, setPaymentsList] = useState([]);
   const [mealRequestsList, setMealRequestsList] = useState([]);
-  const [feedbacksList, setFeedbacksList] = useState([]);
+  const [todayAttendanceIds, setTodayAttendanceIds] = useState(new Set());
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const requestInFlightRef = useRef(false);
 
-  // Filters
-  const [attendanceRange, setAttendanceRange] = useState('7d');
-  const [revenueFilter, setRevenueFilter] = useState('this_month');
-  const todayIST = getTodayISTStr();
-  const [customStart, setCustomStart] = useState(`${todayIST.slice(0, 7)}-01`);
-  const [customEnd, setCustomEnd] = useState(todayIST);
+  // Customer List Filters
   const [customerSearch, setCustomerSearch] = useState('');
-  const [customerFilter, setCustomerFilter] = useState('ALL');
+  const [customerFilter, setCustomerFilter] = useState('ALL'); // ALL | OVERDUE | EXPIRING | ABSENT_TODAY
 
   // Payment Modal State
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -99,76 +62,63 @@ export const AdminDashboardPage = () => {
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
-  const [paymentSuccessMsg, setPaymentSuccessMsg] = useState('');
 
-  // Bulk Reminder Toast State
-  const [reminderSending, setReminderSending] = useState(false);
-  const [reminderToast, setReminderToast] = useState('');
+  const loadDashboardData = useCallback(
+    async (isManualRefresh = false) => {
+      if (requestInFlightRef.current) return;
+      requestInFlightRef.current = true;
 
-  const loadDashboardData = useCallback(async (isManualRefresh = false, range = attendanceRange) => {
-    if (isManualRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+      if (isManualRefresh) setRefreshing(true);
+      else if (!stats) setLoading(true);
+      setError(null);
 
-    try {
-      const [
-        statsRes,
-        menuRes,
-        custRes,
-        subRes,
-        payRes,
-        mealReqRes,
-        fbRes,
-      ] = await Promise.all([
-        api.get('/admin/dashboard-stats', { params: { attendanceRange: range } }),
-        api.get('/menu/today').catch(() => ({ data: { menus: [] } })),
-        api.get('/customers', { params: { page: 1, limit: 30 } }).catch(() => ({ data: { customers: [] } })),
-        api.get('/subscriptions', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { subscriptions: [] } })),
-        api.get('/payments', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
-        api.get('/extra-meals/requests', { params: { page: 1, limit: 20 } }).catch(() => ({ data: { requests: [] } })),
-        api.get('/feedback/feedback', { params: { page: 1, limit: 10 } }).catch(() => ({ data: { feedbacks: [] } })),
-      ]);
+      try {
+        const todayStr = getTodayISTStr();
+        const [statsRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
+          api.get('/admin/dashboard-stats', { params: { attendanceRange: '7d' } }),
+          api.get('/customers', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { customers: [] } })),
+          api.get('/subscriptions', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { subscriptions: [] } })),
+          api.get('/payments', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
+          api.get('/extra-meals/requests', { params: { page: 1, limit: 20 } }).catch(() => ({ data: { requests: [] } })),
+          api.get('/attendance', { params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
+        ]);
 
-      if (statsRes?.data) setStats(statsRes.data);
-      if (menuRes?.data) setMenuData(menuRes.data);
-      setCustomersList(custRes?.data?.customers || []);
-      setSubscriptionsList(subRes?.data?.subscriptions || []);
-      setPaymentsList(payRes?.data?.payments || []);
-      setMealRequestsList(mealReqRes?.data?.requests || []);
-      setFeedbacksList(fbRes?.data?.feedbacks || []);
-    } catch (err) {
-      setError(
-        err.message ||
-          (isMarathi ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.')
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [attendanceRange, isMarathi]);
+        if (statsRes?.data) setStats(statsRes.data);
+        setCustomersList(custRes?.data?.customers || []);
+        setSubscriptionsList(subRes?.data?.subscriptions || []);
+        setPaymentsList(payRes?.data?.payments || []);
+        setMealRequestsList(mealReqRes?.data?.requests || []);
+
+        const attRecords = attRes?.data?.records || attRes?.data?.attendance || [];
+        const presentSet = new Set();
+        attRecords.forEach((r) => {
+          const cid = r.customerId || r.customer?.id;
+          if (cid) presentSet.add(cid);
+        });
+        setTodayAttendanceIds(presentSet);
+        setLastUpdated(new Date());
+      } catch (err) {
+        setError(
+          err?.message ||
+            (isMarathi ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.')
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        requestInFlightRef.current = false;
+      }
+    },
+    [stats, isMarathi]
+  );
 
   useEffect(() => {
-    loadDashboardData(false, attendanceRange);
-  }, [attendanceRange, loadDashboardData]);
+    loadDashboardData(false);
+  }, []);
 
-  // Derived Today's Menu arrays
-  const lunchItems = useMemo(() => {
-    const m = menuData?.menus?.find((item) => item.mealType === 'LUNCH');
-    return Array.isArray(m?.items) && m.items.length > 0 ? m.items : null;
-  }, [menuData]);
-
-  const dinnerItems = useMemo(() => {
-    const m = menuData?.menus?.find((item) => item.mealType === 'DINNER');
-    return Array.isArray(m?.items) && m.items.length > 0 ? m.items : null;
-  }, [menuData]);
-
-  const kpis = stats?.kpis;
-  const alerts = stats?.alerts;
+  const kpis = stats?.kpis || {};
+  const alerts = stats?.alerts || {};
   const outstandingList = useMemo(() => stats?.outstandingCustomers || [], [stats]);
-  const attendanceTrendData = stats?.charts?.dailyAttendanceTrend || [];
-  const revenueTrendData = stats?.charts?.revenueTrend || [];
 
-  // Map customerId -> total outstanding balance from live invoices
   const balanceByCustomerId = useMemo(() => {
     const map = new Map();
     outstandingList.forEach((o) => {
@@ -179,171 +129,58 @@ export const AdminDashboardPage = () => {
     return map;
   }, [outstandingList]);
 
-  // Filtered recent customers for Section 9
-  const filteredCustomers = useMemo(() => {
-    const q = customerSearch.trim().toLowerCase();
-    return customersList
-      .filter((c) => {
-        if (customerFilter === 'ACTIVE' && !['ACTIVE', 'APPROVED'].includes(c.status)) return false;
-        if (customerFilter === 'PENDING_APPROVAL' && c.status !== 'PENDING_APPROVAL') return false;
-        if (customerFilter === 'PAUSED' && c.status !== 'PAUSED') return false;
-        if (!q) return true;
-        return (
-          (c.name || '').toLowerCase().includes(q) ||
-          (c.customerCode || '').toLowerCase().includes(q) ||
-          (c.phone || '').includes(q)
-        );
-      })
-      .slice(0, 8);
-  }, [customersList, customerSearch, customerFilter]);
-
-  // Revenue Analytics filtering (This Week / This Month / Last Month / Custom)
-  const { dailyRevenueData, collectedInRange, paymentDistribution } = useMemo(() => {
-    const nowStr = getTodayISTStr();
-    const [yrStr, moStr] = nowStr.split('-');
-    const yr = Number(yrStr);
-    const mo = Number(moStr);
-
-    let startStr = `${yrStr}-${moStr}-01`;
-    let endStr = nowStr;
-
-    if (revenueFilter === 'this_week') {
-      const weekAgo = new Date(Date.now() - 6 * 86400000);
-      startStr = getDateISTStr(weekAgo);
-      endStr = nowStr;
-    } else if (revenueFilter === 'last_month') {
-      const prevStart = new Date(yr, mo - 2, 1);
-      const prevEnd = new Date(yr, mo - 1, 0);
-      startStr = getDateISTStr(prevStart);
-      endStr = getDateISTStr(prevEnd);
-    } else if (revenueFilter === 'custom') {
-      startStr = customStart || startStr;
-      endStr = customEnd || endStr;
-    }
-
-    const verifiedInRange = paymentsList.filter((p) => {
-      if (p.status !== 'VERIFIED') return false;
-      const dStr = getDateISTStr(p.createdAt);
-      return dStr >= startStr && dStr <= endStr;
+  const expiringCustomerIds = useMemo(() => {
+    const nowMs = Date.now();
+    const in7DaysMs = nowMs + 7 * 86400000;
+    const set = new Set();
+    subscriptionsList.forEach((s) => {
+      if (s.status === 'ACTIVE' && s.endDate) {
+        const endMs = new Date(s.endDate).getTime();
+        if (endMs >= nowMs && endMs <= in7DaysMs && s.customerId) {
+          set.add(s.customerId);
+        }
+      }
     });
+    return set;
+  }, [subscriptionsList]);
 
-    const dailyMap = new Map();
-    verifiedInRange.forEach((p) => {
-      const dStr = getDateISTStr(p.createdAt);
-      dailyMap.set(dStr, (dailyMap.get(dStr) || 0) + Number(p.amount || 0));
-    });
-
-    const sortedDays = Array.from(dailyMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([dStr, amount]) => {
-        const [, m, d] = dStr.split('-');
-        return { date: dStr, label: `${d}/${m}`, amount };
-      });
-
-    const rangeSum = verifiedInRange.reduce((s, p) => s + Number(p.amount || 0), 0);
-
-    const statusBuckets = {
-      VERIFIED: { count: 0, amount: 0 },
-      PENDING: { count: 0, amount: 0 },
-      REJECTED: { count: 0, amount: 0 },
-    };
-    paymentsList.forEach((p) => {
-      const key = statusBuckets[p.status] ? p.status : 'PENDING';
-      statusBuckets[key].count += 1;
-      statusBuckets[key].amount += Number(p.amount || 0);
-    });
-
-    const dist = [
-      {
-        key: 'VERIFIED',
-        label: isMarathi ? 'प्रमाणित (Verified)' : 'Verified',
-        count: statusBuckets.VERIFIED.count,
-        amount: statusBuckets.VERIFIED.amount,
-        barColor: 'bg-[#205D48]',
-      },
-      {
-        key: 'PENDING',
-        label: isMarathi ? 'प्रलंबित (Pending)' : 'Pending',
-        count: statusBuckets.PENDING.count,
-        amount: statusBuckets.PENDING.amount,
-        barColor: 'bg-[#FFC94A]',
-      },
-      {
-        key: 'REJECTED',
-        label: isMarathi ? 'नाकारलेले (Rejected)' : 'Rejected',
-        count: statusBuckets.REJECTED.count,
-        amount: statusBuckets.REJECTED.amount,
-        barColor: 'bg-rose-500',
-      },
-    ];
-
-    return {
-      dailyRevenueData: sortedDays,
-      collectedInRange: rangeSum,
-      paymentDistribution: dist,
-    };
-  }, [paymentsList, revenueFilter, customStart, customEnd, isMarathi]);
-
-  // Section 6: Build Business Attention Alerts strictly from real API counts
-  const attentionAlertsList = useMemo(() => {
+  // Top 3 Urgent Prioritized Actions ("आज काय करायचे")
+  const priorityActions = useMemo(() => {
     const items = [];
     const pendingApprovals = Number(alerts?.pendingApprovals?.count || 0);
-    const openComplaints = Number(stats?.activities?.pendingComplaints?.length || 0);
-    const pendingPaymentVerifyCount = paymentsList.filter((p) => p.status === 'PENDING').length;
+    const pendingPaymentsCount = paymentsList.filter((p) => p.status === 'PENDING').length;
     const pendingDuesAmt = Number(kpis?.pendingPayments || 0);
     const expiringCount = Number(kpis?.expiringSubscriptions || 0);
-    const pendingSkipOrExtra =
-      Number(alerts?.pendingExtraMeals?.count || 0) +
-      mealRequestsList.filter((r) => r.status === 'PENDING').length;
-
-    const istHour = Number(
-      new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false })
-    );
-    const activeCount = Number(kpis?.totalApprovedCustomers || 0);
-    const todayAtt = Number(kpis?.todayAttendance ?? kpis?.todayTotalAttendance ?? 0);
+    const pendingMealReqs = mealRequestsList.filter((r) => r.status === 'PENDING').length;
+    const openComplaints = Number(stats?.activities?.pendingComplaints?.length || 0);
 
     if (pendingApprovals > 0) {
       items.push({
-        id: 'pending-approvals',
+        id: 'approvals',
         severity: 'urgent',
         title: isMarathi
-          ? `${pendingApprovals} नवीन ग्राहक पडताळणी प्रलंबित`
+          ? `${pendingApprovals} नवीन ग्राहक मंजुरी प्रलंबित`
           : `${pendingApprovals} Pending Customer Approvals`,
         subtitle: isMarathi
-          ? 'ग्राहकांना लॉगिन व QR हजेरीसाठी मंजुरी आवश्यक आहे.'
-          : 'New registrations waiting for owner approval.',
-        cta: isMarathi ? 'मंजुरी द्या' : 'Review',
+          ? 'ग्राहकांचे खाते तपासून सक्रिय करा.'
+          : 'Review and approve waiting customer registrations.',
         to: '/admin/customer-verification',
+        cta: isMarathi ? 'तपासा' : 'Review',
       });
     }
 
-    if (pendingPaymentVerifyCount > 0) {
+    if (pendingPaymentsCount > 0) {
       items.push({
-        id: 'pending-pay-verify',
+        id: 'verify-payments',
         severity: 'urgent',
         title: isMarathi
-          ? `${pendingPaymentVerifyCount} पेमेंट पडताळणी बाकी`
-          : `${pendingPaymentVerifyCount} Payments Awaiting Verification`,
+          ? `${pendingPaymentsCount} UPI पेमेंट पडताळणी बाकी`
+          : `${pendingPaymentsCount} Payments Awaiting Verification`,
         subtitle: isMarathi
-          ? 'ग्राहकांनी पाठवलेल्या UPI/रोख पावत्या तपासा.'
-          : 'Customer payment submissions ready for approval.',
-        cta: isMarathi ? 'पडताळणी करा' : 'Verify',
+          ? 'ग्राहकांनी पाठवलेले पेमेंट तपासून मंजूर करा.'
+          : 'Confirm UPI references and update customer balances.',
         to: '/admin/payment-management',
-      });
-    }
-
-    if (openComplaints > 0) {
-      items.push({
-        id: 'open-complaints',
-        severity: 'urgent',
-        title: isMarathi
-          ? `${openComplaints} तक्रारी / अभिप्राय अनुत्तरित`
-          : `${openComplaints} Unresolved Complaints`,
-        subtitle: isMarathi
-          ? 'ग्राहकांच्या तक्रारींचे त्वरित निवारण करा.'
-          : 'Open customer feedback requiring resolution.',
-        cta: isMarathi ? 'तपासा' : 'Resolve',
-        to: '/admin/feedback',
+        cta: isMarathi ? 'पडताळा' : 'Verify',
       });
     }
 
@@ -352,13 +189,13 @@ export const AdminDashboardPage = () => {
         id: 'pending-dues',
         severity: 'attention',
         title: isMarathi
-          ? `${formatCurrencyIN(pendingDuesAmt)} थकबाकी बाकी`
-          : `${formatCurrencyIN(pendingDuesAmt)} Outstanding Balance`,
+          ? `${formatCurrencyIN(pendingDuesAmt)} एकूण थकबाकी`
+          : `${formatCurrencyIN(pendingDuesAmt)} Outstanding Dues`,
         subtitle: isMarathi
-          ? `${kpis?.pendingCustomersCount || outstandingList.length} ग्राहकांची बिले थकीत आहेत.`
-          : `${kpis?.pendingCustomersCount || outstandingList.length} customers have unpaid dues.`,
-        cta: isMarathi ? 'वसूली पहा' : 'Collect',
+          ? `${outstandingList.length} ग्राहकांची बिले बाकी आहेत.`
+          : `${outstandingList.length} customers have pending balances.`,
         to: '/admin/payment-management',
+        cta: isMarathi ? 'वसूली' : 'Collect',
       });
     }
 
@@ -370,463 +207,543 @@ export const AdminDashboardPage = () => {
           ? `${expiringCount} सबस्क्रिप्शन ७ दिवसांत संपणार`
           : `${expiringCount} Subscriptions Expiring Soon`,
         subtitle: isMarathi
-          ? 'ग्राहकांना प्लॅन नूतनीकरणाची आठवण द्या.'
-          : 'Send renewal reminders to keep plans active.',
-        cta: isMarathi ? 'सबस्क्रिप्शन' : 'Renewals',
+          ? 'नूतनीकरणासाठी ग्राहकांना कळवा.'
+          : 'Remind customers to renew before expiry.',
         to: '/admin/subscriptions',
+        cta: isMarathi ? 'पहा' : 'Renew',
       });
     }
 
-    if (pendingSkipOrExtra > 0) {
+    if (pendingMealReqs > 0) {
       items.push({
         id: 'meal-requests',
         severity: 'attention',
         title: isMarathi
-          ? `${pendingSkipOrExtra} जेवण सुट्टी / अतिरिक्त विनंत्या`
-          : `${pendingSkipOrExtra} Meal Skip / Extra Requests`,
+          ? `${pendingMealReqs} अतिरिक्त / सुट्टी विनंत्या`
+          : `${pendingMealReqs} Skip / Extra Meal Requests`,
         subtitle: isMarathi
-          ? 'आजच्या स्वयंपाक संख्येपूर्वी विनंत्या मंजूर करा.'
-          : 'Approve meal skip or extra meal bookings.',
-        cta: isMarathi ? 'विनंत्या पहा' : 'Review',
+          ? 'आजच्या स्वयंपाकापूर्वी विनंत्या तपासा.'
+          : 'Approve or reject meal requests before service.',
         to: '/admin/extra-meals',
+        cta: isMarathi ? 'पहा' : 'Open',
       });
     }
 
-    if (activeCount > 0 && todayAtt === 0 && istHour >= 13) {
+    if (openComplaints > 0) {
       items.push({
-        id: 'attendance-gap',
+        id: 'complaints',
         severity: 'attention',
         title: isMarathi
-          ? 'आज अद्याप एकही QR हजेरी नोंदवली नाही'
-          : 'No QR Attendance Scans Recorded Yet Today',
+          ? `${openComplaints} तक्रारी अनुत्तरित`
+          : `${openComplaints} Unresolved Complaints`,
         subtitle: isMarathi
-          ? `${activeCount} सक्रिय ग्राहक आहेत — QR स्कॅनर तपासा.`
-          : `${activeCount} active customers — verify counter QR scans.`,
-        cta: isMarathi ? 'QR स्कॅनर' : 'Open QR',
-        to: '/admin/qr-scanner',
+          ? 'ग्राहकांच्या तक्रारींचे निवारण करा.'
+          : 'Respond to open customer feedback.',
+        to: '/admin/feedback',
+        cta: isMarathi ? 'तपासा' : 'Resolve',
       });
     }
 
-    return items;
-  }, [alerts, stats, paymentsList, kpis, mealRequestsList, outstandingList, isMarathi]);
+    return items.slice(0, 3);
+  }, [alerts, paymentsList, kpis, mealRequestsList, stats, outstandingList, isMarathi]);
 
-  // Section 10: Subscription Summary Counts + Recent Renewals
-  const { subscriptionStats, recentRenewals } = useMemo(() => {
-    const nowMs = Date.now();
-    const in7DaysMs = nowMs + 7 * 86400000;
-    let active = 0;
-    let expiring = 0;
-    let expired = 0;
-    let paused = 0;
-
-    subscriptionsList.forEach((s) => {
-      if (s.status === 'ACTIVE') {
-        active += 1;
-        const endMs = new Date(s.endDate).getTime();
-        if (endMs >= nowMs && endMs <= in7DaysMs) expiring += 1;
-      } else if (s.status === 'PAUSED') {
-        paused += 1;
-      } else if (s.status === 'EXPIRED') {
-        expired += 1;
-      }
-    });
-
-    if (kpis?.expiringSubscriptions != null && expiring === 0 && kpis.expiringSubscriptions > 0) {
-      expiring = kpis.expiringSubscriptions;
+  // Single Revenue Card numbers (Collected This Month & Pending)
+  const monthlyRevenue = useMemo(() => {
+    if (kpis?.monthlyRevenue !== undefined && kpis?.monthlyRevenue !== null) {
+      return Number(kpis.monthlyRevenue);
     }
+    const todayStr = getTodayISTStr();
+    const monthPrefix = todayStr.slice(0, 7);
+    return paymentsList
+      .filter((p) => p.status === 'VERIFIED' && getDateISTStr(p.createdAt).startsWith(monthPrefix))
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  }, [kpis, paymentsList]);
 
-    return {
-      subscriptionStats: { active, expiring, expired, paused },
-      recentRenewals: subscriptionsList.slice(0, 5),
-    };
-  }, [subscriptionsList, kpis]);
+  const totalPendingAmount = Number(kpis?.pendingPayments || 0);
 
-  // Section 11: Real Unified IST Activity Timeline
-  const timelineEvents = useMemo(() => {
-    const baseFeed = (stats?.activities?.feed || []).map((ev) => ({
-      id: ev.id,
-      type: ev.type,
-      actor: ev.name || (isMarathi ? 'ग्राहक' : 'Customer'),
-      title: ev.title,
-      details: ev.details,
-      timestamp: ev.timestamp,
-    }));
+  // Filtered Customer List
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    return customersList
+      .filter((c) => {
+        if (customerFilter === 'OVERDUE') {
+          const due = balanceByCustomerId.get(c.id) || Number(c.pendingAmount || 0);
+          if (due <= 0) return false;
+        } else if (customerFilter === 'EXPIRING') {
+          if (!expiringCustomerIds.has(c.id)) return false;
+        } else if (customerFilter === 'ABSENT_TODAY') {
+          if (!['ACTIVE', 'APPROVED'].includes(c.status)) return false;
+          if (todayAttendanceIds.has(c.id)) return false;
+        }
 
-    const subEvents = subscriptionsList.slice(0, 4).map((s) => ({
-      id: `sub-${s.id}`,
-      type: 'SUBSCRIPTION_RENEWED',
-      actor: s.customer?.name || (isMarathi ? 'ग्राहक' : 'Customer'),
-      title: isMarathi ? 'सबस्क्रिप्शन सक्रिय / नूतनीकरण' : 'Subscription Activated / Renewed',
-      details: s.plan?.name || '',
-      timestamp: s.createdAt,
-    }));
+        if (!q) return true;
+        return (
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.customerCode || '').toLowerCase().includes(q) ||
+          (c.phone || '').includes(q)
+        );
+      })
+      .slice(0, 12);
+  }, [customersList, customerFilter, customerSearch, balanceByCustomerId, expiringCustomerIds, todayAttendanceIds]);
 
-    const skipEvents = mealRequestsList.slice(0, 4).map((r) => ({
-      id: `skip-${r.id}`,
-      type: 'MEAL_SKIP',
-      actor: r.customer?.name || (isMarathi ? 'ग्राहक' : 'Customer'),
-      title:
-        r.requestType === 'MEAL_SKIP'
-          ? isMarathi ? 'जेवण सुट्टी विनंती' : 'Meal Skip Request'
-          : isMarathi ? 'सबस्क्रिप्शन पॉज विनंती' : 'Pause Request',
-      details: `${r.mealType || ''} (${r.status})`,
-      timestamp: r.createdAt,
-    }));
-
-    const fbEvents = feedbacksList.slice(0, 4).map((f) => ({
-      id: `fb-${f.id}`,
-      type: 'CUSTOMER_FEEDBACK',
-      actor: f.customer?.name || (isMarathi ? 'ग्राहक' : 'Customer'),
-      title: isMarathi ? `ग्राहक अभिप्राय (${f.rating}★)` : `Customer Feedback (${f.rating}★)`,
-      details: f.comment || '',
-      timestamp: f.createdAt,
-    }));
-
-    return [...baseFeed, ...subEvents, ...skipEvents, ...fbEvents]
-      .filter((e) => e.timestamp)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 10);
-  }, [stats, subscriptionsList, mealRequestsList, feedbacksList, isMarathi]);
-
-  // Payment modal & WhatsApp handlers
   const handleOpenPaymentModal = (cust) => {
+    const due = balanceByCustomerId.get(cust.id) || Number(cust.pendingAmount || 0);
     setSelectedCustomer(cust);
-    setPaymentAmount(cust.balanceDue?.toString() || '');
+    setPaymentAmount(due > 0 ? String(due) : '');
     setPaymentMethod('UPI');
     setPaymentRef('');
-    setPaymentSuccessMsg('');
     setPaymentModalOpen(true);
   };
 
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedCustomer) return;
+    if (!selectedCustomer || !Number(paymentAmount)) return;
     setPaymentSubmitting(true);
     try {
       await api.post('/payments', {
-        customerId: selectedCustomer.customerId,
-        invoiceId: selectedCustomer.id,
+        customerId: selectedCustomer.id,
         amount: Number(paymentAmount),
         paymentMethod,
-        transactionId: paymentRef || `MANUAL-${Date.now()}`,
+        transactionId: paymentRef.trim() || `MANUAL-${Date.now()}`,
         status: 'VERIFIED',
       });
-      setPaymentSuccessMsg(isMarathi ? 'पेमेंट यशस्वीरीत्या नोंदवले गेले!' : 'Payment recorded successfully!');
-      setTimeout(() => {
-        setPaymentModalOpen(false);
-        loadDashboardData(true, attendanceRange);
-      }, 1000);
+      toast.success(
+        isMarathi ? 'पेमेंट यशस्वीरीत्या नोंदवले!' : 'Payment recorded successfully!'
+      );
+      setPaymentModalOpen(false);
+      loadDashboardData(true);
     } catch (err) {
-      alert(err.message || (isMarathi ? 'पेमेंट नोंदवताना त्रुटी आली.' : 'Failed to record payment.'));
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          (isMarathi ? 'पेमेंट नोंदवता आले नाही.' : 'Failed to record payment.')
+      );
     } finally {
       setPaymentSubmitting(false);
     }
   };
 
-  const handleSendReminderToAll = async () => {
-    setReminderSending(true);
-    try {
-      await api
-        .post('/notifications/announcements', {
-          title: 'मेस बिल थकबाकी स्मरणपत्र',
-          message: 'कृपया आपली थकीत मेस रक्कम लवकरात लवकर भरावी ही नम्र विनंती. - बारामती मेसवाला',
-          targetGroup: 'ALL',
-        })
-        .catch(() => null);
-      setReminderToast(
-        isMarathi ? 'सर्व थकबाकी ग्राहकांना स्मरणपत्र पाठवले गेले!' : 'Payment reminders dispatched!'
-      );
-      setTimeout(() => setReminderToast(''), 4000);
-    } finally {
-      setReminderSending(false);
-    }
-  };
-
-  const handleSendCustomerWhatsApp = (cust) => {
-    const text = `नमस्कार ${cust.customerName || 'सभासद'} जी,\n\nबारामती मेसवाला तर्फे आपले चालू मेस बिल:\n👤 ग्राहक कोड: ${cust.customerCode || ''}\n🍲 मेस प्लॅन: ${cust.planName || 'नियमित मेस'}\n⚠️ बाकी रक्कम: ₹${Number(cust.balanceDue || 0).toLocaleString('en-IN')}\n\nकृपया आपले मेस बिल UPI किंवा काऊंटरवर जमा करावे.\nधन्यवाद!\n- बारामती मेसवाला`;
-    const waUrl = buildWhatsAppUrl(cust.phone || '', text);
-    if (!waUrl || waUrl === '#') {
-      alert(isMarathi ? 'ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही.' : 'Valid phone number unavailable.');
-      return;
-    }
-    window.open(waUrl, '_blank');
-  };
-
-  // Loading Skeleton
   if (loading && !stats) {
     return (
-      <div className="space-y-4 sm:space-y-6 font-sans">
-        <div className="h-16 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mobile-cards-scroll admin-kpi-carousel">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 sm:h-36 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
-          ))}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-24 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
-          ))}
-        </div>
-        <div className="h-64 bg-white rounded-2xl border border-[#EAE3D2] animate-pulse" />
+      <div className="space-y-4">
+        <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
+        <DashboardSkeleton variant="admin" />
       </div>
     );
   }
 
-  // Error State with Retry
   if (error && !stats) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 bg-white rounded-2xl border border-[#EAE3D2] shadow-xs text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-          <AlertCircle className="w-8 h-8" />
-        </div>
-        <h3 className="text-lg font-extrabold text-[#123F30]">
-          {isMarathi ? 'डॅशबोर्ड माहिती उपलब्ध नाही' : 'Dashboard Data Unavailable'}
-        </h3>
-        <p className="text-xs text-stone-500 max-w-md">{error}</p>
-        <button
-          type="button"
-          onClick={() => loadDashboardData(true, attendanceRange)}
-          className="px-5 py-2.5 bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer min-h-[44px]"
-        >
-          {isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}
-        </button>
+      <div className="space-y-4">
+        <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
+        <ErrorState
+          description={error}
+          onRetry={() => loadDashboardData(true)}
+          retrying={refreshing}
+        />
       </div>
     );
   }
 
+  const kpiCards = [
+    {
+      label: t('admin.kpis.todayMealsServed'),
+      value: String(Number(kpis.todayAttendance || 0)),
+      icon: UtensilsCrossed,
+      tone: 'bg-[#205D48] text-white',
+      to: '/admin/attendance',
+    },
+    {
+      label: t('admin.kpis.activeCustomers'),
+      value: String(Number(kpis.activeCustomers || 0)),
+      icon: Users,
+      tone: 'bg-[#FAF6ED] text-[#205D48]',
+      to: '/admin/customers',
+    },
+    {
+      label: t('admin.kpis.totalPendingAmount'),
+      value: formatCurrencyIN(totalPendingAmount),
+      icon: Wallet,
+      tone: totalPendingAmount > 0 ? 'bg-[#D94A43]/12 text-[#D94A43]' : 'bg-[#21865B]/12 text-[#21865B]',
+      to: '/admin/payment-management',
+    },
+    {
+      label: t('admin.kpis.expiringSubscriptions'),
+      value: String(Number(kpis.expiringSubscriptions || 0)),
+      icon: CalendarClock,
+      tone: 'bg-[#E8A33A]/15 text-[#9A630E]',
+      to: '/admin/subscriptions',
+    },
+  ];
+
+  const filterTabs = [
+    { id: 'ALL', label: t('admin.customers.filterAll') },
+    { id: 'OVERDUE', label: t('admin.customers.filterOverdue') },
+    { id: 'EXPIRING', label: t('admin.customers.filterExpiring') },
+    { id: 'ABSENT_TODAY', label: t('admin.customers.filterAbsentToday') },
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-6 font-sans pb-2 sm:pb-6">
-      {reminderToast && (
-        <div className="fixed top-5 right-5 z-50 bg-[#205D48] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold border border-emerald-400/40">
-          <CheckCircle2 className="w-5 h-5 text-[#FFC94A]" />
-          <span>{reminderToast}</span>
-        </div>
-      )}
+    <PullToRefresh onRefresh={() => loadDashboardData(true)} refreshing={refreshing}>
+      <div className="space-y-5 pb-16 lg:pb-6">
+        <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
 
-      {/* Section 3: Compact SaaS Welcome Banner */}
-      <div className="bg-white rounded-2xl border border-[#EAE3D2] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-black text-[#123F30] tracking-tight leading-tight">
+        {/* Greeting + Last Updated Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight">
               {isMarathi
-                ? `नमस्कार, ${user?.name || 'ॲडमिन'}! 👋`
-                : `Hello, ${user?.name || 'Admin'}! 👋`}
+                ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}`
+                : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}`}
             </h1>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F0F6F2] text-[#205D48] border border-[#DDF1E7]">
-              {isMarathi ? 'बारामती मेसवाला' : 'Baramati MessWala'}
-            </span>
+            <p className="text-xs sm:text-sm text-[#758179]">
+              {isMarathi
+                ? 'आजचा मेस व्यवसाय आढावा आणि तातडीची कामे'
+                : "Today's mess overview and priority actions"}
+            </p>
           </div>
-          <p className="text-xs sm:text-sm font-bold text-[#205D48]">
-            {isMarathi ? 'तुमच्या मेस व्यवसायाचा आजचा संपूर्ण आढावा' : "Today's complete overview of your mess business"}
-          </p>
-          <p className="text-[11px] font-semibold text-stone-500">
-            {getISTHeaderDate(isMarathi)} (IST)
-          </p>
+          <LastUpdatedBar
+            lastUpdated={lastUpdated}
+            onRefresh={() => loadDashboardData(true)}
+            refreshing={refreshing}
+          />
         </div>
 
-        <div className="flex items-center gap-2 w-full lg:w-auto">
-          <button
-            type="button"
-            onClick={() => loadDashboardData(true, attendanceRange)}
-            disabled={refreshing}
-            className="shrink-0 p-2 sm:px-3 bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] rounded-xl border border-[#EAE3D2] transition-colors disabled:opacity-50 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 text-xs font-extrabold"
-            title={isMarathi ? 'डेटा रिफ्रेश करा' : 'Refresh'}
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#205D48]' : ''}`} />
-            <span className="hidden sm:inline">{isMarathi ? 'रिफ्रेश' : 'Refresh'}</span>
-          </button>
-
-          <Link
-            to="/admin/customers?action=new"
-            className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white text-[11px] min-[360px]:text-xs sm:text-sm font-extrabold rounded-xl shadow-xs transition-colors whitespace-nowrap min-h-[44px]"
-          >
-            <UserPlus className="w-4 h-4 shrink-0" />
-            <span>{isMarathi ? '+ नवीन ग्राहक' : '+ New Customer'}</span>
-          </Link>
-
-          <Link
-            to="/admin/qr-scanner"
-            className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-[#FFC94A] hover:bg-[#f7bd33] text-[#123F30] text-[11px] min-[360px]:text-xs sm:text-sm font-extrabold rounded-xl shadow-2xs transition-colors whitespace-nowrap min-h-[44px]"
-          >
-            <QrCode className="w-4 h-4 shrink-0" />
-            <span>{isMarathi ? 'QR स्कॅनर' : 'QR Scanner'}</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Section 4: 4 Business KPI Cards */}
-      <BusinessKpiCards
-        kpis={kpis}
-        outstandingCount={outstandingList.length}
-        isMarathi={isMarathi}
-      />
-
-      {/* Section 5: 6 Quick Actions */}
-      <QuickActionsGrid isMarathi={isMarathi} />
-
-      {/* Section 6: Business Attention ("आज लक्ष देण्याची गरज") */}
-      <BusinessAttentionSection alertsList={attentionAlertsList} isMarathi={isMarathi} />
-
-      {/* Section 7: Revenue Analytics */}
-      <RevenueAnalyticsSection
-        revenueFilter={revenueFilter}
-        setRevenueFilter={setRevenueFilter}
-        customStart={customStart}
-        setCustomStart={setCustomStart}
-        customEnd={customEnd}
-        setCustomEnd={setCustomEnd}
-        dailyRevenueData={dailyRevenueData}
-        collectedInRange={collectedInRange}
-        monthlyCollected={kpis?.monthlyCollection || kpis?.monthlyRevenue || 0}
-        pendingAmount={kpis?.pendingPayments || 0}
-        revenueTrendData={revenueTrendData}
-        paymentDistribution={paymentDistribution}
-        isMarathi={isMarathi}
-      />
-
-      {/* Section 8: Attendance Overview + Today's Menu */}
-      <AttendanceAndMenuSection
-        kpis={kpis}
-        attendanceRange={attendanceRange}
-        setAttendanceRange={setAttendanceRange}
-        attendanceTrendData={attendanceTrendData}
-        lunchItems={lunchItems}
-        dinnerItems={dinnerItems}
-        isMarathi={isMarathi}
-      />
-
-      {/* Section 9: Customer Overview (Search, Filter, Table/Cards) */}
-      <CustomerOverviewSection
-        customers={filteredCustomers}
-        customerSearch={customerSearch}
-        setCustomerSearch={setCustomerSearch}
-        customerFilter={customerFilter}
-        setCustomerFilter={setCustomerFilter}
-        balanceByCustomerId={balanceByCustomerId}
-        isMarathi={isMarathi}
-      />
-
-      {/* Sections 10 & 11: Subscription Overview + IST Activity Timeline */}
-      <SubscriptionsAndActivitiesRow
-        subscriptionStats={subscriptionStats}
-        recentRenewals={recentRenewals}
-        timelineEvents={timelineEvents}
-        isMarathi={isMarathi}
-      />
-
-      {/* Preserved Outstanding Customer Actions Table & Quick Payment Recording */}
-      <OutstandingInvoicesSection
-        outstandingList={outstandingList}
-        reminderSending={reminderSending}
-        handleSendReminderToAll={handleSendReminderToAll}
-        handleSendCustomerWhatsApp={handleSendCustomerWhatsApp}
-        handleOpenPaymentModal={handleOpenPaymentModal}
-        isMarathi={isMarathi}
-      />
-
-      {/* Record Payment Modal */}
-      {paymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F5EFE6]">
-              <div>
-                <h3 className="text-base font-extrabold text-[#123F30]">
-                  {isMarathi ? 'पेमेंट नोंदणी (Record Payment)' : 'Record Payment'}
-                </h3>
-                <p className="text-xs text-stone-500 font-semibold">
-                  {selectedCustomer.customerName} ({selectedCustomer.customerCode})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPaymentModalOpen(false)}
-                className="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer"
+        {/* 1. Strictly 4 Main KPI Tiles */}
+        <section
+          aria-label="Key business metrics"
+          className="admin-kpi-carousel md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-3"
+        >
+          {kpiCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Link
+                key={card.label}
+                to={card.to}
+                className="rounded-2xl bg-white border border-stone-200/80 p-4 shadow-xs hover:border-[#205D48]/40 transition-colors flex flex-col justify-between gap-3"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#758179] leading-snug">{card.label}</span>
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${card.tone}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="text-2xl font-extrabold text-[#24352D] tracking-tight">
+                  {card.value}
+                </div>
+              </Link>
+            );
+          })}
+        </section>
+
+        {/* 2. "आज काय करायचे" (Top 3 Urgent Prioritized Actions) + Single Revenue Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Today's Priorities (2 cols on desktop) */}
+          <section className="lg:col-span-2 rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-[#24352D]">{t('admin.priorities.title')}</h2>
+                <p className="text-xs text-[#758179]">{t('admin.priorities.subtitle')}</p>
+              </div>
+              <Link
+                to="/admin/notifications"
+                className="text-xs font-bold text-[#205D48] hover:underline inline-flex items-center gap-1"
+              >
+                <span>{t('common.viewAll')}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            {paymentSuccessMsg ? (
-              <div className="py-6 text-center space-y-2">
-                <CheckCircle2 className="w-12 h-12 text-[#205D48] mx-auto" />
-                <h4 className="font-extrabold text-[#205D48] text-sm">{paymentSuccessMsg}</h4>
+            {priorityActions.length > 0 ? (
+              <div className="space-y-2.5">
+                {priorityActions.map((item) => (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    className="rounded-xl bg-[#FAF6ED]/80 hover:bg-[#FAF6ED] border border-stone-200/70 p-3.5 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span
+                        className={`mt-0.5 w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                          item.severity === 'urgent'
+                            ? 'bg-[#D94A43]/15 text-[#D94A43]'
+                            : 'bg-[#E8A33A]/20 text-[#9A630E]'
+                        }`}
+                      >
+                        <AlertCircle className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#24352D] truncate">{item.title}</p>
+                        <p className="text-xs text-[#758179] mt-0.5 line-clamp-1">{item.subtitle}</p>
+                      </div>
+                    </div>
+                    <span className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#205D48] text-white text-xs font-bold shrink-0 inline-flex items-center gap-1">
+                      <span>{item.cta}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                  </Link>
+                ))}
               </div>
             ) : (
-              <form onSubmit={handlePaymentSubmit} className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] flex justify-between items-center text-xs">
-                  <span className="text-stone-600 font-semibold">
-                    {isMarathi ? 'एकूण थकीत रक्कम:' : 'Total Due:'}
-                  </span>
-                  <span className="text-[#9A3412] font-black text-sm">
-                    {formatCurrencyIN(selectedCustomer.balanceDue)}
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    {isMarathi ? 'जमा रक्कम (₹) *' : 'Amount Received (₹) *'}
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max={selectedCustomer.balanceDue}
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAE3D2] focus:border-[#205D48] text-sm font-bold text-[#123F30] outline-hidden"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    {isMarathi ? 'पेमेंट पद्धत *' : 'Payment Method *'}
-                  </label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAE3D2] focus:border-[#205D48] text-xs font-semibold text-[#123F30] outline-hidden bg-white"
-                  >
-                    <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
-                    <option value="CASH">{isMarathi ? 'रोख रक्कम (Cash)' : 'Cash'}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    {isMarathi ? 'व्यवहार क्रमांक / संदर्भ (पर्यायी)' : 'Reference / UTR (Optional)'}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={isMarathi ? 'उदा. UPI-12345678' : 'e.g. UPI-12345678'}
-                    value={paymentRef}
-                    onChange={(e) => setPaymentRef(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAE3D2] focus:border-[#205D48] text-xs text-[#123F30] outline-hidden"
-                  />
-                </div>
-
-                <div className="flex gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentModalOpen(false)}
-                    className="flex-1 py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-extrabold rounded-xl cursor-pointer min-h-[44px]"
-                  >
-                    {isMarathi ? 'रद्द करा' : 'Cancel'}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={paymentSubmitting}
-                    className="flex-1 py-2.5 px-4 bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
-                  >
-                    {paymentSubmitting
-                      ? isMarathi ? 'नोंदवत आहे...' : 'Saving...'
-                      : isMarathi ? 'पेमेंट जमा करा' : 'Record Payment'}
-                  </button>
-                </div>
-              </form>
+              <EmptyState
+                icon={CheckCircle2}
+                title={t('admin.priorities.allClearTitle')}
+                description={t('admin.priorities.allClearDesc')}
+                className="p-5"
+              />
             )}
-          </div>
+          </section>
+
+          {/* Single Compact Revenue Card */}
+          <section className="rounded-2xl bg-gradient-to-br from-[#205D48] to-[#123F30] text-white p-5 shadow-md flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-extrabold text-[#FAF6ED]">{t('admin.revenue.title')}</span>
+              <Link
+                to="/admin/payment-management"
+                className="text-xs font-bold text-[#FFC94A] hover:underline inline-flex items-center gap-1"
+              >
+                <span>{t('admin.revenue.viewDetails')}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3.5">
+                <p className="text-xs font-semibold text-[#FAF6ED]/80">
+                  {t('admin.revenue.collectedThisMonth')}
+                </p>
+                <p className="text-2xl font-extrabold text-white mt-0.5">
+                  {formatCurrencyIN(monthlyRevenue)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3.5">
+                <p className="text-xs font-semibold text-[#FAF6ED]/80">
+                  {t('admin.revenue.pendingAmount')}
+                </p>
+                <p className="text-2xl font-extrabold text-[#FFC94A] mt-0.5">
+                  {formatCurrencyIN(totalPendingAmount)}
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
-      )}
-    </div>
+
+        {/* 3. Redesigned Customer List Section */}
+        <section className="rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-[#24352D]">{t('admin.customers.title')}</h2>
+            <Link
+              to="/admin/customers"
+              className="text-xs font-bold text-[#205D48] hover:underline inline-flex items-center gap-1"
+            >
+              <span>{t('common.viewAll')}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {/* Sticky Search + Filter Bar */}
+          <div className="sticky top-16 z-20 bg-white pt-1 pb-2 space-y-2.5 border-b border-stone-100">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#758179] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder={t('common.searchPlaceholder')}
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F4F6F1] border border-stone-200 text-sm text-[#24352D] focus:outline-none focus:border-[#205D48] min-h-[44px]"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              {filterTabs.map((tab) => {
+                const active = customerFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setCustomerFilter(tab.id)}
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#205D48] text-white'
+                        : 'bg-[#FAF6ED] text-[#24352D] hover:bg-[#F4F6F1] border border-stone-200/80'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Customer Rows */}
+          {filteredCustomers.length > 0 ? (
+            <div className="divide-y divide-stone-100">
+              {filteredCustomers.map((cust) => {
+                const due = balanceByCustomerId.get(cust.id) || Number(cust.pendingAmount || 0);
+                return (
+                  <div
+                    key={cust.id}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/admin/customers/${cust.id}`}
+                          className="text-sm font-extrabold text-[#24352D] hover:text-[#205D48] truncate"
+                        >
+                          {cust.name}
+                        </Link>
+                        <span className="px-2 py-0.5 rounded-lg bg-[#F4F6F1] text-[#205D48] text-[11px] font-mono font-bold">
+                          {cust.customerCode}
+                        </span>
+                        {expiringCustomerIds.has(cust.id) && (
+                          <span className="px-2 py-0.5 rounded-lg bg-[#E8A33A]/15 text-[#9A630E] text-[10px] font-bold">
+                            {t('admin.customers.filterExpiring')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#758179]">
+                        {cust.phone && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="w-3 h-3" />
+                            {cust.phone}
+                          </span>
+                        )}
+                        <span
+                          className={`font-bold ${
+                            due > 0 ? 'text-[#D94A43]' : 'text-[#21865B]'
+                          }`}
+                        >
+                          {due > 0
+                            ? `${t('admin.customers.filterOverdue')}: ${formatCurrencyIN(due)}`
+                            : isMarathi
+                            ? 'बाकी नाही'
+                            : 'Paid'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPaymentModal(cust)}
+                        className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#205D48]/25 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>{t('admin.customers.recordPayment')}</span>
+                      </button>
+                      <Link
+                        to={`/admin/customers/${cust.id}`}
+                        className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F4F6F1] hover:bg-stone-200/70 text-[#24352D] text-xs font-bold inline-flex items-center gap-1"
+                      >
+                        <span>{t('common.details')}</span>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              icon={Users}
+              title={t('admin.customers.noMatching')}
+              actionLabel={
+                customerFilter !== 'ALL' || customerSearch ? t('admin.customers.clearFilters') : undefined
+              }
+              onAction={() => {
+                setCustomerFilter('ALL');
+                setCustomerSearch('');
+              }}
+            />
+          )}
+        </section>
+
+        {/* Floating "Scan QR" CTA */}
+        <FloatingScanCta to="/admin/qr-scanner" />
+
+        {/* Record Payment Modal */}
+        {paymentModalOpen && selectedCustomer && (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+            <form
+              onSubmit={handlePaymentSubmit}
+              className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-extrabold text-[#24352D]">
+                    {t('admin.customers.recordPayment')}
+                  </h3>
+                  <p className="text-xs text-[#758179]">{selectedCustomer.name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentModalOpen(false)}
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F4F6F1] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#24352D] mb-1">
+                  {isMarathi ? 'रक्कम (₹)' : 'Amount (₹)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F1] border border-stone-200 text-sm font-bold min-h-[44px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#24352D] mb-1">
+                  {isMarathi ? 'पेमेंट पद्धत' : 'Method'}
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F1] border border-stone-200 text-sm font-bold min-h-[44px]"
+                >
+                  <option value="UPI">UPI</option>
+                  <option value="CASH">Cash</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#24352D] mb-1">
+                  {isMarathi ? 'संदर्भ क्रमांक (ऐच्छिक)' : 'Reference (Optional)'}
+                </label>
+                <input
+                  type="text"
+                  value={paymentRef}
+                  onChange={(e) => setPaymentRef(e.target.value)}
+                  placeholder="UTR / Receipt #"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F1] border border-stone-200 text-sm min-h-[44px]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={paymentSubmitting}
+                className="w-full min-h-[44px] rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-sm font-extrabold cursor-pointer disabled:opacity-60"
+              >
+                {paymentSubmitting
+                  ? isMarathi
+                    ? 'जतन होत आहे...'
+                    : 'Saving...'
+                  : t('common.save')}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </PullToRefresh>
   );
 };

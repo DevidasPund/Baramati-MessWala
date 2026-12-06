@@ -1,19 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Utensils,
+  QrCode,
   CalendarCheck,
   Receipt,
-  CreditCard,
-  QrCode,
+  UtensilsCrossed,
   LogOut,
-  Menu as MenuIcon,
-  X,
+  ShieldCheck,
+  Bell,
+  Globe,
   User,
-  Home,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { InitialPasswordChangeModal } from '../components/customer/InitialPasswordChangeModal';
@@ -22,200 +22,183 @@ export const CustomerLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { isMarathi } = useLanguage();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Lock body scroll when mobile dropdown menu is open
-  useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [mobileMenuOpen]);
-
+  const { toggleLang, t, isMarathi } = useLanguage();
   const customer = user?.customer;
 
-  // Strict Customer-Only Navigation Tabs
-  const navLinks = [
-    { name: 'डॅशबोर्ड', path: '/customer/dashboard', tabParam: null, icon: LayoutDashboard },
-    { name: '🍽️ आजचा मेनू', path: '/customer/menu', tabParam: null, icon: Utensils },
-    { name: '📅 हजेरी इतिहास', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
-    { name: '🧾 बिले व पेमेंट', path: '/customer/bills', tabParam: null, icon: Receipt },
-    { name: '🪪 माझे QR कोड', path: '/customer/my-qr', tabParam: null, icon: QrCode },
-    { name: '👤 प्रोफाइल', path: '/customer/profile', tabParam: null, icon: User },
-  ];
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchUnread = async () => {
+      try {
+        const res = await api.get('/notifications', { params: { isRead: false, limit: 1 } });
+        if (!mounted) return;
+        const count = res?.data?.pagination?.total ?? res?.data?.notifications?.length ?? 0;
+        setUnreadCount(Number(count) || 0);
+      } catch {
+        // Ignore silent notification polling errors
+      }
+    };
+    fetchUnread();
+    return () => {
+      mounted = false;
+    };
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
-    toast.success('यशस्वीरीत्या लॉगआउट झाले.');
+    toast.success(t('common.logoutSuccess'));
     navigate('/login', { replace: true });
   };
 
-  // Determine active state considering query parameters
-  const isLinkActive = (item) => {
-    if (item.tabParam) {
-      return location.pathname === '/customer/dashboard' && location.search.includes(`tab=${item.tabParam}`);
-    }
-    if (item.path === '/customer/dashboard') {
-      return location.pathname === '/customer/dashboard' && (!location.search || location.search === '?tab=meals');
-    }
-    return location.pathname === item.path;
-  };
+  // Primary & supporting routes (preserving all existing customer URLs)
+  const desktopNavLinks = [
+    { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
+    { label: t('customer.nav.dailyAttendance'), path: '/customer/attendance', icon: CalendarCheck },
+    { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
+    { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
+    { label: t('customer.nav.menu'), path: '/customer/menu', icon: UtensilsCrossed },
+    { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
+    { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
+  ];
+
+  // Mobile bottom navigation anchored on 3 primary sections + Home + Security
+  const bottomNavLinks = [
+    { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
+    { label: t('customer.nav.dailyAttendance'), path: '/customer/attendance', icon: CalendarCheck },
+    { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
+    { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
+    { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
+  ];
+
+  const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
   return (
-    <div className="min-h-screen bg-[#F0F6F2] flex flex-col font-sans text-[#123F30] pb-24 md:pb-8">
-      {/* Unified Forest-Green Navigation Bar (Hidden on mobile /customer/dashboard which has compact BM header) */}
-      <header className={`sticky top-0 z-40 bg-gradient-to-r from-[#1A4D3B] via-[#205D48] to-[#123F30] text-white shadow-md border-b border-emerald-950/30 ${
-        location.pathname === '/customer/dashboard' ? 'hidden md:block' : ''
-      }`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Left: Official MessMate Logo + Title */}
-          <Link to="/customer/dashboard" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-white/95 p-1 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
-              <img
-                src="/images/baramati-logo.png"
-                alt="बारामतीचा डबेवाला"
-                className="w-full h-full object-contain"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'block';
-                }}
-              />
-              <Utensils style={{ display: 'none' }} className="w-5 h-5 text-[#205D48]" />
+    <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col pb-20 md:pb-8 overflow-x-hidden">
+      <InitialPasswordChangeModal />
+
+      {/* Compact Branded Header */}
+      <header className="bg-[#205D48] text-white sticky top-0 z-40 shadow-sm border-b border-[#123F30]">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <Link to="/customer/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center shadow-xs shrink-0">
+              <UtensilsCrossed className="w-5 h-5" />
             </div>
-            <div>
-              <div className="font-extrabold text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2 font-marathi">
-                <span>बारामतीचा डबेवाला</span>
+            <div className="min-w-0">
+              <div className="font-extrabold text-sm sm:text-base leading-tight truncate">
+                {t('brand.name')}
               </div>
-              <div className="text-[11px] text-emerald-100/90 font-medium">MessMate • शाखा नं. १९</div>
+              <div className="text-[11px] font-medium text-[#FAF6ED]/80 truncate">
+                {t('brand.customerSubtitle')}
+              </div>
             </div>
           </Link>
 
-          {/* Right: Customer Profile Summary + Logout */}
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold text-white tracking-wide">
-                {customer?.name || user?.email}
-              </div>
-              <div className="text-[11px] font-mono font-semibold text-emerald-100 flex items-center justify-end gap-1.5">
-                <span>{customer?.phone ? `+91 ${customer.phone}` : ''}</span>
-                <span className="px-1.5 py-0.2 bg-white/15 rounded text-[10px]">
-                  {customer?.customerCode || 'BMW-MEMBER'}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {customer?.name && (
+              <Link
+                to="/customer/profile"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#123F30]/60 hover:bg-[#123F30] text-xs font-bold text-[#FAF6ED] min-h-[40px] max-w-[170px]"
+              >
+                <User className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{customer.name}</span>
+              </Link>
+            )}
+
+            <Link
+              to="/customer/notifications"
+              aria-label={t('customer.nav.notifications')}
+              className="relative min-w-[44px] min-h-[44px] rounded-xl bg-[#123F30]/50 hover:bg-[#123F30] flex items-center justify-center transition-colors"
+            >
+              <Bell className="w-4 h-4 text-[#FAF6ED]" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94A43] text-white text-[10px] font-extrabold flex items-center justify-center leading-none border border-[#205D48]">
+                  {badgeLabel}
                 </span>
-              </div>
-            </div>
+              )}
+            </Link>
 
             <button
+              type="button"
+              onClick={toggleLang}
+              aria-label="Switch language"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-[#FAF6ED] hover:bg-white text-[#123F30] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#205D48] shrink-0" />
+              <span>{isMarathi ? 'मराठी' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-xl text-xs font-bold transition-all border border-white/15 min-h-[40px] cursor-pointer"
-              title="खात्यातून बाहेर पडा"
+              title={t('common.logout')}
+              aria-label={t('common.logout')}
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#123F30]/60 hover:bg-[#D94A43] text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">बाहेर पडा</span>
-            </button>
-
-            {/* Mobile Menu Toggle */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-white/90 hover:text-white md:hidden rounded-lg focus:outline-none min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
-              aria-label="मेनू उघडा"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <MenuIcon className="w-6 h-6" />}
             </button>
           </div>
         </div>
 
-        {/* Desktop Secondary Sub-navigation Bar */}
-        <div className="hidden md:block bg-[#143D2F]/70 border-t border-white/10 backdrop-blur-xs">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-1 py-1.5 overflow-x-auto scrollbar-none">
-            {navLinks.map((item) => {
-              const active = isLinkActive(item);
+        {/* Desktop Secondary Navigation */}
+        <div className="hidden md:block bg-[#123F30] border-t border-white/10">
+          <nav className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center gap-1.5 py-1.5 overflow-x-auto">
+            {desktopNavLinks.map((item) => {
               const Icon = item.icon;
+              const isActive = location.pathname === item.path;
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap min-h-[36px] ${
-                    active
-                      ? 'bg-white text-[#205D48] shadow-xs'
-                      : 'text-emerald-100 hover:text-white hover:bg-white/10'
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[38px] transition-colors ${
+                    isActive
+                      ? 'bg-[#FAF6ED] text-[#123F30] shadow-xs'
+                      : 'text-[#FAF6ED]/85 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{item.name}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
-          </div>
+          </nav>
         </div>
-
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-[#164233] border-t border-white/10 px-4 py-3 space-y-1">
-            {navLinks.map((item) => {
-              const active = isLinkActive(item);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
-                    active
-                      ? 'bg-white text-[#205D48] shadow-xs'
-                      : 'text-emerald-100 hover:bg-white/10'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
       </header>
 
-      {/* Main Container */}
-      <main className={`flex-1 max-w-6xl mx-auto w-full min-w-0 ${
-        location.pathname === '/customer/dashboard' ? 'p-0 sm:p-6' : 'p-2.5 sm:p-6 lg:p-8'
-      }`}>
+      {/* Main Content */}
+      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 px-3 py-4 sm:px-6 sm:py-6">
         <Outlet />
       </main>
 
-      {/* Fixed 4-Tab Mobile Bottom Navigation Bar across all Customer Pages */}
+      {/* Mobile Fixed Bottom Navigation (5 equal-width 44px+ targets) */}
       <nav
         aria-label="Customer bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/90 shadow-lg px-2 py-1 pb-safe flex items-center justify-around h-16"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-lg pb-safe"
       >
-        {[
-          { name: isMarathi ? 'होम' : 'Home', path: '/customer/dashboard', tabParam: null, icon: Home },
-          { name: isMarathi ? 'अटेंडन्स' : 'Attendance', path: '/customer/attendance', tabParam: null, icon: CalendarCheck },
-          { name: isMarathi ? 'बिल' : 'Bills', path: '/customer/bills', tabParam: null, icon: Receipt },
-          { name: isMarathi ? 'प्रोफाइल' : 'Profile', path: '/customer/profile', tabParam: null, icon: User },
-        ].map((item) => {
-          const active = isLinkActive(item);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`min-h-[44px] flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-                active ? 'text-[#205D48] font-extrabold' : 'text-slate-400 hover:text-slate-600 font-medium'
-              }`}
-            >
-              <Icon className={`w-5 h-5 ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-              <span className="text-[11px] mt-0.5 whitespace-nowrap leading-tight">{item.name}</span>
-            </Link>
-          );
-        })}
+        <div className="grid grid-cols-5 items-stretch h-16 px-1">
+          {bottomNavLinks.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors ${
+                  isActive ? 'text-[#205D48]' : 'text-[#758179] hover:text-[#24352D]'
+                }`}
+              >
+                {isActive && (
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[#205D48]" />
+                )}
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
+                <span className="text-[11px] font-bold leading-tight text-center truncate max-w-full">
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
-
-      {/* Mandatory Initial Password Change Gate */}
-      <InitialPasswordChangeModal isOpen={Boolean(user?.mustChangePassword || user?.customer?.mustChangePassword)} />
     </div>
   );
 };

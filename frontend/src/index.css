@@ -108,6 +108,19 @@
   }
 }
 
+:root {
+  --mm-green-primary: #205D48;
+  --mm-green-dark: #123F30;
+  --mm-cream: #FAF6ED;
+  --mm-bg: #F4F6F1;
+  --mm-card: #FFFFFF;
+  --mm-success: #21865B;
+  --mm-warning: #E8A33A;
+  --mm-danger: #D94A43;
+  --mm-text-primary: #24352D;
+  --mm-text-secondary: #758179;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

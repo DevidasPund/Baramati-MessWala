@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { FloatingScanCta } from '../components/common/FloatingScanCta';
 
 export const StaffLayout = () => {
   const location = useLocation();
@@ -89,6 +90,10 @@ export const StaffLayout = () => {
       <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 p-3 sm:p-6">
         <Outlet />
       </main>
+
+      {location.pathname !== '/staff/qr-scanner' && (
+        <FloatingScanCta to="/staff/qr-scanner" />
+      )}
 
       {/* Mobile Bottom Bar */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 shadow-lg px-2 py-1 pb-safe flex items-center justify-around h-16">

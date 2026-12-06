@@ -58,6 +58,7 @@ const CustomerBillsPage = lazy(() => import('./pages/customer/CustomerBillsPage'
 const CustomerExtraMealsPage = lazy(() => import('./pages/customer/CustomerExtraMealsPage').then((m) => ({ default: m.CustomerExtraMealsPage })));
 const CustomerFeedbackPage = lazy(() => import('./pages/customer/CustomerFeedbackPage').then((m) => ({ default: m.CustomerFeedbackPage })));
 const CustomerProfilePage = lazy(() => import('./pages/customer/CustomerProfilePage').then((m) => ({ default: m.CustomerProfilePage })));
+const CustomerSecurityPage = lazy(() => import('./pages/customer/CustomerSecurityPage').then((m) => ({ default: m.CustomerSecurityPage })));
 const CustomerSubscriptionPage = lazy(() => import('./pages/customer/CustomerSubscriptionPage').then((m) => ({ default: m.CustomerSubscriptionPage })));
 const CustomerMenuPage = lazy(() => import('./pages/customer/CustomerMenuPage').then((m) => ({ default: m.CustomerMenuPage })));
 const CustomerNotificationsPage = lazy(() => import('./pages/customer/CustomerNotificationsPage').then((m) => ({ default: m.CustomerNotificationsPage })));
@@ -166,6 +167,7 @@ function App() {
             <Route path="notifications" element={<CustomerNotificationsPage />} />
             <Route path="feedback" element={<CustomerFeedbackPage />} />
             <Route path="profile" element={<CustomerProfilePage />} />
+            <Route path="security" element={<CustomerSecurityPage />} />
           </Route>
 
           {/* Catch-all */}

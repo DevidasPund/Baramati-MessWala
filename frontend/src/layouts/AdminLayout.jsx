@@ -130,24 +130,18 @@ export const AdminLayout = () => {
   const navGroups = useMemo(
     () => [
       {
-        headingMr: 'मुख्य आढावा',
-        headingEn: 'Overview',
+        headingMr: 'दैनंदिन',
+        headingEn: 'Daily Operations',
         items: [
           {
-            nameMr: 'डॅशबोर्ड',
+            nameMr: 'होम डॅशबोर्ड',
             nameEn: 'Dashboard',
             path: '/admin/dashboard',
             icon: LayoutDashboard,
             isActive: (p) => p === '/admin' || p === '/admin/dashboard',
           },
-        ],
-      },
-      {
-        headingMr: 'दैनिक कामकाज',
-        headingEn: 'Operations',
-        items: [
           {
-            nameMr: 'हजेरी (QR स्कॅनर)',
+            nameMr: 'QR स्कॅन',
             nameEn: 'QR Scanner',
             path: '/admin/qr-scanner',
             icon: QrCode,
@@ -181,12 +175,6 @@ export const AdminLayout = () => {
             icon: ClipboardList,
             isActive: (p) => p.startsWith('/admin/extra-meals'),
           },
-        ],
-      },
-      {
-        headingMr: 'ग्राहक व प्लॅन्स',
-        headingEn: 'Customers & Plans',
-        items: [
           {
             nameMr: 'ग्राहक यादी',
             nameEn: 'Customers',
@@ -202,6 +190,26 @@ export const AdminLayout = () => {
             path: '/admin/customer-verification',
             icon: ShieldCheck,
             isActive: (p) => p.startsWith('/admin/customer-verification'),
+          },
+        ],
+      },
+      {
+        headingMr: 'पैसे',
+        headingEn: 'Money & Billing',
+        items: [
+          {
+            nameMr: 'पेमेंट मॅनेजमेंट',
+            nameEn: 'Payments',
+            path: '/admin/payment-management',
+            icon: CreditCard,
+            isActive: (p) => p.startsWith('/admin/payment-management') || p.startsWith('/admin/payments'),
+          },
+          {
+            nameMr: 'बिले व पावत्या',
+            nameEn: 'Billing & Invoices',
+            path: '/admin/billing',
+            icon: Receipt,
+            isActive: (p) => p.startsWith('/admin/billing'),
           },
           {
             nameMr: 'सबस्क्रिप्शन',
@@ -220,36 +228,15 @@ export const AdminLayout = () => {
         ],
       },
       {
-        headingMr: 'वित्त व व्यवस्थापन',
-        headingEn: 'Finance & Admin',
+        headingMr: 'अहवाल',
+        headingEn: 'Reports',
         items: [
-          {
-            nameMr: 'पेमेंट मॅनेजमेंट',
-            nameEn: 'Payments',
-            path: '/admin/payment-management',
-            icon: CreditCard,
-            isActive: (p) => p.startsWith('/admin/payment-management') || p.startsWith('/admin/payments'),
-          },
-          {
-            nameMr: 'बिले व पावत्या',
-            nameEn: 'Billing & Invoices',
-            path: '/admin/billing',
-            icon: Receipt,
-            isActive: (p) => p.startsWith('/admin/billing'),
-          },
-          {
-            nameMr: 'खर्च व किराणा',
-            nameEn: 'Grocery & Expense',
-            path: '/admin/reports?tab=grocery',
-            icon: ShoppingBag,
-            isActive: (p) => p.startsWith('/admin/reports') && location.search.includes('grocery'),
-          },
           {
             nameMr: 'अहवाल व विश्लेषण',
             nameEn: 'Reports',
             path: '/admin/reports',
             icon: BarChart3,
-            isActive: (p) => p.startsWith('/admin/reports') && !location.search.includes('grocery'),
+            isActive: (p) => p.startsWith('/admin/reports'),
           },
           {
             nameMr: 'अभिप्राय व तक्रारी',
@@ -265,6 +252,12 @@ export const AdminLayout = () => {
             icon: Bell,
             isActive: (p) => p.startsWith('/admin/notifications'),
           },
+        ],
+      },
+      {
+        headingMr: 'सेटिंग्ज',
+        headingEn: 'Settings',
+        items: [
           {
             nameMr: 'कर्मचारी',
             nameEn: 'Staff',
@@ -282,7 +275,7 @@ export const AdminLayout = () => {
         ],
       },
     ],
-    [location.search]
+    []
   );
 
   const activeNavItem = useMemo(() => {
@@ -584,8 +577,8 @@ export const AdminLayout = () => {
             >
               <Bell className="w-[18px] h-[18px]" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center leading-none shadow-xs">
-                  {unreadCount > 99 ? '99+' : unreadCount}
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94A43] text-white text-[10px] font-black flex items-center justify-center leading-none shadow-xs">
+                  {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </Link>
@@ -631,7 +624,7 @@ export const AdminLayout = () => {
         >
           {[
             {
-              nameMr: 'डॅशबोर्ड',
+              nameMr: 'होम',
               nameEn: 'Home',
               path: '/admin/dashboard',
               icon: LayoutDashboard,
@@ -647,8 +640,8 @@ export const AdminLayout = () => {
                 (p.startsWith('/admin/customers/') && !p.includes('customer-verification')),
             },
             {
-              nameMr: 'हजेरी (QR)',
-              nameEn: 'Scan QR',
+              nameMr: 'स्कॅन',
+              nameEn: 'Scan',
               path: '/admin/qr-scanner',
               icon: QrCode,
               isActive: (p) =>

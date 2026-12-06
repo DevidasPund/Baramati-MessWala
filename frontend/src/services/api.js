@@ -27,14 +27,19 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    // If request takes longer than 4 seconds, show cold-start warning for Render free instances
+    // If request takes longer than 3.5 seconds, show cold-start warning for Render free instances
     if (!coldStartTimer) {
       coldStartTimer = setTimeout(() => {
-        toast.loading('मेस सर्व्हर सुरू होत आहे, कृपया काही सेकंद थांबा...', {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('messmate:cold-start', { detail: { active: true, attempt: 0, maxAttempts: 2 } })
+          );
+        }
+        toast.loading('सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…', {
           id: 'server-cold-start',
           duration: 15000,
         });
-      }, 4000);
+      }, 3500);
     }
 
     return config;
@@ -43,6 +48,11 @@ api.interceptors.request.use(
     if (coldStartTimer) {
       clearTimeout(coldStartTimer);
       coldStartTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
+      );
     }
     toast.dismiss('server-cold-start');
     return Promise.reject(error);
@@ -54,6 +64,11 @@ api.interceptors.response.use(
     if (coldStartTimer) {
       clearTimeout(coldStartTimer);
       coldStartTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
+      );
     }
     toast.dismiss('server-cold-start');
     return response.data;
@@ -81,16 +96,28 @@ api.interceptors.response.use(
     // Non-GET requests (POST, PUT, DELETE) are never auto-retried to guarantee idempotency
     if (isSafeMethod && isColdStartError && config && (!config.__retryCount || config.__retryCount < 2)) {
       config.__retryCount = (config.__retryCount || 0) + 1;
-      toast.loading(`सर्व्हर कनेक्ट करत आहे... (प्रयत्न ${config.__retryCount}/2)`, {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('messmate:cold-start', {
+            detail: { active: true, attempt: config.__retryCount, maxAttempts: 2 },
+          })
+        );
+      }
+      toast.loading(`सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${config.__retryCount}/2)`, {
         id: 'server-cold-start',
         duration: 8000,
       });
 
-      // Wait 3.5 seconds before retrying
-      await new Promise((resolve) => setTimeout(resolve, 3500));
+      // Backoff delay (3s, then 6s) before retrying
+      await new Promise((resolve) => setTimeout(resolve, 3000 * config.__retryCount));
       return api(config);
     }
 
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
+      );
+    }
     toast.dismiss('server-cold-start');
 
     const requestUrl = config?.url || '';
