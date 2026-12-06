@@ -3,7 +3,7 @@ const CACHE_NAME = 'messmate-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
+  '/manifest.webmanifest',
   '/baramaticha-dabewala-qr.png',
 ];
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
   Plus,
@@ -15,12 +16,13 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 
 export const SubscriptionsPage = () => {
+  const [searchParams] = useSearchParams();
   const [subscriptions, setSubscriptions] = useState([]);
   const [plans, setPlans] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [expiringSoon, setExpiringSoon] = useState(false);
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'ALL');
+  const [expiringSoon, setExpiringSoon] = useState(() => searchParams.get('expiringSoon') === 'true');
 
   // Assign Modal State
   const [modalOpen, setModalOpen] = useState(false);

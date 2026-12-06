@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "बारामतीचा डबेवाला — MessMate",
+  "short_name": "MessMate",
+  "description": "Baramati Messwala customer and admin portal",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6ED",
+  "theme_color": "#205D48",
+  "icons": [
+    {
+      "src": "/baramaticha-dabewala-qr.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/baramaticha-dabewala-qr.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

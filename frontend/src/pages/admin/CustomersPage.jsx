@@ -48,9 +48,9 @@ export const CustomersPage = () => {
 
   // Filters & Sorting
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'ALL');
   const [planFilter, setPlanFilter] = useState('ALL');
-  const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState(() => searchParams.get('paymentStatus') || 'ALL');
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ totalPages: 1, total: 0 });
@@ -68,6 +68,10 @@ export const CustomersPage = () => {
     if (searchParams.get('action') === 'new') {
       setAddModalOpen(true);
     }
+    const qpPayment = searchParams.get('paymentStatus');
+    if (qpPayment) setPaymentFilter(qpPayment);
+    const qpStatus = searchParams.get('status');
+    if (qpStatus) setStatusFilter(qpStatus);
   }, [searchParams]);
 
   const fetchCustomers = useCallback(async () => {
@@ -353,7 +357,7 @@ export const CustomersPage = () => {
               className="w-full px-3 py-2 min-h-[42px] bg-[#FAF6ED]/60 border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#123F30]"
             >
               <option value="ALL">{isMarathi ? 'पेमेंट स्थिती: सर्व' : 'Payment: All'}</option>
-              <option value="UNPAID">{isMarathi ? 'थकबाकी बाकी (Due)' : 'Has Balance Due'}</option>
+              <option value="UNPAID">{isMarathi ? 'थकबाकी' : 'Has Balance Due'}</option>
               <option value="PAID">{isMarathi ? 'थकबाकी नाही (Paid)' : 'Fully Paid'}</option>
             </select>
           </div>

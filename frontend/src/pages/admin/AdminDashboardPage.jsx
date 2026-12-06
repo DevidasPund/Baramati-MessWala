@@ -13,6 +13,7 @@ import {
   X,
   Phone,
   ArrowUpRight,
+  RefreshCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -25,7 +26,7 @@ import {
   ErrorState,
   ColdStartBanner,
 } from '../../components/common/StatePrimitives';
-import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
+import { PullToRefresh, formatLastUpdatedIST } from '../../components/common/PullToRefresh';
 import { FloatingScanCta } from '../../components/common/FloatingScanCta';
 
 const getTodayISTStr = () =>
@@ -39,6 +40,7 @@ export const AdminDashboardPage = () => {
   const { t, isMarathi } = useLanguage();
 
   const [stats, setStats] = useState(null);
+  const [rationData, setRationData] = useState(null);
   const [customersList, setCustomersList] = useState([]);
   const [subscriptionsList, setSubscriptionsList] = useState([]);
   const [paymentsList, setPaymentsList] = useState([]);
@@ -74,8 +76,9 @@ export const AdminDashboardPage = () => {
 
       try {
         const todayStr = getTodayISTStr();
-        const [statsRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
+        const [statsRes, rationRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
           api.get('/admin/dashboard-stats', { params: { attendanceRange: '7d' } }),
+          api.get('/admin/ration-planner').catch(() => null),
           api.get('/customers', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { customers: [] } })),
           api.get('/subscriptions', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { subscriptions: [] } })),
           api.get('/payments', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
@@ -84,6 +87,7 @@ export const AdminDashboardPage = () => {
         ]);
 
         if (statsRes?.data) setStats(statsRes.data);
+        if (rationRes?.data) setRationData(rationRes.data);
         setCustomersList(custRes?.data?.customers || []);
         setSubscriptionsList(subRes?.data?.subscriptions || []);
         setPaymentsList(payRes?.data?.payments || []);
@@ -345,17 +349,44 @@ export const AdminDashboardPage = () => {
     );
   }
 
+  const todayStr = getTodayISTStr();
+  const servedToday = Number(kpis.todayAttendance || 0);
+  const expectedToday = rationData?.totalDayMeals != null ? Number(rationData.totalDayMeals) : null;
+  const hasMealSplit = kpis.todayLunch !== undefined && kpis.todayDinner !== undefined;
+  const pendingCustomersCount = Number(kpis.pendingCustomersCount ?? outstandingList.length ?? 0);
+  const totalCustomersCount = kpis.totalCustomers != null ? Number(kpis.totalCustomers) : null;
+
   const kpiCards = [
     {
       label: t('admin.kpis.todayMealsServed'),
-      value: String(Number(kpis.todayAttendance || 0)),
+      value: String(servedToday),
+      context:
+        expectedToday !== null
+          ? isMarathi
+            ? `${expectedToday} पैकी ${servedToday}`
+            : `${servedToday} of ${expectedToday} expected`
+          : null,
+      subContext: hasMealSplit
+        ? isMarathi
+          ? `दुपार: ${Number(kpis.todayLunch || 0)} • रात्र: ${Number(kpis.todayDinner || 0)}`
+          : `Lunch: ${Number(kpis.todayLunch || 0)} • Dinner: ${Number(kpis.todayDinner || 0)}`
+        : null,
+      contextTone: 'text-[#758179]',
       icon: UtensilsCrossed,
       tone: 'bg-[#205D48] text-white',
-      to: '/admin/attendance',
+      to: `/admin/attendance?date=${todayStr}`,
     },
     {
       label: t('admin.kpis.activeCustomers'),
       value: String(Number(kpis.activeCustomers || 0)),
+      context:
+        totalCustomersCount !== null
+          ? isMarathi
+            ? `एकूण ${totalCustomersCount} पैकी`
+            : `of ${totalCustomersCount} total`
+          : null,
+      subContext: null,
+      contextTone: 'text-[#758179]',
       icon: Users,
       tone: 'bg-[#FAF6ED] text-[#205D48]',
       to: '/admin/customers',
@@ -363,16 +394,29 @@ export const AdminDashboardPage = () => {
     {
       label: t('admin.kpis.totalPendingAmount'),
       value: formatCurrencyIN(totalPendingAmount),
+      context:
+        pendingCustomersCount > 0
+          ? isMarathi
+            ? `${pendingCustomersCount} ग्राहकांकडून`
+            : `from ${pendingCustomersCount} customers`
+          : isMarathi
+          ? 'थकबाकी नाही'
+          : 'No pending dues',
+      subContext: null,
+      contextTone: pendingCustomersCount > 0 ? 'text-[#D94A43]' : 'text-[#21865B]',
       icon: Wallet,
       tone: totalPendingAmount > 0 ? 'bg-[#D94A43]/12 text-[#D94A43]' : 'bg-[#21865B]/12 text-[#21865B]',
-      to: '/admin/payment-management',
+      to: '/admin/customers?paymentStatus=UNPAID',
     },
     {
       label: t('admin.kpis.expiringSubscriptions'),
       value: String(Number(kpis.expiringSubscriptions || 0)),
+      context: isMarathi ? 'पुढील ७ दिवसांत' : 'within 7 days',
+      subContext: null,
+      contextTone: Number(kpis.expiringSubscriptions || 0) > 0 ? 'text-[#9A630E]' : 'text-[#758179]',
       icon: CalendarClock,
       tone: 'bg-[#E8A33A]/15 text-[#9A630E]',
-      to: '/admin/subscriptions',
+      to: '/admin/subscriptions?expiringSoon=true',
     },
   ];
 
@@ -385,34 +429,40 @@ export const AdminDashboardPage = () => {
 
   return (
     <PullToRefresh onRefresh={() => loadDashboardData(true)} refreshing={refreshing}>
-      <div className="space-y-5 pb-16 lg:pb-6">
+      <div className="space-y-3.5 sm:space-y-5 pb-20 lg:pb-8">
         <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
 
-        {/* Greeting + Last Updated Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight">
+        {/* Compact Single-Row Greeting · Last Updated · Icon Refresh */}
+        <div className="flex items-center justify-between gap-2 min-h-[44px]">
+          <p className="text-xs sm:text-sm font-bold text-[#24352D] truncate">
+            <span>
               {isMarathi
-                ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}`
-                : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}`}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#758179]">
-              {isMarathi
-                ? 'आजचा मेस व्यवसाय आढावा आणि तातडीची कामे'
-                : "Today's mess overview and priority actions"}
-            </p>
-          </div>
-          <LastUpdatedBar
-            lastUpdated={lastUpdated}
-            onRefresh={() => loadDashboardData(true)}
-            refreshing={refreshing}
-          />
+                ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}!`
+                : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}!`}
+            </span>
+            <span className="text-[#758179] font-medium">
+              {' · '}
+              {t('common.lastUpdated', {
+                time: formatLastUpdatedIST(lastUpdated, isMarathi ? 'mr' : 'en'),
+              })}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => loadDashboardData(true)}
+            disabled={refreshing}
+            aria-label="Refresh dashboard"
+            title={t('common.refresh')}
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-white border border-stone-200/90 hover:border-[#205D48]/40 text-[#205D48] flex items-center justify-center shrink-0 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
         </div>
 
-        {/* 1. Strictly 4 Main KPI Tiles */}
+        {/* 1. Compact 2x2 Mobile / 4-col Desktop Tappable KPI Tiles */}
         <section
           aria-label="Key business metrics"
-          className="admin-kpi-carousel md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-3"
+          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
         >
           {kpiCards.map((card) => {
             const Icon = card.icon;
@@ -420,19 +470,39 @@ export const AdminDashboardPage = () => {
               <Link
                 key={card.label}
                 to={card.to}
-                className="rounded-2xl bg-white border border-stone-200/80 p-4 shadow-xs hover:border-[#205D48]/40 transition-colors flex flex-col justify-between gap-3"
+                aria-label={`${card.label}: ${card.value}`}
+                className="rounded-2xl bg-white border border-stone-200/80 p-3 sm:p-4 min-h-[92px] shadow-xs hover:border-[#205D48]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#205D48] transition-colors flex flex-col justify-between gap-1.5 group"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#758179] leading-snug">{card.label}</span>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-bold text-[#758179] leading-tight line-clamp-1">
+                    {card.label}
+                  </span>
                   <span
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${card.tone}`}
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${card.tone}`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
                 </div>
-                <div className="text-2xl font-extrabold text-[#24352D] tracking-tight">
-                  {card.value}
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight leading-none">
+                    {card.value}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-[#205D48] shrink-0 transition-colors" />
                 </div>
+                {(card.context || card.subContext) && (
+                  <div className="space-y-0.5 pt-0.5">
+                    {card.context && (
+                      <p className={`text-[10px] sm:text-[11px] font-bold leading-tight truncate ${card.contextTone}`}>
+                        {card.context}
+                      </p>
+                    )}
+                    {card.subContext && (
+                      <p className="text-[10px] font-medium text-[#758179] leading-tight truncate">
+                        {card.subContext}
+                      </p>
+                    )}
+                  </div>
+                )}
               </Link>
             );
           })}

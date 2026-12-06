@@ -469,8 +469,13 @@ export const AdminLayout = () => {
                 </span>
               </div>
               <button
-                onClick={handleLogout}
-                className="flex items-center gap-1.5 text-xs font-bold text-white bg-white/15 hover:bg-white/25 px-3 py-2 rounded-lg min-h-[40px]"
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  handleLogout();
+                }}
+                aria-label={isMarathi ? 'लॉगआउट' : 'Logout'}
+                className="flex items-center gap-1.5 text-xs font-extrabold text-white bg-[#D94A43] hover:bg-[#b73933] px-3.5 py-2 rounded-xl min-h-[44px] cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>{isMarathi ? 'लॉगआउट' : 'Logout'}</span>
@@ -583,37 +588,11 @@ export const AdminLayout = () => {
               )}
             </Link>
 
-            {/* Admin Profile Chip (Desktop/Tablet) */}
-            <div className="hidden md:flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
-              <div className="w-7 h-7 rounded-lg bg-[#205D48] text-[#FFC94A] flex items-center justify-center text-xs font-black shrink-0">
-                {user?.name?.charAt(0).toUpperCase() || 'A'}
-              </div>
-              <div className="leading-tight">
-                <div className="text-[11px] font-extrabold text-[#123F30] max-w-[110px] truncate">
-                  {user?.name || (isMarathi ? 'ॲडमिन' : 'Admin')}
-                </div>
-                <div className="text-[9px] font-bold text-[#205D48]">
-                  {isMarathi ? 'प्रशासक' : 'Admin'}
-                </div>
-              </div>
-            </div>
-
-            {/* Logout Button */}
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 min-h-[38px] sm:min-h-[40px] min-w-[38px] text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-xl border border-rose-200 transition-colors cursor-pointer"
-              title={isMarathi ? 'खात्यातून बाहेर पडा' : 'Logout'}
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden min-[380px]:inline">
-                {isMarathi ? 'लॉगआउट' : 'Logout'}
-              </span>
-            </button>
           </div>
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 px-3 py-3 sm:p-6 lg:p-7 max-w-[1440px] mx-auto w-full pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
+        <main className="flex-1 px-3 py-3 sm:p-6 lg:p-7 max-w-[1440px] mx-auto w-full pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
           <Outlet />
         </main>
 
@@ -640,14 +619,11 @@ export const AdminLayout = () => {
                 (p.startsWith('/admin/customers/') && !p.includes('customer-verification')),
             },
             {
-              nameMr: 'स्कॅन',
-              nameEn: 'Scan',
-              path: '/admin/qr-scanner',
-              icon: QrCode,
-              isActive: (p) =>
-                p.startsWith('/admin/qr-scanner') ||
-                p.startsWith('/admin/attendance') ||
-                p.startsWith('/admin/dabba-management'),
+              nameMr: 'अहवाल',
+              nameEn: 'Reports',
+              path: '/admin/reports',
+              icon: BarChart3,
+              isActive: (p) => p.startsWith('/admin/reports'),
             },
             {
               nameMr: 'पेमेंट',

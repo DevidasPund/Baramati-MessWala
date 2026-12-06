@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
   Calendar,
@@ -18,7 +18,10 @@ import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 
 export const AttendancePage = () => {
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [searchParams] = useSearchParams();
+  const [selectedDate, setSelectedDate] = useState(
+    () => searchParams.get('date') || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  );
   const [mealType, setMealType] = useState('ALL');
   const [search, setSearch] = useState('');
   const [records, setRecords] = useState([]);
