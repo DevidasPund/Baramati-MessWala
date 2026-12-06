@@ -62,9 +62,20 @@ export const RegisterPage = () => {
       try {
         const res = await api.get('/subscriptions/plans');
         if (res?.data?.plans) {
-          setPlans(res.data.plans);
-          if (!preselectedPlanId && res.data.plans.length > 0) {
-            setFormData((prev) => ({ ...prev, planId: res.data.plans[0].id }));
+          const activePlans = res.data.plans.filter((p) => p.isActive !== false);
+          // Keep strictly the two monthly MessMate plans (2 Meals: Lunch+Dinner, 1 Meal: Lunch only)
+          const twoMeal = activePlans.find(
+            (p) => p.code === 'M-FULL-2MEAL' || (Array.isArray(p.includedMeals) && p.includedMeals.length === 2 && p.includedMeals.includes('LUNCH') && p.includedMeals.includes('DINNER'))
+          );
+          const oneMeal = activePlans.find(
+            (p) => p.code === 'M-LUNCH-ONLY' || (Array.isArray(p.includedMeals) && p.includedMeals.length === 1 && p.includedMeals.includes('LUNCH'))
+          );
+          const filtered = [twoMeal, oneMeal].filter(Boolean);
+          const finalPlans = filtered.length > 0 ? filtered : activePlans.slice(0, 2);
+
+          setPlans(finalPlans);
+          if (!preselectedPlanId && finalPlans.length > 0) {
+            setFormData((prev) => ({ ...prev, planId: finalPlans[0].id }));
           }
         }
       } catch (err) {
@@ -602,20 +613,19 @@ export const RegisterPage = () => {
                               {p.nameMarathi || p.name}
                             </span>
                             <span className="text-sm font-black text-[#205D48] shrink-0">
-                              ₹{Number(p.price).toLocaleString('en-IN')}
+                              ₹{Number(p.price).toLocaleString('en-IN')}/{isMarathi ? 'महिना' : 'month'}
                             </span>
                           </div>
                           <div className="text-[11px] font-semibold text-[#758179] mt-1">
-                            {Array.isArray(p.includedMeals) && p.includedMeals.length > 0
+                            {Array.isArray(p.includedMeals) && p.includedMeals.length === 2
                               ? isMarathi
-                                ? `दिवसातून ${p.includedMeals.length} वेळ • `
-                                : `${p.includedMeals.length} ${p.includedMeals.length === 1 ? 'meal' : 'meals'}/day • `
-                              : ''}
-                            {p.durationDays === 30
-                              ? isMarathi
-                                ? '१ महिना (३० दिवस)'
-                                : '1 month (30 days)'
-                              : `${p.durationDays} ${isMarathi ? 'दिवस' : 'days'}`}
+                                ? 'दुपार + रात्र (२ वेळा)'
+                                : 'Lunch + Dinner (2 meals/day)'
+                              : isMarathi
+                              ? 'फक्त दुपारचे जेवण (१ वेळ)'
+                              : 'Lunch only (1 meal/day)'}
+                            {' • '}
+                            {p.durationDays} {isMarathi ? 'दिवस' : 'days'}
                           </div>
                         </button>
                       );
