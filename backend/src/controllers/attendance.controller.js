@@ -119,21 +119,51 @@ export const processAttendanceRecord = async ({
   const startOfDay = getStartOfDayIST(effectiveDateStr);
   const endOfDay = getEndOfDayIST(effectiveDateStr);
 
-  const activeSubscription = await prisma.subscription.findFirst({
+  // Fetch ACTIVE subscriptions first, then compare calendar dates in IST.
+  // Avoid timestamp-boundary mismatches caused by UTC/database timezone conversions.
+  const activeSubscriptions = await prisma.subscription.findMany({
     where: {
       customerId: customer.id,
       status: 'ACTIVE',
-      startDate: { lte: endOfDay },
-      endDate: { gte: startOfDay },
     },
     include: { plan: true },
     orderBy: { createdAt: 'desc' },
   });
 
+  const toISTDateKey = (value) => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const part = (type) => parts.find((entry) => entry.type === type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+
+  const activeSubscription = activeSubscriptions.find((subscription) => {
+    const startKey = toISTDateKey(subscription.startDate);
+    const endKey = toISTDateKey(subscription.endDate);
+    return startKey && endKey && startKey <= effectiveDateStr && endKey >= effectiveDateStr;
+  });
+
   if (!activeSubscription) {
+    const pendingSubscription = await prisma.subscription.findFirst({
+      where: { customerId: customer.id, status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    const hasActiveButOutOfRange = activeSubscriptions.length > 0;
+
     return {
       allowed: false,
-      reason: 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
+      reason: pendingSubscription
+        ? 'ग्राहकाचे सबस्क्रिप्शन मंजुरी किंवा सक्रिय होण्याच्या प्रतीक्षेत आहे.'
+        : hasActiveButOutOfRange
+          ? 'ग्राहकाच्या सबस्क्रिप्शनची वैधता आजच्या तारखेला लागू नाही. कृपया वैधता तपासा.'
+          : 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
     };
   }
 
@@ -173,7 +203,7 @@ export const processAttendanceRecord = async ({
       data: {
         customerId: customer.id,
         mealType,
-        date: dateStr,
+        date: effectiveDateStr,
         scanTime: new Date(),
         method,
         scannedById: staffId,
