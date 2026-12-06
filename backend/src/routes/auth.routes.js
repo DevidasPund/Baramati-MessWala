@@ -14,6 +14,15 @@ import { authenticate } from '../middleware/auth.js';
 
 const router = Router();
 
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 8,
+  validate: false,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many registration requests. Please try again in one hour.' },
+});
+
 // Rate limiter for password reset requests to protect against brute-force or SMS spam
 const passwordResetLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes window
@@ -41,8 +50,8 @@ const verifyResetTokenLimiter = rateLimit({
 });
 
 router.post('/login', login);
-router.post('/register', registerCustomer);
-router.post('/register-customer', registerCustomer);
+router.post('/register', registerLimiter, registerCustomer);
+router.post('/register-customer', registerLimiter, registerCustomer);
 router.post('/change-password', authenticate, changePassword);
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 router.get('/verify-reset-token', verifyResetTokenLimiter, verifyResetToken);
