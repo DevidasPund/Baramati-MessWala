@@ -6,6 +6,7 @@ import api from '../../services/api';
 export const SubscriptionPlansPage = () => {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -23,12 +24,16 @@ export const SubscriptionPlansPage = () => {
 
   const fetchPlans = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await api.get('/subscriptions/plans');
       if (res?.data?.plans) {
         setPlans(res.data.plans);
+      } else {
+        setPlans([]);
       }
     } catch (err) {
+      setError(err?.message || 'मेस योजना लोड करण्यात अडचण आली.');
       toast.error('मेस योजना लोड करण्यात अडचण आली');
     } finally {
       setLoading(false);
@@ -144,6 +149,21 @@ export const SubscriptionPlansPage = () => {
 
       {loading ? (
         <div className="text-center py-20 text-xs text-slate-500 font-medium">योजना लोड होत आहेत...</div>
+      ) : error ? (
+        <div className="bg-white rounded-2xl p-8 border border-rose-200 text-center space-y-3">
+          <p className="text-xs font-bold text-rose-700">{error}</p>
+          <button
+            type="button"
+            onClick={fetchPlans}
+            className="px-4 py-2 bg-[#205D48] text-white text-xs font-bold rounded-xl cursor-pointer"
+          >
+            पुन्हा प्रयत्न करा
+          </button>
+        </div>
+      ) : plans.length === 0 ? (
+        <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center text-xs font-semibold text-slate-500">
+          सध्या कोणतीही सक्रिय सबस्क्रिप्शन योजना उपलब्ध नाही.
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {plans.slice(0, 2).map((p) => (
