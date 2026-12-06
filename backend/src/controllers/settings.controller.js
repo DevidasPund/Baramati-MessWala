@@ -1,6 +1,8 @@
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
+import { storageService } from '../integrations/storage.js';
+import { uploadImageToStorage } from '../middleware/upload.js';
 
 // Get Public Business Settings (for Website / Public Pages / Footer)
 export const getPublicSettings = async (req, res, next) => {
@@ -37,7 +39,15 @@ export const getAdminSettings = async (req, res, next) => {
 export const updateSettings = async (req, res, next) => {
   try {
     const data = req.body;
-    const upiQrImage = req.file ? `/uploads/${req.file.filename}` : undefined;
+    let upiQrImage;
+    if (req.file) {
+      const uploaded = await uploadImageToStorage({
+        file: req.file,
+        bucket: storageService.buckets.BUSINESS_ASSETS,
+        pathPrefix: 'upi-qr',
+      });
+      upiQrImage = uploaded.url;
+    }
 
     const updated = await prisma.businessSettings.upsert({
       where: { id: 'default' },

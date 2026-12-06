@@ -5,16 +5,16 @@ import path from 'path';
 class StorageService {
   constructor() {
     this.supabaseUrl = process.env.SUPABASE_URL;
-    this.serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+    this.serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     this.isConfigured = Boolean(this.supabaseUrl && this.serviceRoleKey);
 
     if (this.isConfigured) {
       this.client = createClient(this.supabaseUrl, this.serviceRoleKey, {
         auth: { persistSession: false },
       });
-      console.log('[Storage Service] Supabase Storage client initialized.');
+      console.log('[Storage Service] Supabase Storage client initialized with service role key.');
     } else {
-      console.log('[Storage Service] Supabase Storage keys not provided; using local storage fallback in uploads/.');
+      console.log('[Storage Service] Supabase Storage service role key not provided; using local storage fallback in uploads/.');
     }
 
     this.buckets = {
@@ -24,6 +24,16 @@ class StorageService {
       BUSINESS_ASSETS: 'business-assets',
       DATABASE_BACKUPS: 'database-backups',
     };
+
+    this.privateBuckets = new Set([
+      this.buckets.CUSTOMER_PROFILES,
+      this.buckets.PAYMENT_SCREENSHOTS,
+      this.buckets.DATABASE_BACKUPS,
+    ]);
+  }
+
+  getLocalUploadRoot() {
+    return path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
   }
 
   // Create required buckets with appropriate privacy policies
@@ -59,21 +69,22 @@ class StorageService {
     }
   }
 
-  // Upload file buffer to Supabase Storage with local fallback
+  // Upload file buffer to Supabase Storage with safe local dev fallback
   async uploadFile({ bucket, filePath, fileBuffer, mimeType }) {
+    const isPrivateBucket = this.privateBuckets.has(bucket);
+
     if (this.isConfigured && this.client) {
       try {
-        const { data, error } = await this.client.storage
+        const { error } = await this.client.storage
           .from(bucket)
           .upload(filePath, fileBuffer, {
             contentType: mimeType,
-            upsert: true,
+            upsert: false,
           });
 
         if (error) throw error;
 
-        // If public bucket, return public URL directly
-        if (bucket === this.buckets.FOOD_IMAGES || bucket === this.buckets.BUSINESS_ASSETS) {
+        if (!isPrivateBucket) {
           const { data: pubData } = this.client.storage.from(bucket).getPublicUrl(filePath);
           return {
             storageType: 'SUPABASE',
@@ -83,52 +94,79 @@ class StorageService {
           };
         }
 
-        // For private buckets, return storage reference path (URL generated on-demand)
         return {
           storageType: 'SUPABASE',
           bucket,
           path: filePath,
-          url: `/api/storage/secure-url?bucket=${bucket}&path=${encodeURIComponent(filePath)}`,
+          url: `/api/storage/secure-url?bucket=${encodeURIComponent(bucket)}&path=${encodeURIComponent(filePath)}`,
         };
       } catch (uploadError) {
-        console.error('[Storage Service] Supabase upload failed, falling back to disk:', uploadError.message);
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error(`Storage upload failed in production: ${uploadError.message}`);
+        }
+        console.error('[Storage Service] Supabase upload failed in non-production, falling back to local disk:', uploadError.message);
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new Error('Supabase Storage must be configured in production.');
     }
 
-    // Local disk fallback
-    const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    // Local disk fallback (non-production only)
+    const uploadDir = this.getLocalUploadRoot();
+    const destination = path.resolve(uploadDir, bucket, filePath);
+    const bucketRoot = path.resolve(uploadDir, bucket);
+    if (!destination.startsWith(bucketRoot + path.sep)) {
+      throw new Error('Invalid local storage destination path.');
     }
-    const localFileName = `${Date.now()}_${path.basename(filePath)}`;
-    const destination = path.join(uploadDir, localFileName);
+
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, fileBuffer);
 
     return {
       storageType: 'LOCAL',
-      url: `/uploads/${localFileName}`,
-      path: destination,
+      bucket,
+      path: filePath,
+      url: isPrivateBucket
+        ? `/api/storage/secure-url?bucket=${encodeURIComponent(bucket)}&path=${encodeURIComponent(filePath)}`
+        : `/uploads/${bucket}/${filePath}`,
     };
   }
 
-  // Generate temporary signed URL for private assets (e.g. payment receipt verification)
-  async getSignedUrl(bucket, filePath, expiresIn = 3600) {
-    if (!this.isConfigured || !this.client) {
-      // Local fallback: return direct static file URL
+  // Generate temporary signed URL for private assets (short-lived, default 180s)
+  async getSignedUrl(bucket, filePath, expiresIn = 180) {
+    if (this.isConfigured && this.client) {
+      try {
+        const { data, error } = await this.client.storage
+          .from(bucket)
+          .createSignedUrl(filePath, expiresIn);
+
+        if (error || !data?.signedUrl) {
+          return null;
+        }
+        return data.signedUrl;
+      } catch (err) {
+        console.error('[Storage Service] Failed to create signed URL:', err.message);
+        return null;
+      }
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return null;
+    }
+
+    // Local dev/test fallback: verify file actually exists on disk before returning URL
+    const uploadDir = this.getLocalUploadRoot();
+    const scopedPath = path.resolve(uploadDir, bucket, filePath);
+    const bucketRoot = path.resolve(uploadDir, bucket);
+    if (scopedPath.startsWith(bucketRoot + path.sep) && fs.existsSync(scopedPath)) {
+      return `/uploads/${bucket}/${filePath}`;
+    }
+
+    const legacyPath = path.resolve(uploadDir, path.basename(filePath));
+    if (legacyPath.startsWith(uploadDir + path.sep) && fs.existsSync(legacyPath)) {
       return `/uploads/${path.basename(filePath)}`;
     }
 
-    try {
-      const { data, error } = await this.client.storage
-        .from(bucket)
-        .createSignedUrl(filePath, expiresIn);
-
-      if (error) throw error;
-      return data.signedUrl;
-    } catch (err) {
-      console.error('[Storage Service] Failed to create signed URL:', err.message);
-      return null;
-    }
+    return null;
   }
 }
 

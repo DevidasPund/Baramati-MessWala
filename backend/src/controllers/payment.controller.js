@@ -5,6 +5,8 @@ import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { getStartOfDayIST, getEndOfDayIST, getTodayIST } from '../utils/timezone.js';
 import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
+import { storageService } from '../integrations/storage.js';
+import { uploadImageToStorage } from '../middleware/upload.js';
 
 const SUPPORTED_METHODS = ['UPI', 'CASH'];
 
@@ -128,7 +130,15 @@ export const createPayment = async (req, res, next) => {
       }
     }
 
-    const screenshotUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    let screenshotUrl = null;
+    if (req.file) {
+      const uploaded = await uploadImageToStorage({
+        file: req.file,
+        bucket: storageService.buckets.PAYMENT_SCREENSHOTS,
+        pathPrefix: `payments/${targetCustomerId}`,
+      });
+      screenshotUrl = uploaded.url;
+    }
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const initialStatus = isAdmin ? 'VERIFIED' : 'PENDING';
 

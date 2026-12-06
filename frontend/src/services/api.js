@@ -12,6 +12,10 @@ if (rawApiUrl && typeof rawApiUrl === 'string') {
   }
 }
 
+if (import.meta.env.PROD && baseURL.startsWith('/')) {
+  console.warn('[MessMate API] VITE_API_URL is not set to an absolute backend URL in production; falling back to relative /api.');
+}
+
 // 65-second timeout to safely accommodate Render Free-Tier cold starts (45-60s)
 const api = axios.create({
   baseURL,

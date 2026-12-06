@@ -2,6 +2,8 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { storageService } from '../integrations/storage.js';
+import { uploadImageToStorage } from '../middleware/upload.js';
 
 // Get Menu for Today (Public & Dashboard)
 export const getTodayMenu = async (req, res, next) => {
@@ -95,7 +97,15 @@ export const saveMenu = async (req, res, next) => {
     }
 
     const parsedItems = Array.isArray(items) ? items : items.split(',').map((s) => s.trim()).filter(Boolean);
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : undefined;
+    let imageUrl;
+    if (req.file) {
+      const uploaded = await uploadImageToStorage({
+        file: req.file,
+        bucket: storageService.buckets.FOOD_IMAGES,
+        pathPrefix: `menus/${date}`,
+      });
+      imageUrl = uploaded.url;
+    }
 
     const menu = await prisma.foodMenu.upsert({
       where: {

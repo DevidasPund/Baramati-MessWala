@@ -5,7 +5,7 @@ import morgan from 'morgan';
 import path from 'path';
 import rateLimit from 'express-rate-limit';
 import prisma from './config/db.js';
-import { storageService } from './integrations/storage.js';
+import { getSecureStorageUrl } from './controllers/storage.controller.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -38,28 +38,43 @@ app.use(helmet({
   contentSecurityPolicy: false, // Allows flexible SPA integration
 }));
 
-// CORS Configuration Allowlist
-const configuredFrontends = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((url) => url.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+// CORS Configuration Allowlist (Explicit origins only; no wildcard *.vercel.app)
+const parseOriginList = (raw = '') =>
+  raw
+    .split(',')
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
 
-const allowedOrigins = [
-  ...configuredFrontends,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5000',
-  'http://127.0.0.1:5000',
-  'https://baramatimesswala.com',
-  'https://www.baramatimesswala.com',
-].filter(Boolean);
+const isProduction = process.env.NODE_ENV === 'production';
+const devLocalOrigins = isProduction
+  ? []
+  : [
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'http://localhost:5000',
+      'http://127.0.0.1:5000',
+    ];
+
+export const getAllowedOrigins = () =>
+  Array.from(
+    new Set([
+      ...parseOriginList(process.env.FRONTEND_URL || ''),
+      ...parseOriginList(process.env.CORS_ALLOWED_ORIGINS || ''),
+      'https://baramatimesswala.com',
+      'https://www.baramatimesswala.com',
+      ...devLocalOrigins,
+    ])
+  );
+
+export const isOriginAllowed = (origin) => {
+  if (!origin) return true; // Non-browser / server-to-server / curl requests without Origin
+  const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  return getAllowedOrigins().includes(normalizedOrigin);
+};
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Normalize incoming origin by removing trailing slashes
-    const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : null;
-    // Allow non-browser requests or matching origins (including preview Vercel domains)
-    if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin) || normalizedOrigin.endsWith('.vercel.app')) {
+    if (isOriginAllowed(origin)) {
       callback(null, true);
     } else {
       callback(new Error(`CORS Error: Origin ${origin} not permitted.`));
@@ -67,7 +82,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Idempotency-Key'],
 }));
 
 // Body Parsers
@@ -139,9 +154,25 @@ const phoneAuthLimiter = rateLimit({
 
 app.use('/api/auth/login', authLimiter, phoneAuthLimiter);
 
-// Static uploads directory (supports both local disk fallback & uploaded media)
-const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-app.use('/uploads', express.static(localUploadDir));
+// Local uploads static serving: disabled in production and always blocks private buckets
+app.use('/uploads', (req, res, next) => {
+  const reqPath = req.path.toLowerCase();
+  if (
+    reqPath.startsWith('/payment-screenshots') ||
+    reqPath.startsWith('/customer-profiles') ||
+    reqPath.startsWith('/database-backups')
+  ) {
+    return res.status(403).json({ success: false, message: 'Direct access to private storage assets is forbidden.' });
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ success: false, message: 'Local upload serving is disabled in production.' });
+  }
+  return next();
+});
+if (process.env.NODE_ENV !== 'production') {
+  const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
+  app.use('/uploads', express.static(localUploadDir));
+}
 
 // Production Health Check with Live Database Connectivity Test
 app.get('/api/health', async (req, res) => {
@@ -177,18 +208,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 // Secure signed URL generator for private Supabase Storage files
-app.get('/api/storage/secure-url', authenticate, async (req, res, next) => {
-  try {
-    const { bucket, path: filePath } = req.query;
-    if (!bucket || !filePath) {
-      return res.status(400).json({ success: false, message: 'Bucket and path are required.' });
-    }
-    const signedUrl = await storageService.getSignedUrl(bucket, filePath, 3600);
-    return res.json({ success: true, url: signedUrl });
-  } catch (error) {
-    next(error);
-  }
-});
+app.get('/api/storage/secure-url', authenticate, getSecureStorageUrl);
 
 // Domain Routes
 app.use('/api/auth', authRoutes);

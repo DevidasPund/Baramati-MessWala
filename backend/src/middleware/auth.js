@@ -6,11 +6,11 @@ export const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
     const token = (authHeader && authHeader.startsWith('Bearer '))
-      ? authHeader.split(' ')[1]
-      : req.query.token;
+      ? authHeader.split(' ')[1].trim()
+      : null;
 
     if (!token) {
-      return errorResponse(res, 'Authentication required. No token provided.', 401);
+      return errorResponse(res, 'Authentication required. Bearer token must be provided in Authorization header.', 401);
     }
     const decoded = verifyToken(token);
 
@@ -33,7 +33,7 @@ export const authenticate = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
-    console.error('Auth Middleware Error:', error);
+    console.error('Auth Middleware Error:', error.message);
     return errorResponse(res, 'Authentication failed.', 401);
   }
 };

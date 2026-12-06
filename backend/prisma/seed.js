@@ -13,9 +13,16 @@ try {
 
 console.log(`\nℹ️  Target Database Host: ${dbHost}`);
 
-const isSupabaseHost = dbHost.includes('supabase.co') || 
-                       dbHost.includes('supabase.com') || 
-                       dbUrl.includes('supabase.co') || 
+if (process.env.NODE_ENV === 'production') {
+  console.error('\n❌ SAFETY ABORT: NODE_ENV=production detected.');
+  console.error('Demo seeding is strictly forbidden in production environments.');
+  console.error('Execution halted.\n');
+  process.exit(1);
+}
+
+const isSupabaseHost = dbHost.includes('supabase.co') ||
+                       dbHost.includes('supabase.com') ||
+                       dbUrl.includes('supabase.co') ||
                        dbUrl.includes('supabase.com');
 
 if (isSupabaseHost && process.env.ALLOW_PRODUCTION_SEED !== 'true') {
