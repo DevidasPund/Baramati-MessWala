@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
@@ -6,9 +8,36 @@ import { whatsappService } from '../integrations/whatsapp.js';
 import { getStartOfDayIST, getEndOfDayIST, getTodayIST } from '../utils/timezone.js';
 import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
 import { storageService } from '../integrations/storage.js';
-import { uploadImageToStorage } from '../middleware/upload.js';
+import { uploadDir } from '../middleware/upload.js';
+import { persistUpload } from '../utils/persistUpload.js';
 
-const SUPPORTED_METHODS = ['UPI', 'CASH'];
+export const VALID_PAYMENT_METHODS = ['UPI', 'CASH'];
+export const MAX_PAYMENT_AMOUNT = 500000;
+const SUPPORTED_METHODS = VALID_PAYMENT_METHODS;
+
+export const isValidAmount = (amount) => {
+  const num = Number(amount);
+  return Number.isFinite(num) && num > 0 && num <= MAX_PAYMENT_AMOUNT;
+};
+
+export const buildPaymentNumber = async (tx, offset = 0) => {
+  const year = new Date().getFullYear();
+  const count = await tx.payment.count();
+  return `PAY-${year}-${String(count + 1 + offset).padStart(4, '0')}`;
+};
+
+export const isPaymentNumberCollision = (err) => {
+  if (err?.code !== 'P2002') return false;
+  const target = err?.meta?.target;
+  if (Array.isArray(target)) return target.includes('paymentNumber');
+  return String(target || '').includes('paymentNumber');
+};
+
+export const alreadyVerifiedError = () => {
+  const err = new Error('This payment has already been verified. Duplicate verification is blocked.');
+  err.statusCode = 409;
+  return err;
+};
 
 const normalizePaymentMethod = (method = 'UPI') => {
   const upper = String(method || 'UPI').trim().toUpperCase();
@@ -73,8 +102,8 @@ export const createPayment = async (req, res, next) => {
     }
 
     const numericAmount = Number(amount);
-    if (!amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      return errorResponse(res, 'A valid payment amount is required', 400);
+    if (!amount || !isValidAmount(amount)) {
+      return errorResponse(res, `A valid payment amount between 1 and ${MAX_PAYMENT_AMOUNT} is required`, 400);
     }
 
     const normalizedMethod = normalizePaymentMethod(paymentMethod);
@@ -106,12 +135,12 @@ export const createPayment = async (req, res, next) => {
       }
     }
 
-    const cleanRef = transactionRef ? String(transactionRef).trim() : null;
-    if (cleanRef && req.user.role === 'CUSTOMER') {
+    const cleanRef = transactionRef ? String(transactionRef).trim().slice(0, 64) : null;
+    if (cleanRef) {
       const dupRef = await prisma.payment.findFirst({
         where: {
           transactionRef: cleanRef,
-          status: { in: ['PENDING', 'VERIFIED'] },
+          status: { not: 'REJECTED' },
         },
       });
       if (dupRef) {
@@ -132,45 +161,55 @@ export const createPayment = async (req, res, next) => {
 
     let screenshotUrl = null;
     if (req.file) {
-      const uploaded = await uploadImageToStorage({
-        file: req.file,
+      screenshotUrl = await persistUpload(req.file, {
         bucket: storageService.buckets.PAYMENT_SCREENSHOTS,
-        pathPrefix: `payments/${targetCustomerId}`,
+        folder: targetCustomerId,
+        isPrivate: true,
       });
-      screenshotUrl = uploaded.url;
     }
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const initialStatus = isAdmin ? 'VERIFIED' : 'PENDING';
 
-    const result = await prisma.$transaction(async (tx) => {
-      const paymentNumber = await generateUniquePaymentNumber(tx);
-      const payment = await tx.payment.create({
-        data: {
-          paymentNumber,
-          invoiceId: invoice ? invoice.id : null,
-          customerId: targetCustomerId,
-          amount: numericAmount,
-          paymentMethod: normalizedMethod,
-          transactionRef: cleanRef,
-          idempotencyKey: idempotencyKey || null,
-          screenshotUrl,
-          status: initialStatus,
-          verifiedById: isAdmin ? req.user.id : null,
-          verifiedAt: isAdmin ? new Date() : null,
-          notes: notes || (isAdmin ? 'Recorded directly by admin' : 'Submitted by customer'),
-        },
-      });
+    let result;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        result = await prisma.$transaction(async (tx) => {
+          const paymentNumber = await buildPaymentNumber(tx, attempt);
+          const payment = await tx.payment.create({
+            data: {
+              paymentNumber,
+              invoiceId: invoice ? invoice.id : null,
+              customerId: targetCustomerId,
+              amount: numericAmount,
+              paymentMethod: normalizedMethod,
+              transactionRef: cleanRef,
+              idempotencyKey: idempotencyKey || null,
+              screenshotUrl,
+              status: initialStatus,
+              verifiedById: isAdmin ? req.user.id : null,
+              verifiedAt: isAdmin ? new Date() : null,
+              notes: notes || (isAdmin ? 'Recorded directly by admin' : 'Submitted by customer'),
+            },
+          });
 
-      if (isAdmin) {
-        await applyVerifiedPaymentToLedger(tx, {
-          invoice,
-          customerId: targetCustomerId,
-          amount: numericAmount,
-        });
+          if (isAdmin) {
+            await applyVerifiedPaymentToLedger(tx, {
+              invoice,
+              customerId: targetCustomerId,
+              amount: numericAmount,
+            });
+          }
+
+          return payment;
+        }, { maxWait: 15000, timeout: 35000 });
+        break;
+      } catch (txErr) {
+        if (isPaymentNumberCollision(txErr) && attempt < 4) {
+          continue;
+        }
+        throw txErr;
       }
-
-      return payment;
-    }, { maxWait: 15000, timeout: 35000 });
+    }
 
     await logAudit(req.user.id, 'CREATE_PAYMENT', 'Payment', result.id, req.body, req);
 
@@ -236,7 +275,7 @@ export const verifyPayment = async (req, res, next) => {
     const result = await prisma.$transaction(async (tx) => {
       const mergedNotes = notes ? `${payment.notes ? `${payment.notes} | ` : ''}${String(notes).trim()}` : payment.notes;
       const claim = await tx.payment.updateMany({
-        where: { id, status: 'PENDING' },
+        where: { id, status: { not: 'VERIFIED' } },
         data: {
           status,
           verifiedById: req.user.id,
@@ -246,23 +285,23 @@ export const verifyPayment = async (req, res, next) => {
       });
 
       if (claim.count === 0) {
-        const conflictErr = new Error('This payment has already been processed by another request.');
-        conflictErr.statusCode = 409;
-        throw conflictErr;
+        throw alreadyVerifiedError();
       }
 
-      if (status === 'VERIFIED') {
-        await applyVerifiedPaymentToLedger(tx, {
-          invoice: payment.invoice,
-          customerId: payment.customerId,
-          amount: Number(payment.amount),
-        });
-      }
-
-      return await tx.payment.findUnique({
+      const updatedPayment = await tx.payment.findUnique({
         where: { id },
         include: { invoice: true, customer: true },
       });
+
+      if (status === 'VERIFIED') {
+        await applyVerifiedPaymentToLedger(tx, {
+          invoice: updatedPayment.invoiceId ? { id: updatedPayment.invoiceId } : null,
+          customerId: updatedPayment.customerId,
+          amount: Number(updatedPayment.amount),
+        });
+      }
+
+      return updatedPayment;
     }, { maxWait: 15000, timeout: 35000 });
 
     await logAudit(req.user.id, `PAYMENT_${status}`, 'Payment', id, { status, notes }, req);
@@ -305,8 +344,10 @@ export const getPayments = async (req, res, next) => {
       limit = 20,
     } = req.query;
 
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (parsedPage - 1) * parsedLimit;
+    const take = parsedLimit;
 
     const where = {};
     if (req.user.role === 'CUSTOMER') {
@@ -365,8 +406,8 @@ export const getPayments = async (req, res, next) => {
       payments,
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
+        page: parsedPage,
+        limit: parsedLimit,
         totalPages: Math.ceil(total / take),
       },
     });
@@ -478,7 +519,7 @@ export const recordManualOwnerPayment = async (req, res, next) => {
     } = req.body;
 
     const numericAmount = Number(amount);
-    if (!customerId || !amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+    if (!customerId || !amount || !isValidAmount(amount)) {
       return errorResponse(res, 'ग्राहक आणि योग्य रक्कम आवश्यक आहे.', 400);
     }
 
@@ -508,7 +549,7 @@ export const recordManualOwnerPayment = async (req, res, next) => {
         return errorResponse(res, 'Invoice not found.', 404);
       }
       if (invoice.customerId !== customerId) {
-        return errorResponse(res, 'Selected invoice does not belong to this customer.', 400);
+        return errorResponse(res, 'Selected invoice does not belong to this customer.', 403);
       }
     }
 
@@ -518,32 +559,43 @@ export const recordManualOwnerPayment = async (req, res, next) => {
       if (!Number.isNaN(dt.getTime())) parsedDate = dt;
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const paymentNumber = await generateUniquePaymentNumber(tx);
-      const payment = await tx.payment.create({
-        data: {
-          paymentNumber,
-          customerId,
-          invoiceId: invoice?.id || null,
-          amount: numericAmount,
-          paymentMethod: normalizedMethod,
-          transactionRef: transactionRef ? String(transactionRef).trim() : null,
-          idempotencyKey: idempotencyKey || null,
-          status: 'VERIFIED',
-          verifiedById: req.user.id,
-          verifiedAt: parsedDate,
-          notes: remarks ? `नोंद: ${remarks}` : `थेट मालकाद्वारे नोंदवलेले ${normalizedMethod} पेमेंट`,
-        },
-      });
+    let result;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        result = await prisma.$transaction(async (tx) => {
+          const paymentNumber = await buildPaymentNumber(tx, attempt);
+          const payment = await tx.payment.create({
+            data: {
+              paymentNumber,
+              customerId,
+              invoiceId: invoice?.id || null,
+              amount: numericAmount,
+              paymentMethod: normalizedMethod,
+              transactionRef: transactionRef ? String(transactionRef).trim().slice(0, 64) : null,
+              idempotencyKey: idempotencyKey || null,
+              status: 'VERIFIED',
+              verifiedById: req.user.id,
+              verifiedAt: parsedDate,
+              notes: remarks ? `नोंद: ${remarks}` : `थेट मालकाद्वारे नोंदवलेले ${normalizedMethod} पेमेंट`,
+            },
+          });
 
-      await applyVerifiedPaymentToLedger(tx, {
-        invoice,
-        customerId,
-        amount: numericAmount,
-      });
+          await applyVerifiedPaymentToLedger(tx, {
+            invoice,
+            customerId,
+            amount: numericAmount,
+          });
 
-      return payment;
-    }, { maxWait: 15000, timeout: 35000 });
+          return payment;
+        }, { maxWait: 15000, timeout: 35000 });
+        break;
+      } catch (txErr) {
+        if (isPaymentNumberCollision(txErr) && attempt < 4) {
+          continue;
+        }
+        throw txErr;
+      }
+    }
 
     await logAudit(req.user.id, 'OWNER_RECORD_PAYMENT', 'Payment', result.id, {
       customerId,
@@ -700,6 +752,54 @@ export const getCustomerPaymentHistory = async (req, res, next) => {
       payments,
       invoices,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Serve private payment screenshot (signed URL redirect or legacy local file)
+export const getPaymentScreenshot = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const payment = await prisma.payment.findUnique({
+      where: { id },
+      select: { id: true, customerId: true, screenshotUrl: true },
+    });
+
+    if (!payment || !payment.screenshotUrl) {
+      return errorResponse(res, 'Payment screenshot not found.', 404);
+    }
+
+    const userRole = req.user?.role;
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(userRole);
+    if (!isAdmin) {
+      if (userRole !== 'CUSTOMER' || payment.customerId !== req.user?.customer?.id) {
+        return errorResponse(res, 'Access denied. You can only view your own payment screenshots.', 403);
+      }
+    }
+
+    const value = payment.screenshotUrl;
+    if (value.startsWith('storage://')) {
+      const withoutScheme = value.slice('storage://'.length);
+      const slashIdx = withoutScheme.indexOf('/');
+      if (slashIdx <= 0) {
+        return errorResponse(res, 'Invalid storage reference.', 404);
+      }
+      const bucket = withoutScheme.slice(0, slashIdx);
+      const storagePath = withoutScheme.slice(slashIdx + 1);
+      const signedUrl = await storageService.getSignedUrl(bucket, storagePath, 300);
+      if (!signedUrl) {
+        return errorResponse(res, 'Payment screenshot not found in storage.', 404);
+      }
+      return res.redirect(302, signedUrl);
+    }
+
+    const localFilePath = path.join(uploadDir, path.basename(value));
+    if (!fs.existsSync(localFilePath)) {
+      return errorResponse(res, 'Payment screenshot file not found.', 404);
+    }
+
+    return res.sendFile(localFilePath);
   } catch (error) {
     next(error);
   }

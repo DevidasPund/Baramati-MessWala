@@ -197,7 +197,7 @@ export const PaymentsPage = () => {
                     <td className="py-3.5 px-5">
                       {p.screenshotUrl ? (
                         <button
-                          onClick={() => setPreviewScreenshot(p.screenshotUrl)}
+                          onClick={() => setPreviewScreenshot(`${api.defaults.baseURL}/payments/${p.id}/screenshot?token=${encodeURIComponent(localStorage.getItem('messmate_token'))}`)}
                           className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline"
                         >
                           <ImageIcon className="w-3.5 h-3.5" />

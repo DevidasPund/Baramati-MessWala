@@ -40,9 +40,23 @@ const verifyResetTokenLimiter = rateLimit({
   },
 });
 
+// Rate limiter for customer registration (8 requests per hour per IP)
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour window
+  max: 8,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.npm_lifecycle_event === 'test',
+  validate: false,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'नोंदणीच्या खूप जास्त विनंत्या पाठवल्या आहेत. कृपया एका तासानंतर पुन्हा प्रयत्न करा. (Too many registration attempts from this IP. Please try again after an hour.)',
+  },
+});
+
 router.post('/login', login);
-router.post('/register', registerCustomer);
-router.post('/register-customer', registerCustomer);
+router.post('/register', registerLimiter, registerCustomer);
+router.post('/register-customer', registerLimiter, registerCustomer);
 router.post('/change-password', authenticate, changePassword);
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 router.get('/verify-reset-token', verifyResetTokenLimiter, verifyResetToken);

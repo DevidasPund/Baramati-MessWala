@@ -4,6 +4,9 @@
   "description": "Backend API for MessMate - Smart Mess & Tiffin Management System (Baramati Messwala)",
   "main": "src/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",

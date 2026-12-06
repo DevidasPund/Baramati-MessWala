@@ -1,5 +1,5 @@
 // MessMate Progressive Web App Service Worker
-const CACHE_NAME = 'messmate-v3';
+const CACHE_NAME = 'messmate-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -33,8 +33,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Skip cross-origin or API calls from caching to ensure live data
-  if (url.pathname.startsWith('/api') || event.request.method !== 'GET') {
+  // Skip cross-origin, /api, /uploads, or non-GET requests from caching
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api') ||
+    url.pathname.startsWith('/uploads') ||
+    event.request.method !== 'GET'
+  ) {
     return;
   }
 

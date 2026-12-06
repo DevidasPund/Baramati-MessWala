@@ -5,9 +5,13 @@ import { errorResponse } from '../utils/response.js';
 export const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
-    const token = (authHeader && authHeader.startsWith('Bearer '))
+    const bearerToken = (authHeader && authHeader.startsWith('Bearer '))
       ? authHeader.split(' ')[1].trim()
       : null;
+    const queryToken = (req.method === 'GET' && typeof req.query?.token === 'string' && req.query.token.trim())
+      ? req.query.token.trim()
+      : null;
+    const token = bearerToken || queryToken;
 
     if (!token) {
       return errorResponse(res, 'Authentication required. Bearer token must be provided in Authorization header.', 401);

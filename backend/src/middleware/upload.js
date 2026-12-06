@@ -1,6 +1,21 @@
 import crypto from 'crypto';
+import path from 'path';
+import fs from 'fs';
 import multer from 'multer';
 import { storageService } from '../integrations/storage.js';
+
+export const uploadDir = fs.existsSync(path.resolve(process.cwd(), 'uploads'))
+  ? path.resolve(process.cwd(), 'uploads')
+  : fs.existsSync(path.resolve(process.cwd(), '../uploads'))
+  ? path.resolve(process.cwd(), '../uploads')
+  : path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
+
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+export const sanitizeUploadExtension = (originalname = '') => {
+  const ext = path.extname(String(originalname)).toLowerCase();
+  return ALLOWED_EXTENSIONS.has(ext) ? ext : '.jpg';
+};
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB max
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/jpg']);

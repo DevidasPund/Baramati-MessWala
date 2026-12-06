@@ -6,6 +6,7 @@ validateEnv();
 
 import app from './app.js';
 import { initCronJobs } from './jobs/cronJobs.js';
+import { storageService } from './integrations/storage.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -23,9 +24,13 @@ const server = app.listen(PORT, () => {
   console.log(`Port: ${PORT} | Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:5173'}`);
   console.log(`Database Host: ${dbHost}`);
-  console.log(`Developer: Devidas Pund`);
   console.log(`API URL: http://localhost:${PORT}/api/health`);
   console.log(`====================================================`);
+
+  // Initialize storage buckets safely without crashing if unconfigured
+  storageService.initBuckets().catch((err) => {
+    console.warn('[Storage Service] Bucket initialization warning:', err.message);
+  });
 
   // Initialize automated cron schedulers
   initCronJobs();

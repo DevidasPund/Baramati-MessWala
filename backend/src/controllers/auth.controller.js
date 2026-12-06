@@ -345,8 +345,8 @@ export const registerCustomer = async (req, res, next) => {
             emergencyContact: emergencyContact ? String(emergencyContact).replace(/[^0-9]/g, '').slice(-10) : null,
             status: 'PENDING_APPROVAL',
             mustChangePassword,
-            firebaseUid: firebaseUid || null,
-            phoneVerified: Boolean(phoneVerified || firebaseUid),
+            firebaseUid: null,
+            phoneVerified: false,
             qrToken,
           },
         });
@@ -402,7 +402,15 @@ export const registerCustomer = async (req, res, next) => {
         ? 'तुमचा सुरुवातीचा पासवर्ड तुमचा १०-अंकी मोबाइल नंबर आहे. सुरक्षिततेसाठी पहिल्या लॉगिननंतर पासवर्ड बदला.'
         : undefined,
       data: {
-        customer: result.customer,
+        customer: {
+          id: result.customer.id,
+          name: result.customer.name,
+          phone: result.customer.phone,
+          email: result.customer.email,
+          customerCode: result.customer.customerCode,
+          status: result.customer.status,
+          mustChangePassword: result.customer.mustChangePassword,
+        },
         user: { id: result.user.id, email: result.user.email, role: result.user.role },
       },
     });

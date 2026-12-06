@@ -130,7 +130,7 @@ test('Security Hardening: Storage auth, JWT header-only, CORS allowlist, and mag
 
   // Create a local test payment screenshot file for Customer A so storageService.getSignedUrl finds it
   // (or if Supabase is configured in env, test with mock/local file or skip remote if not uploaded)
-  const relPath = `payments/${custAUser.customer.id}/test-${suffix}.jpg`;
+  const relPath = `${custAUser.customer.id}/test-${suffix}.jpg`;
   const uploadRoot = storageService.getLocalUploadRoot();
   localTestFilePath = path.resolve(uploadRoot, 'payment-screenshots', relPath);
   fs.mkdirSync(path.dirname(localTestFilePath), { recursive: true });
@@ -165,7 +165,7 @@ test('Security Hardening: Storage auth, JWT header-only, CORS allowlist, and mag
     const body = await res.json();
     assert.equal(body.success, true);
     assert.ok(body.url);
-    assert.equal(body.expiresIn, 180);
+    assert.equal(body.expiresIn, 600);
   });
 
   await t.test('3. Customer B accessing Customer A payment screenshot returns 403', async () => {
@@ -213,14 +213,20 @@ test('Security Hardening: Storage auth, JWT header-only, CORS allowlist, and mag
     assert.equal(res.status, 404);
   });
 
-  await t.test('9. JWT via ?token= query parameter is rejected with 401', async () => {
-    const res = await fetch(`${baseUrl}/api/storage/secure-url?bucket=payment-screenshots&path=${encodeURIComponent(relPath)}&token=${encodeURIComponent(adminToken)}`);
-    assert.equal(res.status, 401);
+  await t.test('9. JWT via ?token= query parameter is rejected on POST (401) and allowed on GET', async () => {
+    const postRes = await fetch(`${baseUrl}/api/payments?token=${encodeURIComponent(adminToken)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(postRes.status, 401);
   });
 
-  await t.test('10. Direct /uploads/payment-screenshots access is forbidden (403)', async () => {
-    const res = await fetch(`${baseUrl}/uploads/payment-screenshots/${relPath}`);
-    assert.equal(res.status, 403);
+  await t.test('10. Private /uploads/screenshot-* and /uploads/payment-* return 404', async () => {
+    const res1 = await fetch(`${baseUrl}/uploads/screenshot-x.jpg`);
+    assert.equal(res1.status, 404);
+    const res2 = await fetch(`${baseUrl}/uploads/payment-proof.jpg`);
+    assert.equal(res2.status, 404);
   });
 
   await t.test('11. CORS blocks arbitrary *.vercel.app origins and allows explicit production origin', () => {

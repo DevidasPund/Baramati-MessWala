@@ -12,8 +12,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL
@@ -51,6 +51,6 @@ services:
       - key: FIREBASE_PRIVATE_KEY
         sync: false
       - key: OWNER_PHONE
-        value: "+919209184035"
+        sync: false
       - key: SECONDARY_OWNER_PHONE
-        value: "+919822334455"
+        sync: false
