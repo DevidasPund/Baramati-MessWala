@@ -7,7 +7,18 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return isAuthenticated() && (request.auth.token.role == 'ADMIN' || request.auth.token.role == 'SUPER_ADMIN');
+      return isAuthenticated() &&
+        (request.auth.token.role == 'ADMIN' || request.auth.token.role == 'SUPER_ADMIN');
+    }
+
+    function isCustomerOwner(customerId) {
+      return isAuthenticated() && request.auth.token.customerId == customerId;
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
     // Public business assets (menu images, logos, QR codes)
@@ -22,18 +33,32 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
-    // Customer payment screenshots
-    match /payments/{customerId}/{fileName} {
-      allow read: if isAdmin() || (isAuthenticated() && request.auth.token.customerId == customerId);
-      allow write: if isAuthenticated() && 
-                    request.resource.size < 5 * 1024 * 1024 &&
-                    request.resource.contentType.matches('image/.*');
+    // Private customer profile assets
+    match /customer-profiles/{customerId}/{fileName} {
+      allow read: if isAdmin() || isCustomerOwner(customerId);
+      allow write: if (isAdmin() || isCustomerOwner(customerId)) && isValidImageUpload();
     }
 
-    // Generated Invoices (PDFs)
-    match /invoices/{fileName} {
-      allow read: if isAuthenticated();
+    // Private customer payment screenshots
+    match /payments/{customerId}/{fileName} {
+      allow read: if isAdmin() || isCustomerOwner(customerId);
+      allow write: if (isAdmin() || isCustomerOwner(customerId)) && isValidImageUpload();
+    }
+
+    // Private customer-scoped invoices (PDFs)
+    match /invoices/{customerId}/{fileName} {
+      allow read: if isAdmin() || isCustomerOwner(customerId);
       allow write: if isAdmin();
+    }
+
+    // Server-only database backups
+    match /database-backups/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }
