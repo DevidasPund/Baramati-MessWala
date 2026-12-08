@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import admin from 'firebase-admin';
+import bcrypt from 'bcryptjs';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { PrismaClient } from '@prisma/client';
 import { isFirebaseInitialized } from '../src/config/firebase.js';
 
@@ -43,12 +46,13 @@ const BATCH_LIMIT = 500; // Firebase Auth importUsers max is 1000
 const prisma = new PrismaClient();
 
 function buildSyntheticUsers() {
+  const syntheticHash = bcrypt.hashSync('SyntheticTest@2026', 10);
   return [
     {
       id: '11111111-1111-4111-8111-111111111111',
       email: 'synthetic.admin@messmate.local',
       phone: '9999900001',
-      passwordHash: '$2a$10$7EqJtq98hPqEX7fNZaFWoOePaWxn96p36WQoeG6Lruj3vjPGga31l',
+      passwordHash: syntheticHash,
       role: 'ADMIN',
       isActive: true,
       customer: null,
@@ -58,7 +62,7 @@ function buildSyntheticUsers() {
       id: '33333333-3333-4333-8333-333333333333',
       email: 'synthetic.customer@messmate.local',
       phone: '9999900002',
-      passwordHash: '$2a$10$7EqJtq98hPqEX7fNZaFWoOePaWxn96p36WQoeG6Lruj3vjPGga31l',
+      passwordHash: syntheticHash,
       role: 'CUSTOMER',
       isActive: true,
       customer: { id: '44444444-4444-4444-8444-444444444444' },
@@ -105,9 +109,9 @@ function initEmulatorAuth(projectId) {
     process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
   }
   const appName = 'auth-import-emulator';
-  const existing = admin.apps.find((a) => a.name === appName);
-  const app = existing || admin.initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
-  return app.auth();
+  const existing = getApps().find((a) => a.name === appName);
+  const app = existing || initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
+  return getAuth(app);
 }
 
 function loadCheckpoint() {

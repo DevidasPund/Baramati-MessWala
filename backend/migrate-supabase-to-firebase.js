@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import admin, { firestoreDb as configuredFirestoreDb, isFirebaseInitialized } from './src/config/firebase.js';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { firestoreDb as configuredFirestoreDb, isFirebaseInitialized } from './src/config/firebase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,9 +31,9 @@ function initEmulatorFirestore(projectId) {
     process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
   }
   const appName = 'supabase-migration-emulator';
-  const existing = admin.apps.find((a) => a.name === appName);
-  const app = existing || admin.initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
-  return app.firestore();
+  const existing = getApps().find((a) => a.name === appName);
+  const app = existing || initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
+  return getFirestore(app);
 }
 
 function loadCheckpoint(filePath) {
