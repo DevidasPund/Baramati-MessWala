@@ -49,6 +49,24 @@ export const validateEnv = () => {
     console.error('Refusing to start without a valid FRONTEND_URL environment variable.\n');
     throw new Error('FRONTEND_URL is required in production environment.');
   }
+
+  // Enforce strong JWT_SECRET in production and staging
+  const isStrictEnv = envData.NODE_ENV === 'production' || envData.NODE_ENV === 'staging' || process.env.APP_ENV === 'staging';
+  if (isStrictEnv) {
+    const jwtSecret = envData.JWT_SECRET || '';
+    const weakPatterns = ['messmate_super_secret', 'changeme', 'change_me', 'your_secret', 'secret123'];
+    const lowerSecret = jwtSecret.toLowerCase();
+    if (jwtSecret.length < 32) {
+      throw new Error('FATAL SECURITY ERROR: JWT_SECRET must be at least 32 characters in production/staging.');
+    }
+    if (weakPatterns.some((pattern) => lowerSecret.includes(pattern))) {
+      throw new Error('FATAL SECURITY ERROR: JWT_SECRET contains a forbidden weak/default pattern.');
+    }
+  }
+
+  if (envData.NODE_ENV === 'production' && (!envData.SUPABASE_URL || !envData.SUPABASE_SERVICE_ROLE_KEY)) {
+    console.warn('WARNING: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing; uploaded images will be lost on restart.');
+  }
   const isStaging = envData.NODE_ENV === 'staging' || process.env.APP_ENV === 'staging';
   if (isStaging && envData.DATABASE_URL) {
     let dbHost = '';

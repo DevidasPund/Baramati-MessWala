@@ -3,13 +3,74 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 
+export const CANONICAL_PLANS = [
+  {
+    code: 'M-LUNCH-ONLY',
+    name: '1 Time Meal Plan',
+    planType: 'MONTHLY',
+    durationDays: 30,
+    price: 1800,
+    includedMeals: ['LUNCH'],
+    description: '1 meal per day • ₹1,800 / month • 30 days',
+    isActive: true,
+  },
+  {
+    code: 'M-FULL-2MEAL',
+    name: '2 Time Meal Plan',
+    planType: 'MONTHLY',
+    durationDays: 30,
+    price: 3500,
+    includedMeals: ['LUNCH', 'DINNER'],
+    description: '2 meals per day • ₹3,500 / month • 30 days',
+    isActive: true,
+  },
+];
+
+const CANONICAL_CODES = CANONICAL_PLANS.map((p) => p.code);
+let plansSyncedOnce = false;
+
+/**
+ * Ensures the two canonical monthly plans exist & are active and marks obsolete plans inactive
+ * without deleting historical plans, subscriptions, invoices, or payment records.
+ */
+export const ensureCanonicalTwoPlans = async ({ forceUpdate = false } = {}) => {
+  await prisma.subscriptionPlan.updateMany({
+    where: { code: { notIn: CANONICAL_CODES }, isActive: true },
+    data: { isActive: false },
+  });
+
+  for (const plan of CANONICAL_PLANS) {
+    const existing = await prisma.subscriptionPlan.findUnique({ where: { code: plan.code } });
+    if (!existing) {
+      await prisma.subscriptionPlan.create({ data: plan });
+    } else if (forceUpdate || !existing.isActive) {
+      await prisma.subscriptionPlan.update({
+        where: { code: plan.code },
+        data: {
+          name: plan.name,
+          planType: plan.planType,
+          durationDays: plan.durationDays,
+          price: plan.price,
+          includedMeals: plan.includedMeals,
+          description: plan.description,
+          isActive: true,
+        },
+      });
+    }
+  }
+  plansSyncedOnce = true;
+};
+
 // --- PLAN CONTROLLERS ---
 export const getPlans = async (req, res, next) => {
   try {
+    if (!plansSyncedOnce) {
+      await ensureCanonicalTwoPlans({ forceUpdate: false });
+    }
     const includeInactive = req.query.includeInactive === 'true';
     const plans = await prisma.subscriptionPlan.findMany({
-      where: includeInactive ? undefined : { isActive: true },
-      orderBy: { price: 'desc' },
+      where: includeInactive ? undefined : { isActive: true, code: { in: CANONICAL_CODES } },
+      orderBy: { price: 'asc' },
     });
     return successResponse(res, 'Subscription plans fetched', { plans });
   } catch (error) {
@@ -19,26 +80,38 @@ export const getPlans = async (req, res, next) => {
 
 export const createPlan = async (req, res, next) => {
   try {
-    const { name, code, planType, durationDays, price, includedMeals, description } = req.body;
+    const { code } = req.body;
+    const normalizedCode = code ? String(code).trim().toUpperCase() : '';
+    const canonicalMatch = CANONICAL_PLANS.find((p) => p.code === normalizedCode);
 
-    if (!name || !code || !price || !includedMeals || !includedMeals.length) {
-      return errorResponse(res, 'Name, unique code, price, and included meals are required.', 400);
+    if (!canonicalMatch) {
+      return errorResponse(
+        res,
+        'फक्त २ अधिकृत योजना (1 Time Meal Plan व 2 Time Meal Plan) वापरल्या जातात. नवीन अतिरिक्त योजना तयार करता येणार नाही.',
+        409
+      );
     }
 
-    const existingCode = await prisma.subscriptionPlan.findUnique({ where: { code } });
+    const existingCode = await prisma.subscriptionPlan.findUnique({ where: { code: normalizedCode } });
     if (existingCode) {
-      return errorResponse(res, 'A plan with this code already exists.', 409);
+      return errorResponse(res, 'A plan with this code already exists. Please edit the existing plan instead.', 409);
+    }
+
+    const { name, planType, durationDays, price, includedMeals, description } = req.body;
+    if (!name || !price || !includedMeals || !includedMeals.length) {
+      return errorResponse(res, 'Name, unique code, price, and included meals are required.', 400);
     }
 
     const plan = await prisma.subscriptionPlan.create({
       data: {
         name,
-        code,
+        code: normalizedCode,
         planType: planType || 'MONTHLY',
         durationDays: Number(durationDays) || 30,
         price: Number(price),
         includedMeals,
         description,
+        isActive: true,
       },
     });
 
@@ -78,6 +151,14 @@ export const updatePlan = async (req, res, next) => {
 export const deletePlan = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const plan = await prisma.subscriptionPlan.findUnique({ where: { id } });
+    if (!plan) {
+      return errorResponse(res, 'Plan not found.', 404);
+    }
+    if (CANONICAL_CODES.includes(plan.code)) {
+      return errorResponse(res, 'Cannot delete a core subscription plan (1 Time Meal Plan / 2 Time Meal Plan).', 400);
+    }
+
     const activeSubCount = await prisma.subscription.count({
       where: { planId: id },
     });
@@ -156,8 +237,8 @@ export const assignSubscription = async (req, res, next) => {
       prisma.subscriptionPlan.findUnique({ where: { id: planId } }),
     ]);
 
-    if (!customer || !plan) {
-      return errorResponse(res, 'Customer or Plan not found', 404);
+    if (!customer || !plan || !plan.isActive) {
+      return errorResponse(res, 'Customer or active Plan not found', 404);
     }
 
     const start = startDate ? new Date(startDate) : new Date();
@@ -365,12 +446,27 @@ export const renewSubscription = async (req, res, next) => {
       return errorResponse(res, 'Subscription not found', 404);
     }
 
-    const selectedPlan = planId
+    let selectedPlan = planId
       ? await prisma.subscriptionPlan.findUnique({ where: { id: planId } })
       : oldSub.plan;
 
     if (!selectedPlan) {
       return errorResponse(res, 'Target plan not found', 404);
+    }
+
+    if (planId && !selectedPlan.isActive) {
+      return errorResponse(res, 'Selected plan is inactive. Please choose an active monthly plan.', 400);
+    }
+
+    // If renewing without planId from a retired legacy plan, upgrade cleanly to the matching canonical plan
+    if (!planId && (!selectedPlan.isActive || !CANONICAL_CODES.includes(selectedPlan.code))) {
+      const targetCode = Array.isArray(selectedPlan.includedMeals) && selectedPlan.includedMeals.length === 1
+        ? 'M-LUNCH-ONLY'
+        : 'M-FULL-2MEAL';
+      const canonical = await prisma.subscriptionPlan.findUnique({ where: { code: targetCode } });
+      if (canonical && canonical.isActive) {
+        selectedPlan = canonical;
+      }
     }
 
     // Start date is either old end date + 1 day or today (whichever is later)

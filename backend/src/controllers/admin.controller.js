@@ -12,26 +12,30 @@ export const getDashboardStats = async (req, res, next) => {
     const startOfToday = getStartOfDayIST(todayStr);
     const endOfToday = getEndOfDayIST(todayStr);
 
-    const today = new Date();
-    const currentMonth = today.getMonth() + 1;
-    const currentYear = today.getFullYear();
+    const [currentYearStr, currentMonthStr] = todayStr.split('-');
+    const currentYear = Number(currentYearStr);
+    const currentMonth = Number(currentMonthStr);
+    const lastDayOfMonth = new Date(currentYear, currentMonth, 0).getDate();
 
-    const startOfMonth = new Date(currentYear, currentMonth - 1, 1);
-    const endOfMonth = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999);
-    const startOfMonthStr = startOfMonth.toISOString().split('T')[0];
+    const startOfMonthStr = `${currentYearStr}-${currentMonthStr}-01`;
+    const endOfMonthStr = `${currentYearStr}-${currentMonthStr}-${String(lastDayOfMonth).padStart(2, '0')}`;
+    const startOfMonth = getStartOfDayIST(startOfMonthStr);
+    const endOfMonth = getEndOfDayIST(endOfMonthStr);
 
-    const in7Days = new Date(today);
+    const today = getStartOfDayIST(todayStr);
+    const in7Days = new Date(endOfToday);
     in7Days.setDate(in7Days.getDate() + 7);
 
-    // Dynamic Attendance Range (7d, 14d, 30d) - default 7d
+    // Dynamic Attendance Range (7d, 14d, 30d) - default 7d in IST
     const attendanceRange = req.query.attendanceRange || '7d';
     const attendanceDays = attendanceRange === '30d' ? 30 : (attendanceRange === '14d' ? 14 : 7);
-    const rangeAgo = new Date(today);
+    const rangeAgo = new Date(startOfToday);
     rangeAgo.setDate(rangeAgo.getDate() - (attendanceDays - 1));
-    const minRangeDayStr = rangeAgo.toISOString().split('T')[0];
+    const minRangeDayStr = getTodayIST(rangeAgo);
 
-    // 6 months date range
-    const sixMonthsAgo = new Date(currentYear, currentMonth - 6, 1);
+    // 6 months date range in IST
+    const sixMonthsStart = new Date(currentYear, currentMonth - 6, 1);
+    const sixMonthsAgo = getStartOfDayIST(getTodayIST(sixMonthsStart));
 
     // Execute queries in structured batches to prevent connection pool exhaustion
     const [
@@ -151,6 +155,13 @@ export const getDashboardStats = async (req, res, next) => {
       pendingComplaints,
       outstandingInvoicesList,
       newCustomersThisMonthCount,
+      todayExtraMealsCount,
+      monthlyExtraMealsCount,
+      pendingPaymentVerificationsCount,
+      expiredSubscriptionsCount,
+      pendingSkipRequestsCount,
+      openComplaintsCount,
+      last6MonthsCustomers,
     ] = await Promise.all([
       // 9. Recent activities (5 of each)
       prisma.attendance.findMany({
@@ -210,6 +221,23 @@ export const getDashboardStats = async (req, res, next) => {
           createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
+      // 16. Real approved extra meals today & this month
+      prisma.extraMeal.count({
+        where: { date: todayStr, status: 'APPROVED' },
+      }),
+      prisma.extraMeal.count({
+        where: { date: { gte: startOfMonthStr, lte: todayStr }, status: 'APPROVED' },
+      }),
+      // 17. Alert counts (pending payment verifications, expired subs, pending skips, open complaints)
+      prisma.payment.count({ where: { status: 'PENDING' } }),
+      prisma.subscription.count({ where: { status: 'EXPIRED' } }),
+      prisma.mealRequest.count({ where: { requestType: 'MEAL_SKIP', status: 'PENDING' } }),
+      prisma.complaint.count({ where: { status: 'OPEN' } }),
+      // 18. Last 6 months customers for growth chart
+      prisma.customer.findMany({
+        where: { createdAt: { gte: sixMonthsAgo } },
+        select: { createdAt: true },
+      }),
     ]);
 
     // Process Customer Counts in-memory
@@ -257,7 +285,7 @@ export const getDashboardStats = async (req, res, next) => {
     const todayRevenue = Number(todayVerifiedPayments._sum?.amount || 0);
     const pendingPayments = Number(unpaidInvoices._sum?.balanceDue || 0);
     const activeSubscriptions = plansWithSubs.reduce((acc, p) => acc + (p._count?.subscriptions || 0), 0);
-    const totalExtraMeals = (recentAttendance.length || 0) + (pendingExtraMeals.length || 0);
+    const totalExtraMeals = todayExtraMealsCount || 0;
 
     // Process Attendance Trend in-memory for requested range (7d, 14d, 30d)
     const attendanceMap = new Map();
@@ -280,17 +308,19 @@ export const getDashboardStats = async (req, res, next) => {
 
     const dailyAttendanceTrend = [];
     for (let i = attendanceDays - 1; i >= 0; i--) {
-      const d = new Date(today);
+      const d = new Date(startOfToday);
       d.setDate(d.getDate() - i);
-      const dStr = d.toISOString().split('T')[0];
+      const dStr = getTodayIST(d);
       const counts = attendanceMap.get(dStr) || { total: 0, breakfast: 0, lunch: 0, dinner: 0 };
-      const marathiDay = marathiDays[d.getDay()];
+      const istDayIdx = new Date(`${dStr}T12:00:00+05:30`).getDay();
+      const istDateParts = dStr.split('-').map(Number);
+      const marathiDay = marathiDays[istDayIdx];
       dailyAttendanceTrend.push({
         date: dStr,
-        day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        day: new Date(`${dStr}T12:00:00+05:30`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Kolkata' }),
         marathiDay,
-        formattedDate: `${d.getDate()} ${marathiMonths[d.getMonth()].slice(0, 3)}`,
-        dayLabel: attendanceDays <= 7 ? `${marathiDay} (${d.getDate()}/${d.getMonth() + 1})` : `${d.getDate()}/${d.getMonth() + 1}`,
+        formattedDate: `${istDateParts[2]} ${marathiMonths[istDateParts[1] - 1].slice(0, 3)}`,
+        dayLabel: attendanceDays <= 7 ? `${marathiDay} (${istDateParts[2]}/${istDateParts[1]})` : `${istDateParts[2]}/${istDateParts[1]}`,
         total: counts.total,
         breakfast: counts.breakfast,
         lunch: counts.lunch,
@@ -315,6 +345,15 @@ export const getDashboardStats = async (req, res, next) => {
       invoiceTotalMap.set(key, (invoiceTotalMap.get(key) || 0) + Number(inv.totalAmount || 0));
     }
 
+    const customerGrowthMap = new Map();
+    for (const c of last6MonthsCustomers) {
+      const cDateStr = getTodayIST(new Date(c.createdAt));
+      const [cy, cm] = cDateStr.split('-').map(Number);
+      const key = `${cy}-${cm}`;
+      customerGrowthMap.set(key, (customerGrowthMap.get(key) || 0) + 1);
+    }
+
+    const customerGrowth = [];
     const revenueTrend = [];
     for (let m = 5; m >= 0; m--) {
       const mDate = new Date(currentYear, currentMonth - 1 - m, 1);
@@ -331,6 +370,13 @@ export const getDashboardStats = async (req, res, next) => {
         pending,
         totalBilled,
         revenue: collected, // backward compatibility
+      });
+      customerGrowth.push({
+        month: mDate.toLocaleDateString('en-US', { month: 'short' }),
+        monthMarathi: marathiMonths[mDate.getMonth()],
+        year: mDate.getFullYear(),
+        label: `${marathiMonths[mDate.getMonth()]} ${mDate.getFullYear()}`,
+        newCustomers: customerGrowthMap.get(key) || 0,
       });
     }
 
@@ -410,13 +456,24 @@ export const getDashboardStats = async (req, res, next) => {
         newCustomersThisMonth: newCustomersThisMonthCount || 0,
         activeSubscriptions,
         expiringSubscriptions,
+        expiredSubscriptions: expiredSubscriptionsCount,
         totalExtraMeals,
+        todayExtraMeals: todayExtraMealsCount || 0,
+        monthlyExtraMeals: monthlyExtraMealsCount || 0,
+        pendingPaymentVerifications: pendingPaymentVerificationsCount || 0,
+        pendingSkipRequests: pendingSkipRequestsCount || 0,
+        openComplaints: openComplaintsCount || 0,
       },
       alerts: {
         pendingApprovals: {
           count: pendingApprovalCustomers,
           link: '/admin/customer-verification',
           message: `${pendingApprovalCustomers} नवीन ग्राहक पडताळणी व मंजुरी प्रलंबित आहे`,
+        },
+        pendingPaymentVerifications: {
+          count: pendingPaymentVerificationsCount,
+          link: '/admin/payments',
+          message: `${pendingPaymentVerificationsCount} पेमेंट नोंदी पडताळणीसाठी प्रलंबित आहेत`,
         },
         outstandingPayments: {
           count: outstandingInvoicesList?.length || 0,
@@ -429,10 +486,25 @@ export const getDashboardStats = async (req, res, next) => {
           link: '/admin/subscriptions',
           message: `${expiringSubscriptions} सबस्क्रिप्शन पुढील ७ दिवसांत संपत आहेत`,
         },
+        expiredSubscriptions: {
+          count: expiredSubscriptionsCount,
+          link: '/admin/subscriptions',
+          message: `${expiredSubscriptionsCount} सबस्क्रिप्शन कालबाह्य (Expired) झाले आहेत`,
+        },
         pendingExtraMeals: {
           count: pendingExtraMeals.length,
           link: '/admin/extra-meals',
           message: `${pendingExtraMeals.length} अतिरिक्त जेवण विनंत्या मंजुरीसाठी शिल्लक`,
+        },
+        pendingSkipRequests: {
+          count: pendingSkipRequestsCount,
+          link: '/admin/extra-meals',
+          message: `${pendingSkipRequestsCount} जेवण सुट्टी (Skip) विनंत्या प्रलंबित आहेत`,
+        },
+        openComplaints: {
+          count: openComplaintsCount,
+          link: '/admin/feedback',
+          message: `${openComplaintsCount} तक्रारी/अभिप्राय सोडवणे बाकी आहे`,
         },
       },
       outstandingCustomers: (outstandingInvoicesList || []).map((inv) => ({
@@ -451,7 +523,12 @@ export const getDashboardStats = async (req, res, next) => {
       charts: {
         dailyAttendanceTrend,
         revenueTrend,
+        customerGrowth,
         subscriptionDistribution,
+        paidVsOutstanding: [
+          { name: 'Collected (Month)', value: monthlyRevenue, color: '#10b981' },
+          { name: 'Outstanding', value: pendingPayments, color: '#ef4444' },
+        ],
         activeVsInactive: [
           { name: 'Active', value: activeCustomers, color: '#10b981' },
           { name: 'Paused', value: pausedCustomers, color: '#f59e0b' },

@@ -119,21 +119,51 @@ export const processAttendanceRecord = async ({
   const startOfDay = getStartOfDayIST(effectiveDateStr);
   const endOfDay = getEndOfDayIST(effectiveDateStr);
 
-  const activeSubscription = await prisma.subscription.findFirst({
+  // Fetch ACTIVE subscriptions first, then compare calendar dates in IST.
+  // Avoid timestamp-boundary mismatches caused by UTC/database timezone conversions.
+  const activeSubscriptions = await prisma.subscription.findMany({
     where: {
       customerId: customer.id,
       status: 'ACTIVE',
-      startDate: { lte: endOfDay },
-      endDate: { gte: startOfDay },
     },
     include: { plan: true },
     orderBy: { createdAt: 'desc' },
   });
 
+  const toISTDateKey = (value) => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const part = (type) => parts.find((entry) => entry.type === type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+
+  const activeSubscription = activeSubscriptions.find((subscription) => {
+    const startKey = toISTDateKey(subscription.startDate);
+    const endKey = toISTDateKey(subscription.endDate);
+    return startKey && endKey && startKey <= effectiveDateStr && endKey >= effectiveDateStr;
+  });
+
   if (!activeSubscription) {
+    const pendingSubscription = await prisma.subscription.findFirst({
+      where: { customerId: customer.id, status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    const hasActiveButOutOfRange = activeSubscriptions.length > 0;
+
     return {
       allowed: false,
-      reason: 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
+      reason: pendingSubscription
+        ? 'ग्राहकाचे सबस्क्रिप्शन मंजुरी किंवा सक्रिय होण्याच्या प्रतीक्षेत आहे.'
+        : hasActiveButOutOfRange
+          ? 'ग्राहकाच्या सबस्क्रिप्शनची वैधता आजच्या तारखेला लागू नाही. कृपया वैधता तपासा.'
+          : 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
     };
   }
 
@@ -166,48 +196,41 @@ export const processAttendanceRecord = async ({
     };
   }
 
-  // 5. Verify no duplicate attendance
-  const existingAttendance = await prisma.attendance.findUnique({
-    where: {
-      unique_customer_meal_date: {
+  // 5. Verify no duplicate attendance & create atomically (handles simultaneous scans via P2002)
+  let attendance;
+  try {
+    attendance = await prisma.attendance.create({
+      data: {
         customerId: customer.id,
-        mealType: mealType,
-        date: dateStr,
+        mealType,
+        date: effectiveDateStr,
+        scanTime: new Date(),
+        method,
+        scannedById: staffId,
+        isVerified: true,
+        notes,
       },
-    },
-  });
-
-  if (existingAttendance) {
-    return {
-      allowed: false,
-      reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
-    };
-  }
-
-  // 6. Record attendance
-  const attendance = await prisma.attendance.create({
-    data: {
-      customerId: customer.id,
-      mealType,
-      date: dateStr,
-      scanTime: new Date(),
-      method,
-      scannedById: staffId,
-      isVerified: true,
-      notes,
-    },
-    include: {
-      customer: {
-        select: {
-          id: true,
-          name: true,
-          customerCode: true,
-          phone: true,
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            customerCode: true,
+            phone: true,
+          },
         },
+        scannedByStaff: true,
       },
-      scannedByStaff: true,
-    },
-  });
+    });
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      return {
+        allowed: false,
+        reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
+      };
+    }
+    throw err;
+  }
 
   return {
     allowed: true,
@@ -270,6 +293,9 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
     }
 
     const effectiveMealType = mealType || (await getCurrentMealType());
+    if (!['BREAKFAST', 'LUNCH', 'DINNER'].includes(effectiveMealType)) {
+      return errorResponse(res, 'अवैध जेवणाचा प्रकार. (Invalid meal type.)', 400);
+    }
     const customer = await prisma.customer.findUnique({
       where: { qrToken: qrToken.trim() },
       include: {

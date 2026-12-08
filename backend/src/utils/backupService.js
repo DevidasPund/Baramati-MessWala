@@ -88,15 +88,15 @@ export async function performDatabaseBackup(triggeredBy = 'SYSTEM_CRON') {
       },
     };
 
-    fs.writeFileSync(filePath, JSON.stringify(backupData, null, 2), 'utf8');
-    const stats = fs.statSync(filePath);
+    const jsonPayload = JSON.stringify(backupData, null, 2);
+    const payloadBytes = Buffer.byteLength(jsonPayload, 'utf8');
 
     // Upload to permanent Supabase Storage so backups survive Render ephemeral container restarts
     let remoteStorageUploaded = false;
     let remoteStoragePath = null;
     if (storageService.isConfigured && storageService.client) {
       try {
-        const fileBuffer = Buffer.from(JSON.stringify(backupData, null, 2), 'utf8');
+        const fileBuffer = Buffer.from(jsonPayload, 'utf8');
         const uploadRes = await storageService.uploadFile({
           bucket: storageService.buckets.DATABASE_BACKUPS || 'database-backups',
           filePath: `nightly/${fileName}`,
@@ -109,8 +109,19 @@ export async function performDatabaseBackup(triggeredBy = 'SYSTEM_CRON') {
           console.log('[Backup Service] Backup successfully persisted to permanent Supabase Storage:', fileName);
         }
       } catch (remoteErr) {
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error(`Remote backup upload failed in production: ${remoteErr.message}`);
+        }
         console.warn('[Backup Service] Remote storage upload warning (local backup preserved):', remoteErr.message);
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new Error('Supabase Storage must be configured for production database backups.');
+    }
+
+    let stats = { size: payloadBytes };
+    if (process.env.NODE_ENV !== 'production') {
+      fs.writeFileSync(filePath, jsonPayload, 'utf8');
+      stats = fs.statSync(filePath);
     }
 
     // Prune older backups, keeping only the last MAX_BACKUPS (14)

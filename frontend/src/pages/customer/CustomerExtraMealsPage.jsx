@@ -9,10 +9,12 @@ export const CustomerExtraMealsPage = () => {
   const [mealRequests, setMealRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
   // Extra meal form
   const [extraForm, setExtraForm] = useState({
     mealType: 'LUNCH',
-    date: new Date().toISOString().split('T')[0],
+    date: todayIST,
     count: 1,
     mealCategory: 'EXTRA_MEAL',
     requestReason: '',
@@ -21,8 +23,8 @@ export const CustomerExtraMealsPage = () => {
   // Skip meal form
   const [skipForm, setSkipForm] = useState({
     requestType: 'MEAL_SKIP',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: todayIST,
+    endDate: todayIST,
     mealType: 'LUNCH',
     reason: '',
   });

@@ -114,7 +114,7 @@ export const CustomerSubscriptionPage = () => {
               <div className="text-left sm:text-right">
                 <div className="text-xs text-blue-200 font-medium">मासिक शुल्क</div>
                 <div className="text-2xl sm:text-3xl font-black text-white">
-                  ₹{Number(subscription?.plan?.price || 3000).toLocaleString('en-IN')}
+                  ₹{Number(subscription?.plan?.price ?? subscription?.amount ?? 0).toLocaleString('en-IN')}
                 </div>
               </div>
             </div>
@@ -157,7 +157,9 @@ export const CustomerSubscriptionPage = () => {
                   जेवणाचा प्रकार
                 </div>
                 <div className="font-bold text-white">
-                  दुपार + रात्र
+                  {subscription?.plan?.includedMeals?.length === 1
+                    ? '१ वेळचे जेवण (दुपार)'
+                    : '२ वेळचे जेवण (दुपार + रात्र)'}
                 </div>
               </div>
             </div>
@@ -236,6 +238,55 @@ export const CustomerSubscriptionPage = () => {
             <span>नवीन योजना सक्रिय करा</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
+        </div>
+      )}
+
+      {/* Available Monthly Plans (Strictly 2 Canonical Plans from API) */}
+      {plans.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#24352D]">
+              उपलब्ध मासिक मेस योजना (Available Plans)
+            </h2>
+            <p className="text-xs text-slate-500 font-medium">
+              बारामती मेसवाला • ३० दिवसांची मासिक वैधता
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {plans.slice(0, 2).map((plan) => (
+              <div
+                key={plan.id}
+                className="bg-white rounded-2xl sm:rounded-3xl p-5 border border-slate-200 shadow-2xs flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FAF6ED] text-[#205D48] border border-[#EAE3D2] text-[11px] font-bold">
+                      {plan.includedMeals?.length || 1} वेळ / दिवस
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-500">
+                      {plan.durationDays || 30} दिवस
+                    </span>
+                  </div>
+                  <h3 className="text-base font-extrabold text-[#24352D]">{plan.name}</h3>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-[#205D48]">
+                      ₹{Number(plan.price).toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs text-slate-500 font-semibold">/ month</span>
+                  </div>
+                  <p className="text-xs text-slate-600">{plan.description}</p>
+                </div>
+
+                <Link
+                  to={`/customer/bills?planId=${encodeURIComponent(plan.id)}`}
+                  className="w-full min-h-[44px] py-2.5 px-4 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span>ही योजना निवडा (Select Plan)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

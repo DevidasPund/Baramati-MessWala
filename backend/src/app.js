@@ -69,7 +69,13 @@ export const getAllowedOrigins = () =>
 export const isOriginAllowed = (origin) => {
   if (!origin) return true; // Non-browser / server-to-server / curl requests without Origin
   const normalizedOrigin = origin.trim().replace(/\/+$/, '');
-  return getAllowedOrigins().includes(normalizedOrigin);
+  if (getAllowedOrigins().includes(normalizedOrigin)) {
+    return true;
+  }
+  if (process.env.ALLOW_VERCEL_PREVIEWS === 'true' && normalizedOrigin.endsWith('.vercel.app')) {
+    return true;
+  }
+  return false;
 };
 
 app.use(cors({
@@ -86,8 +92,8 @@ app.use(cors({
 }));
 
 // Body Parsers
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
@@ -154,9 +160,13 @@ const phoneAuthLimiter = rateLimit({
 
 app.use('/api/auth/login', authLimiter, phoneAuthLimiter);
 
-// Local uploads static serving: disabled in production and always blocks private buckets
+// Local uploads static serving: blocks private filenames/buckets and configures safe static options
 app.use('/uploads', (req, res, next) => {
   const reqPath = req.path.toLowerCase();
+  const baseName = path.basename(req.path).toLowerCase();
+  if (baseName.startsWith('screenshot') || baseName.startsWith('payment')) {
+    return res.status(404).json({ success: false, message: 'File not found.' });
+  }
   if (
     reqPath.startsWith('/payment-screenshots') ||
     reqPath.startsWith('/customer-profiles') ||
@@ -164,15 +174,10 @@ app.use('/uploads', (req, res, next) => {
   ) {
     return res.status(403).json({ success: false, message: 'Direct access to private storage assets is forbidden.' });
   }
-  if (process.env.NODE_ENV === 'production') {
-    return res.status(404).json({ success: false, message: 'Local upload serving is disabled in production.' });
-  }
   return next();
 });
-if (process.env.NODE_ENV !== 'production') {
-  const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-  app.use('/uploads', express.static(localUploadDir));
-}
+const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
+app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'deny' }));
 
 // Production Health Check with Live Database Connectivity Test
 app.get('/api/health', async (req, res) => {
@@ -193,16 +198,11 @@ app.get('/api/health', async (req, res) => {
 
   res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? 'healthy' : 'unhealthy',
-    application: 'MessMate – Smart Mess & Tiffin Management System',
-    business: 'Baramati Messwala',
-    developer: 'Devidas Pund',
+    application: 'MessMate',
     database: {
       status: dbStatus,
-      provider: 'Supabase PostgreSQL',
       latencyMs: latencyMs !== null ? `${latencyMs}ms` : 'N/A',
     },
-    uptimeSeconds: Math.floor(process.uptime()),
-    environment: process.env.NODE_ENV || 'development',
     timestamp: new Date().toISOString(),
   });
 });

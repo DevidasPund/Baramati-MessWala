@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { User, Phone, Mail, MapPin, Calendar, Lock, Save, ShieldCheck, KeyRound, CheckCircle2, Loader2, LogOut, ChevronRight } from 'lucide-react';
+import { User, Phone, Mail, MapPin, Calendar, Lock, Save, ShieldCheck, KeyRound, CheckCircle2, Loader2, LogOut, ChevronRight, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +25,16 @@ export const CustomerProfilePage = () => {
   });
 
   const [saving, setSaving] = useState(false);
+  const [messPhone, setMessPhone] = useState('');
+
+  useEffect(() => {
+    api.get('/settings/public')
+      .then((res) => {
+        const phone = res?.data?.settings?.phone || '';
+        setMessPhone(phone);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (customer) {
@@ -68,7 +78,7 @@ export const CustomerProfilePage = () => {
 
       <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border border-slate-200 shadow-xl space-y-4 sm:space-y-6">
         <div className="flex items-center gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-slate-100">
-          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xl sm:text-2xl font-black shadow-md shrink-0">
+          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-[#205D48] text-[#FAF6ED] flex items-center justify-center text-xl sm:text-2xl font-black shadow-md shrink-0">
             {customer?.name?.charAt(0) || 'म'}
           </div>
           <div>
@@ -154,13 +164,34 @@ export const CustomerProfilePage = () => {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 disabled:opacity-50 min-h-[44px]"
+            className="w-full py-3 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50 min-h-[44px] cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'अद्यतनित होत आहे...' : 'प्रोफाइल सेव्ह करा'}</span>
           </button>
         </form>
       </div>
+
+      {/* WhatsApp Mess Support Card */}
+      {messPhone && (
+        <a
+          href={`https://wa.me/${messPhone.replace(/\D/g, '').length === 10 ? `91${messPhone.replace(/\D/g, '')}` : messPhone.replace(/\D/g, '')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="bg-emerald-50 hover:bg-emerald-100/80 rounded-2xl p-5 border border-emerald-200 flex items-center justify-between gap-4 transition-colors"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <MessageCircle className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-extrabold text-emerald-950">मेस व्यवस्थापनाशी WhatsApp वर संपर्क</h2>
+              <p className="text-xs text-emerald-800/80 mt-0.5">अडचण किंवा मदतीसाठी थेट मेसेज पाठवा ({messPhone})</p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-emerald-700 shrink-0" />
+        </a>
+      )}
 
       {/* Separate Security & Password Link Card */}
       <Link

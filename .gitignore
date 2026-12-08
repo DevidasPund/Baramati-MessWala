@@ -49,3 +49,7 @@ backend/backups/
 *.sql
 !**/migrations/**/*.sql
 .staging_pgdata/
+
+*.sql.gz
+*.tar.gz
+exports/

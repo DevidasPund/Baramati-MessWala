@@ -3,12 +3,13 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { storageService } from '../integrations/storage.js';
-import { uploadImageToStorage } from '../middleware/upload.js';
+import { persistUpload } from '../utils/persistUpload.js';
+import { getTodayIST } from '../utils/timezone.js';
 
 // Get Menu for Today (Public & Dashboard)
 export const getTodayMenu = async (req, res, next) => {
   try {
-    const todayStr = req.query.date || new Date().toISOString().split('T')[0];
+    const todayStr = req.query.date || getTodayIST();
 
     const menus = await prisma.foodMenu.findMany({
       where: {
@@ -28,13 +29,14 @@ export const getTodayMenu = async (req, res, next) => {
 export const getWeeklyMenu = async (req, res, next) => {
   try {
     const { startDate } = req.query;
-    const start = startDate ? new Date(startDate) : new Date();
+    const baseStr = startDate ? String(startDate).slice(0, 10) : getTodayIST();
+    const start = new Date(`${baseStr}T12:00:00+05:30`);
 
     const dates = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(start);
       d.setDate(d.getDate() + i);
-      dates.push(d.toISOString().split('T')[0]);
+      dates.push(getTodayIST(d));
     }
 
     const menus = await prisma.foodMenu.findMany({
@@ -99,12 +101,11 @@ export const saveMenu = async (req, res, next) => {
     const parsedItems = Array.isArray(items) ? items : items.split(',').map((s) => s.trim()).filter(Boolean);
     let imageUrl;
     if (req.file) {
-      const uploaded = await uploadImageToStorage({
-        file: req.file,
+      imageUrl = await persistUpload(req.file, {
         bucket: storageService.buckets.FOOD_IMAGES,
-        pathPrefix: `menus/${date}`,
+        folder: 'menu',
+        isPrivate: false,
       });
-      imageUrl = uploaded.url;
     }
 
     const menu = await prisma.foodMenu.upsert({
