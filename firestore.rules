@@ -1,8 +1,54 @@
 rules_version = '2';
+
+// =============================================================================
+// Assumed Data Model & Security Architecture (MessMate / Baramati Messwala)
+// =============================================================================
+//
+// Authority & Custom Claims:
+//   - request.auth.token.role: 'SUPER_ADMIN' | 'ADMIN' | 'STAFF' | 'CUSTOMER'
+//   - request.auth.token.customerId: string (customer document ID for CUSTOMER role)
+//   - All financial, subscription, attendance, payment, QR, and role mutations
+//     execute server-side via the Express Admin SDK Cloud Function (which
+//     bypasses client security rules). Client writes to sensitive collections
+//     are explicitly denied.
+//
+// Collections:
+//   - businessSettings/{docId}: Publicly readable config; admin-only write.
+//   - foodMenu/{menuId}: Publicly readable menu; admin-only write.
+//   - subscriptionPlans/{planId}: Publicly readable plans; admin-only write.
+//   - users/{userId}: PII & role metadata. Owner or admin read; no client write.
+//   - staff/{staffId}: Staff profiles. Staff/admin read; no client write.
+//   - customers/{customerId}: Customer profiles (userId, customerCode, status,
+//       advanceBalance, qrToken, phoneVerified, firebaseUid, name, address,
+//       emergencyContact, updatedAt). Staff/owner read; no client create/delete;
+//       admin full update, or owner self-update restricted strictly to
+//       ['name', 'address', 'emergencyContact', 'updatedAt'] with type/size checks.
+//   - subscriptions/{subscriptionId}: Staff or owning customer read; no client write.
+//   - attendance/{attendanceId}: Staff or owning customer read; no client write.
+//   - messQrSessions/{sessionId}: Staff/admin read; no client write.
+//   - mealBookings/{bookingId}: Staff or owning customer read; no client write.
+//   - dailyDabbas/{dabbaId}: Staff or owning customer read; no client write.
+//   - extraMeals/{extraId}: Staff or owning customer read; no client write.
+//   - mealRequests/{requestId}: Admin or owning customer read; no client write.
+//   - invoices/{invoiceId}: Admin or owning customer read; no client write.
+//   - invoiceItems/{itemId}: Admin or owning customer read; no client write.
+//   - payments/{paymentId}: Admin or owning customer read; no client write.
+//   - feedback/{feedbackId}: Admin or owning customer read; no client write.
+//   - complaints/{complaintId}: Admin or owning customer read; no client write.
+//   - notifications/{notifId}: Admin or owning user read; no client create/delete;
+//       owning user may only mark as read (['isRead', 'readAt']).
+//   - auditLogs/{logId}: Admin read-only; no client write.
+//   - passwordResets/{resetId}: Server-only; no client read or write.
+//
+// =============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -12,130 +58,204 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isAuthenticated() && (getUserRole() == 'ADMIN' || getUserRole() == 'SUPER_ADMIN');
+      return isAuthenticated() &&
+        (getUserRole() == 'ADMIN' || getUserRole() == 'SUPER_ADMIN');
     }
 
     function isStaff() {
-      return isAuthenticated() && (getUserRole() == 'STAFF' || isAdmin());
+      return isAuthenticated() &&
+        (getUserRole() == 'STAFF' || isAdmin());
     }
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Public / Business Settings
+    function isCustomerRecordOwner() {
+      return isAuthenticated() &&
+        request.auth.token.customerId != null &&
+        resource.data.customerId == request.auth.token.customerId;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalTimestampOrString(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] is timestamp ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= 50);
+    }
+
+    // =========================================================================
+    // Domain Validators
+    // =========================================================================
+
+    // Customers may only update non-sensitive contact/profile fields on their own record.
+    // Prevents modification of status, advanceBalance, qrToken, userId, customerCode,
+    // phoneVerified, firebaseUid, etc.
+    function isValidCustomerSelfUpdate() {
+      let allowedKeys = ['name', 'address', 'emergencyContact', 'updatedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedKeys) &&
+        isValidOptionalString('name', 1, 100) &&
+        isValidOptionalString('address', 0, 500) &&
+        isValidOptionalString('emergencyContact', 0, 100) &&
+        isValidOptionalTimestampOrString('updatedAt');
+    }
+
+    // Users may only mark their own notifications as read.
+    function isValidNotificationReadUpdate() {
+      let allowedKeys = ['isRead', 'readAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedKeys) &&
+        request.resource.data.isRead is bool &&
+        isValidOptionalTimestampOrString('readAt');
+    }
+
+    // =========================================================================
+    // Public Read-Only Collections (Admin-Only Write)
+    // =========================================================================
+
     match /businessSettings/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Food Menu: Publicly readable, admin editable
     match /foodMenu/{menuId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Subscription Plans: Publicly readable, admin editable
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Users
+    // =========================================================================
+    // Identity & Profile Collections
+    // =========================================================================
+
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      allow write: if isAdmin();
+      allow write: if false;
     }
 
-    // Customers: Customers read/update their own profile, Admins full access
-    match /customers/{customerId} {
-      allow read: if isStaff() || (isAuthenticated() && resource.data.userId == request.auth.uid);
-      allow create: if isAuthenticated();
-      allow update: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
-      allow delete: if isAdmin();
-    }
-
-    // Staff
     match /staff/{staffId} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow write: if false;
     }
 
-    // Subscriptions
+    match /customers/{customerId} {
+      allow read: if isStaff() ||
+        (isAuthenticated() && (
+          resource.data.userId == request.auth.uid ||
+          (request.auth.token.customerId != null && customerId == request.auth.token.customerId)
+        ));
+      allow create, delete: if false;
+      allow update: if isAdmin() ||
+        (isAuthenticated() &&
+         resource.data.userId == request.auth.uid &&
+         isValidCustomerSelfUpdate());
+    }
+
+    // =========================================================================
+    // Operational & Meal Collections (Server-Side Writes Only)
+    // =========================================================================
+
     match /subscriptions/{subscriptionId} {
-      allow read: if isStaff() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow write: if isAdmin();
+      allow read: if isStaff() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Attendance: Staff/Admin can create/read, Customer can read own
     match /attendance/{attendanceId} {
-      allow read: if isStaff() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isStaff() || isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow read: if isStaff() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Mess QR Sessions: Read by authenticated users, written by admin/staff
     match /messQrSessions/{sessionId} {
-      allow read: if isAuthenticated();
-      allow write: if isStaff();
+      allow read: if isStaff();
+      allow write: if false;
     }
 
-    // Meal Requests (Skips): Customer can create & read own, Admin manages
-    match /mealRequests/{requestId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
-    }
-
-    // Extra Meals: Customer can create & read own, Admin manages
     match /extraMeals/{extraId} {
-      allow read: if isStaff() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow read: if isStaff() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Invoices: Customer can read own invoices, Admin manages
+    match /mealBookings/{bookingId} {
+      allow read: if isStaff() || isCustomerRecordOwner();
+      allow write: if false;
+    }
+
+    match /dailyDabbas/{dabbaId} {
+      allow read: if isStaff() || isCustomerRecordOwner();
+      allow write: if false;
+    }
+
+    match /mealRequests/{requestId} {
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // Financial Collections (Server-Side Writes Only)
+    // =========================================================================
+
     match /invoices/{invoiceId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow write: if isAdmin();
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Invoice Items
     match /invoiceItems/{itemId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Payments: Customer can submit & read own, Admin verifies/rejects
     match /payments/{paymentId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Notifications: User can read and mark own notifications as read
-    match /notifications/{notifId} {
-      allow read, update: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create, delete: if isAdmin();
-    }
+    // =========================================================================
+    // Support, Notifications & Audit Collections
+    // =========================================================================
 
-    // Feedback & Complaints
     match /feedback/{feedbackId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
     match /complaints/{complaintId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.token.customerId);
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow read: if isAdmin() || isCustomerRecordOwner();
+      allow write: if false;
     }
 
-    // Audit Logs: Strictly Admin read-only, privileged service writes
+    match /notifications/{notifId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create, delete: if false;
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        isValidNotificationReadUpdate();
+    }
+
     match /auditLogs/{logId} {
       allow read: if isAdmin();
-      allow write: if isAdmin();
+      allow write: if false;
+    }
+
+    match /passwordResets/{resetId} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Default Deny Catch-All
+    // =========================================================================
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
