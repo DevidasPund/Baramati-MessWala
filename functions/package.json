@@ -1,23 +1,39 @@
 {
   "name": "messmate-functions",
-  "description": "Firebase Cloud Functions for MessMate - Baramati Messwala",
-  "scripts": {
-    "serve": "firebase emulators:start --only functions",
-    "shell": "firebase functions:shell",
-    "start": "npm run shell",
-    "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
-  },
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions v2 wrapper for MessMate Express API & Scheduled Jobs",
+  "type": "module",
+  "main": "index.js",
   "engines": {
     "node": "20"
   },
-  "main": "index.js",
-  "type": "module",
-  "dependencies": {
-    "firebase-admin": "^12.0.0",
-    "firebase-functions": "^5.0.0",
-    "express": "^4.21.2",
-    "cors": "^2.8.5"
+  "scripts": {
+    "sync:backend": "node scripts/sync-backend.mjs",
+    "predeploy": "node scripts/sync-backend.mjs && npx prisma generate --schema=./backend/prisma/schema.prisma",
+    "check": "node --check index.js && node --check scripts/sync-backend.mjs"
   },
-  "private": true
+  "dependencies": {
+    "@prisma/client": "^6.4.0",
+    "@supabase/supabase-js": "^2.119.0",
+    "axios": "^1.8.1",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.4",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^5.0.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
+    "node-cron": "^4.6.0",
+    "pdfkit": "^0.16.0",
+    "qrcode": "^1.5.4",
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "^6.4.0"
+  }
 }

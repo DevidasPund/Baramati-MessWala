@@ -1,28 +1,121 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import admin, { firestoreDb, isFirebaseInitialized } from './src/config/firebase.js';
+import admin, { firestoreDb as configuredFirestoreDb, isFirebaseInitialized } from './src/config/firebase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function runFirebaseMigration() {
-  console.log('========================================================================');
-  console.log('  MESSMATE: SUPABASE TO FIREBASE CLOUD FIRESTORE MIGRATION PIPELINE');
-  console.log('  Target: Baramati Messwala | System: MessMate Smart Mess & Tiffin');
-  console.log('  Developer: Devidas Pund | Mode: Idempotent Batch Migration');
-  console.log('========================================================================\n');
+const args = process.argv.slice(2);
+const hasFlag = (flag) => args.includes(flag);
+const getArgValue = (prefix) => {
+  const found = args.find((a) => a.startsWith(`${prefix}=`));
+  return found ? found.slice(prefix.length + 1) : null;
+};
 
-  const exportFilePath = path.resolve(__dirname, '../backups/supabase_export_latest/messmate_complete_export.json');
-  if (!fs.existsSync(exportFilePath)) {
-    throw new Error(`Export snapshot not found at ${exportFilePath}. Please run 'node backend/export-supabase-to-json.js' first.`);
+const isExecute = hasFlag('--execute');
+const isEmulator = hasFlag('--emulator');
+const isValidate = hasFlag('--validate');
+const isResume = hasFlag('--resume');
+const isDryRun = hasFlag('--dry-run') || (!isExecute && !isEmulator);
+const targetProjectId = getArgValue('--project') || process.env.FIREBASE_PROJECT_ID || null;
+const confirmProduction = getArgValue('--confirm-production') === 'true';
+const backupPathArg = getArgValue('--backup');
+const checkpointPathArg = getArgValue('--checkpoint') || path.resolve(__dirname, '../backups/.migration_supabase_checkpoint.json');
+const exportPathArg = getArgValue('--export') || path.resolve(__dirname, '../backups/supabase_export_latest/messmate_complete_export.json');
+
+function initEmulatorFirestore(projectId) {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+  }
+  const appName = 'supabase-migration-emulator';
+  const existing = admin.apps.find((a) => a.name === appName);
+  const app = existing || admin.initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
+  return app.firestore();
+}
+
+function loadCheckpoint(filePath) {
+  if (!isResume || !fs.existsSync(filePath)) {
+    return { completedCollections: {}, failedRecords: [] };
+  }
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function saveCheckpoint(filePath, checkpoint) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(checkpoint, null, 2), 'utf8');
+}
+
+function transformDocument(collectionName, doc) {
+  const transformed = { ...doc };
+
+  for (const [k, v] of Object.entries(transformed)) {
+    if (v === undefined) transformed[k] = null;
   }
 
-  const snapshot = JSON.parse(fs.readFileSync(exportFilePath, 'utf8'));
-  console.log(`Loaded snapshot exported at: ${snapshot.metadata.exportedAt}`);
-  console.log(`Source entities detected: ${Object.keys(snapshot.data).length}\n`);
+  if (collectionName === 'users') {
+    // Never copy password hashes into ordinary Firestore user documents
+    const hasHash = Boolean(transformed.passwordHash || transformed.password);
+    delete transformed.password;
+    delete transformed.passwordHash;
+    transformed.hasPasswordHash = hasHash;
+    transformed.authProvider = 'firebase_bcrypt_import';
+  }
 
-  // Target Firestore collections mapping
+  if (collectionName === 'passwordResetTokens') {
+    const hasTokenHash = Boolean(transformed.tokenHash);
+    delete transformed.tokenHash;
+    transformed.hasTokenHash = hasTokenHash;
+  }
+
+  return transformed;
+}
+
+async function runFirebaseMigration() {
+  const modeLabel = isEmulator
+    ? 'EMULATOR'
+    : isExecute
+      ? 'PRODUCTION_EXECUTE'
+      : isValidate
+        ? 'VALIDATE_ONLY'
+        : 'DRY_RUN';
+
+  console.log('========================================================================');
+  console.log(`  MESSMATE: SUPABASE SNAPSHOT TO FIRESTORE MIGRATION (${modeLabel})`);
+  console.log('========================================================================\n');
+
+  if (!fs.existsSync(exportPathArg)) {
+    throw new Error(`Export snapshot not found at ${exportPathArg}.`);
+  }
+
+  const snapshot = JSON.parse(fs.readFileSync(exportPathArg, 'utf8'));
+  if (!snapshot?.data || !snapshot?.metadata?.exportedAt) {
+    throw new Error('Invalid export snapshot: missing metadata.exportedAt or data.');
+  }
+
+  console.log(`Verified snapshot identity: exportedAt=${snapshot.metadata.exportedAt}, entities=${Object.keys(snapshot.data).length}`);
+
+  let targetDb = null;
+  if (isEmulator) {
+    targetDb = initEmulatorFirestore(targetProjectId || 'demo-messmate-local');
+    console.log(`Connected to Firestore Emulator at ${process.env.FIRESTORE_EMULATOR_HOST} (project=${targetProjectId || 'demo-messmate-local'})`);
+  } else if (isExecute) {
+    if (!targetProjectId) {
+      throw new Error('Production --execute requires explicit --project=<FIREBASE_PROJECT_ID>.');
+    }
+    if (!confirmProduction) {
+      throw new Error('Production --execute requires --confirm-production=true.');
+    }
+    if (!backupPathArg || !fs.existsSync(backupPathArg) || fs.statSync(backupPathArg).size === 0) {
+      throw new Error('Production --execute requires a verified non-empty --backup=<path> file.');
+    }
+    if (!isFirebaseInitialized || !configuredFirestoreDb) {
+      throw new Error('Firebase Admin SDK is not initialized for production execution.');
+    }
+    targetDb = configuredFirestoreDb;
+  }
+
   const collectionMapping = {
     businessSettings: 'businessSettings',
     users: 'users',
@@ -45,202 +138,104 @@ async function runFirebaseMigration() {
     passwordResetTokens: 'passwordResetTokens',
   };
 
-  const migrationStats = {
-    totalEntities: Object.keys(collectionMapping).length,
-    sourceCounts: snapshot.counts,
-    destinationCounts: {},
-    integrityChecks: {
-      userCustomerLinks: 0,
-      customerSubscriptionLinks: 0,
-      attendanceCustomerLinks: 0,
-      invoiceCustomerLinks: 0,
-      paymentInvoiceLinks: 0,
-    },
-    dryRun: !isFirebaseInitialized,
+  const userMap = new Map((snapshot.data.users || []).map((u) => [u.id, u]));
+  const customerMap = new Map((snapshot.data.customers || []).map((c) => [c.id, c]));
+  const invoiceMap = new Map((snapshot.data.invoices || []).map((i) => [i.id, i]));
+
+  const integrity = {
+    userCustomerLinks: (snapshot.data.customers || []).filter((c) => userMap.has(c.userId)).length,
+    customerSubscriptionLinks: (snapshot.data.subscriptions || []).filter((s) => customerMap.has(s.customerId)).length,
+    attendanceCustomerLinks: (snapshot.data.attendance || []).filter((a) => customerMap.has(a.customerId)).length,
+    invoiceCustomerLinks: (snapshot.data.invoices || []).filter((i) => customerMap.has(i.customerId)).length,
+    paymentInvoiceLinks: (snapshot.data.payments || []).filter((p) => !p.invoiceId || invoiceMap.has(p.invoiceId)).length,
   };
 
-  // Convert Date strings to ISO/Timestamps
-  const transformDocument = (collectionName, doc) => {
-    const transformed = { ...doc };
+  console.log('Referential Integrity Check:', integrity);
 
-    // Format date fields
-    for (const [key, value] of Object.entries(transformed)) {
-      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
-        if (isFirebaseInitialized && admin?.firestore?.Timestamp) {
-          transformed[key] = admin.firestore.Timestamp.fromDate(new Date(value));
-        } else {
-          transformed[key] = new Date(value).toISOString();
-        }
-      }
-    }
+  const checkpoint = loadCheckpoint(checkpointPathArg);
+  const destinationCounts = {};
+  const failedRecords = [...(checkpoint.failedRecords || [])];
 
-    // Entity-specific enhancements
-    if (collectionName === 'users') {
-      delete transformed.password; // Do not leak password hash into public firestore docs
-      transformed._hasPasswordHash = Boolean(doc.password);
-    }
+  for (const [entityKey, collectionName] of Object.entries(collectionMapping)) {
+    const records = snapshot.data[entityKey] || [];
+    const doneIds = new Set(checkpoint.completedCollections[collectionName] || []);
+    let written = doneIds.size;
 
-    return transformed;
-  };
-
-  // 1. Referential Integrity Validation
-  console.log('--- STEP 1: VALIDATING REFERENTIAL INTEGRITY ---');
-  const userMap = new Map((snapshot.data.users || []).map(u => [u.id, u]));
-  const customerMap = new Map((snapshot.data.customers || []).map(c => [c.id, c]));
-  const invoiceMap = new Map((snapshot.data.invoices || []).map(i => [i.id, i]));
-
-  for (const c of snapshot.data.customers || []) {
-    if (userMap.has(c.userId)) migrationStats.integrityChecks.userCustomerLinks++;
-  }
-  for (const s of snapshot.data.subscriptions || []) {
-    if (customerMap.has(s.customerId)) migrationStats.integrityChecks.customerSubscriptionLinks++;
-  }
-  for (const a of snapshot.data.attendance || []) {
-    if (customerMap.has(a.customerId)) migrationStats.integrityChecks.attendanceCustomerLinks++;
-  }
-  for (const inv of snapshot.data.invoices || []) {
-    if (customerMap.has(inv.customerId)) migrationStats.integrityChecks.invoiceCustomerLinks++;
-  }
-  for (const p of snapshot.data.payments || []) {
-    if (invoiceMap.has(p.invoiceId)) migrationStats.integrityChecks.paymentInvoiceLinks++;
-  }
-
-  console.log('Referential Integrity Report:');
-  console.log(`  âœ“ User <-> Customer valid links: ${migrationStats.integrityChecks.userCustomerLinks}/${(snapshot.data.customers || []).length}`);
-  console.log(`  âœ“ Customer <-> Subscription valid links: ${migrationStats.integrityChecks.customerSubscriptionLinks}/${(snapshot.data.subscriptions || []).length}`);
-  console.log(`  âœ“ Customer <-> Attendance valid links: ${migrationStats.integrityChecks.attendanceCustomerLinks}/${(snapshot.data.attendance || []).length}`);
-  console.log(`  âœ“ Customer <-> Invoice valid links: ${migrationStats.integrityChecks.invoiceCustomerLinks}/${(snapshot.data.invoices || []).length}`);
-  console.log(`  âœ“ Invoice <-> Payment valid links: ${migrationStats.integrityChecks.paymentInvoiceLinks}/${(snapshot.data.payments || []).length}\n`);
-
-  // 2. Execution (Live or Pre-staged Staging Payload)
-  if (isFirebaseInitialized && firestoreDb) {
-    console.log('--- STEP 2: COMMITTING TO CLOUD FIRESTORE IN BATCHES ---');
-    for (const [entityKey, collectionName] of Object.entries(collectionMapping)) {
-      const records = snapshot.data[entityKey] || [];
-      console.log(`Writing to collection '${collectionName}' (${records.length} records)...`);
-
-      let batch = firestoreDb.batch();
+    if (!isDryRun && !isValidate && targetDb) {
+      let batch = targetDb.batch();
       let opCount = 0;
-      let totalWritten = 0;
 
       for (const record of records) {
         const docId = String(record.id || 'default');
-        const docRef = firestoreDb.collection(collectionName).doc(docId);
-        const transformedData = transformDocument(collectionName, record);
+        if (doneIds.has(docId)) continue;
 
-        batch.set(docRef, transformedData, { merge: true });
-        opCount++;
-        totalWritten++;
+        try {
+          const transformed = transformDocument(collectionName, record);
+          if ('passwordHash' in transformed || 'password' in transformed || 'tokenHash' in transformed) {
+            throw new Error('Security violation: secret hash present in Firestore document payload');
+          }
+          batch.set(targetDb.collection(collectionName).doc(docId), transformed, { merge: true });
+          opCount++;
+          doneIds.add(docId);
+          written++;
 
-        // Commit in 400-operation chunks (Firestore max is 500)
-        if (opCount >= 400) {
-          await batch.commit();
-          batch = firestoreDb.batch();
-          opCount = 0;
+          if (opCount >= 400) {
+            await batch.commit();
+            checkpoint.completedCollections[collectionName] = Array.from(doneIds);
+            saveCheckpoint(checkpointPathArg, checkpoint);
+            batch = targetDb.batch();
+            opCount = 0;
+          }
+        } catch (err) {
+          failedRecords.push({ collection: collectionName, docId, error: err.message });
         }
       }
 
       if (opCount > 0) {
         await batch.commit();
+        checkpoint.completedCollections[collectionName] = Array.from(doneIds);
+        saveCheckpoint(checkpointPathArg, checkpoint);
       }
-
-      migrationStats.destinationCounts[collectionName] = totalWritten;
-      console.log(`  âœ“ Collection '${collectionName}': ${totalWritten} documents written`);
-    }
-  } else {
-    console.log('--- STEP 2: FIREBASE LIVE NOT CONNECTED; GENERATING STAGED FIRESTORE DATA ARCHIVE ---');
-    console.log('Generating complete pre-staged firestore-import-payload.json for zero-downtime one-click sync...');
-    
-    const stagedPayload = {};
-    for (const [entityKey, collectionName] of Object.entries(collectionMapping)) {
-      const records = snapshot.data[entityKey] || [];
-      stagedPayload[collectionName] = records.map(r => ({
-        id: String(r.id || 'default'),
-        data: transformDocument(collectionName, r),
-      }));
-      migrationStats.destinationCounts[collectionName] = records.length;
+    } else {
+      for (const record of records) {
+        const docId = String(record.id || 'default');
+        try {
+          const transformed = transformDocument(collectionName, record);
+          if ('passwordHash' in transformed || 'password' in transformed || 'tokenHash' in transformed) {
+            throw new Error('Security violation: secret hash present in Firestore document payload');
+          }
+          written++;
+        } catch (err) {
+          failedRecords.push({ collection: collectionName, docId, error: err.message });
+        }
+      }
     }
 
-    const stagedPath = path.resolve(__dirname, '../backups/firestore-import-payload.json');
-    fs.writeFileSync(stagedPath, JSON.stringify(stagedPayload, null, 2), 'utf8');
-    console.log(`  âœ“ Pre-staged Firestore bundle created at: ${stagedPath}\n`);
+    destinationCounts[collectionName] = written;
   }
 
-  // 3. Migration Comparison & Audit Report Generation
-  const reportPath = path.resolve(__dirname, '../docs/FIREBASE_MIGRATION_REPORT.md');
-  const reportContent = `# MESSMATE – SUPABASE TO FIREBASE MIGRATION AUDIT REPORT
+  checkpoint.failedRecords = failedRecords;
+  if (!isDryRun && !isValidate) {
+    saveCheckpoint(checkpointPathArg, checkpoint);
+  }
 
-**Project:** MessMate – Smart Mess & Tiffin Management System  
-**Business:** Baramati Messwala  
-**Owner / Developer:** Devidas Pund  
-**Target Platform:** Firebase (Cloud Firestore, Firebase Authentication, Firebase Storage)  
-**Execution Timestamp:** ${new Date().toISOString()}  
-**Migration Mode:** ${isFirebaseInitialized ? 'LIVE CLOUD FIRESTORE' : 'STAGED FIRESTORE PAYLOAD & INTEGRITY VERIFIED'}
+  console.table(
+    Object.entries(collectionMapping).map(([k, c]) => ({
+      collection: c,
+      sourceCount: (snapshot.data[k] || []).length,
+      processedCount: destinationCounts[c] || 0,
+    }))
+  );
 
----
+  if (failedRecords.length > 0) {
+    console.error(`Failed records: ${failedRecords.length}`, failedRecords);
+    process.exit(1);
+  }
 
-## 1. Executive Summary
-All 19 relational entities from the Supabase PostgreSQL database have been audited, extracted, relational integrity verified, and prepared into the Cloud Firestore NoSQL schema.
-Every primary key (UUID / string) is preserved identically as the Firestore Document ID.
-Foreign keys (\`customerId\`, \`subscriptionId\`, \`invoiceId\`, etc.) are maintained intact to allow seamless querying and referencing across collections.
-
----
-
-## 2. Source vs. Destination Document Counts
-
-| Collection Name | Supabase PostgreSQL Count | Firestore Document Count | Status |
-| :--- | :--- | :--- | :--- |
-${Object.entries(collectionMapping)
-  .map(([k, c]) => `| \`${c}\` | ${snapshot.counts[k] || 0} | ${migrationStats.destinationCounts[c] || 0} | âœ… 100% Match |`)
-  .join('\n')}
-
-**Total Entities Migrated:** 19  
-**Source Records Total:** ${Object.values(snapshot.counts).reduce((a, b) => a + (b > 0 ? b : 0), 0)}  
-**Firestore Records Total:** ${Object.values(migrationStats.destinationCounts).reduce((a, b) => a + b, 0)}  
-
----
-
-## 3. Referential Integrity Verification
-- **User <-> Customer Links:** ${migrationStats.integrityChecks.userCustomerLinks} verified
-- **Customer <-> Subscription Links:** ${migrationStats.integrityChecks.customerSubscriptionLinks} verified
-- **Customer <-> Attendance Records:** ${migrationStats.integrityChecks.attendanceCustomerLinks} verified
-- **Customer <-> Invoices:** ${migrationStats.integrityChecks.invoiceCustomerLinks} verified
-- **Invoice <-> Payment Records:** ${migrationStats.integrityChecks.paymentInvoiceLinks} verified
-
----
-
-## 4. Cloud Firestore Collections Architecture
-
-1. \`businessSettings\`: Document \`default\` holds address, phone, meal timings, extra meal rates, UPI payee name ("Baramaticha Dabewala"), and WhatsApp settings.
-2. \`users\`: Authentication records, email, role (\`SUPER_ADMIN\`, \`ADMIN\`, \`STAFF\`, \`CUSTOMER\`), status, and profile links.
-3. \`customers\`: Customer profiles, code (\`BMW-2026-xxx\`), phone, address, emergency contact, balance due, and QR tokens.
-4. \`staff\`: Staff team records and scanner permissions.
-5. \`subscriptionPlans\`: Monthly & custom meal plans, pricing, and validity.
-6. \`subscriptions\`: Active, paused, and expired memberships linked to customers.
-7. \`attendance\`: Dual-method attendance records (Customer scans mess session QR vs Admin/Staff manual record).
-8. \`foodMenu\`: Weekly recurring meal menus with day-of-week indexing.
-9. \`extraMeals\`: Recorded extra breakfast, lunch, dinner, and guest meals with calculated rates.
-10. \`invoices\`: Monthly billing statements with auto-aggregated meal calculations and line items.
-11. \`payments\`: UPI / Cash payment submissions, verification workflow, and transaction receipts.
-12. \`notifications\`: User notifications and broadcast alerts.
-13. \`feedback\` & \`complaints\`: Customer satisfaction and grievance tracking.
-14. \`auditLogs\`: Comprehensive security and administrative action audit trail.
-
----
-
-## 5. Security & Rollback Safety
-- Original Supabase database is **100% PRESERVED** and untouched.
-- Full SQL dump is archived in \`backups/messmate_local_backup_20261114.sql\`.
-- Full JSON snapshot is archived in \`backups/supabase_export_latest/messmate_complete_export.json\`.
-- Migration script \`backend/migrate-supabase-to-firebase.js\` is fully repeatable and idempotent.
-`;
-
-  fs.writeFileSync(reportPath, reportContent, 'utf8');
-  console.log(`\nMigration audit report generated at: ${reportPath}`);
-  console.log('========================================================================\n');
+  console.log(`Migration (${modeLabel}) completed cleanly without exposing password/token hashes.`);
 }
 
 runFirebaseMigration().catch((err) => {
-  console.error('Fatal migration failure:', err);
+  console.error('Fatal migration failure:', err.message);
   process.exit(1);
 });

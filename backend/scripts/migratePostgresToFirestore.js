@@ -1,24 +1,69 @@
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import admin from 'firebase-admin';
 import { PrismaClient } from '@prisma/client';
-import { firestoreDb, isFirebaseInitialized } from '../src/config/firebase.js';
+import { firestoreDb as configuredFirestoreDb, isFirebaseInitialized } from '../src/config/firebase.js';
 import { roundMoney, toDateYmdIST, attendanceDocId } from '../src/repositories/firestoreAdapter.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 /**
- * Phase 6 — Repeatable, Idempotent PostgreSQL -> Firestore Migration Tool
+ * Repeatable, Idempotent PostgreSQL -> Firestore Migration Tool
  * Usage:
  *   node scripts/migratePostgresToFirestore.js --dry-run
- *   node scripts/migratePostgresToFirestore.js [--collection=customers]
+ *   node scripts/migratePostgresToFirestore.js --validate
+ *   node scripts/migratePostgresToFirestore.js --emulator [--project=demo-messmate-local]
+ *   node scripts/migratePostgresToFirestore.js --execute --project=<id> --confirm-production=true --backup=<path> [--resume]
  */
 
 const args = process.argv.slice(2);
-const isDryRun = args.includes('--dry-run');
-const collectionArg = args.find((a) => a.startsWith('--collection='));
-const targetCollection = collectionArg ? collectionArg.split('=')[1] : null;
+const hasFlag = (flag) => args.includes(flag);
+const getArgValue = (prefix) => {
+  const found = args.find((a) => a.startsWith(`${prefix}=`));
+  return found ? found.slice(prefix.length + 1) : null;
+};
+
+const isExecute = hasFlag('--execute');
+const isEmulator = hasFlag('--emulator');
+const isValidate = hasFlag('--validate');
+const isResume = hasFlag('--resume');
+const isDryRun = hasFlag('--dry-run') || (!isExecute && !isEmulator);
+const targetCollection = getArgValue('--collection');
+const targetProjectId = getArgValue('--project') || process.env.FIREBASE_PROJECT_ID || null;
+const confirmProduction = getArgValue('--confirm-production') === 'true';
+const backupPath = getArgValue('--backup');
+const checkpointPath = getArgValue('--checkpoint') || path.resolve(__dirname, '../../backups/.migration_pg_checkpoint.json');
 
 const prisma = new PrismaClient();
 const BATCH_LIMIT = 450;
 
 const toIso = (d) => (d ? new Date(d).toISOString() : null);
+
+function initEmulatorFirestore(projectId) {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+  }
+  const appName = 'pg-migration-emulator';
+  const existing = admin.apps.find((a) => a.name === appName);
+  const app = existing || admin.initializeApp({ projectId: projectId || 'demo-messmate-local' }, appName);
+  return app.firestore();
+}
+
+function loadCheckpoint() {
+  if (!isResume || !fs.existsSync(checkpointPath)) {
+    return { completedCollections: {}, failedRecords: [] };
+  }
+  return JSON.parse(fs.readFileSync(checkpointPath, 'utf8'));
+}
+
+function saveCheckpoint(checkpoint) {
+  const dir = path.dirname(checkpointPath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(checkpointPath, JSON.stringify(checkpoint, null, 2), 'utf8');
+}
 
 const COLLECTION_PIPELINES = [
   {
@@ -30,7 +75,8 @@ const COLLECTION_PIPELINES = [
         id: u.id,
         email: u.email,
         phone: u.phone || null,
-        passwordHash: u.passwordHash, // Bcrypt hash only; never plaintext
+        hasPasswordHash: Boolean(u.passwordHash),
+        authProvider: 'firebase_bcrypt_import',
         role: u.role,
         isActive: Boolean(u.isActive),
         createdAt: toIso(u.createdAt),
@@ -319,7 +365,7 @@ const COLLECTION_PIPELINES = [
       data: {
         id: r.id,
         userId: r.userId,
-        tokenHash: r.tokenHash,
+        hasTokenHash: Boolean(r.tokenHash),
         expiresAt: toIso(r.expiresAt),
         used: Boolean(r.used),
         createdAt: toIso(r.createdAt),
@@ -328,19 +374,92 @@ const COLLECTION_PIPELINES = [
   },
 ];
 
-async function run() {
-  console.log(`=== MessMate PostgreSQL -> Firestore Migration (${isDryRun ? 'DRY RUN' : 'LIVE'}) ===`);
+async function verifyDatabaseIdentity() {
+  const rows = await prisma.$queryRaw`SELECT current_database() AS db, inet_server_addr()::text AS host, inet_server_port()::int AS port`;
+  const identity = rows?.[0] || {};
+  console.log(`Verified PostgreSQL identity: db=${identity.db || 'unknown'}, host=${identity.host || 'local'}, port=${identity.port || 'unknown'}`);
+  return identity;
+}
 
-  if (!isDryRun && (!isFirebaseInitialized || !firestoreDb)) {
-    console.error('BLOCKER: Firebase Admin SDK is not initialized. Set Firebase credentials before live migration.');
-    process.exit(1);
+async function runReferentialIntegrityValidation() {
+  const [users, customers, plans, subscriptions, attendance, invoices, invoiceItems, payments] = await Promise.all([
+    prisma.user.findMany({ select: { id: true } }),
+    prisma.customer.findMany({ select: { id: true, userId: true } }),
+    prisma.subscriptionPlan.findMany({ select: { id: true } }),
+    prisma.subscription.findMany({ select: { id: true, customerId: true, planId: true } }),
+    prisma.attendance.findMany({ select: { id: true, customerId: true } }),
+    prisma.invoice.findMany({ select: { id: true, customerId: true } }),
+    prisma.invoiceItem.findMany({ select: { id: true, invoiceId: true } }),
+    prisma.payment.findMany({ select: { id: true, customerId: true, invoiceId: true } }),
+  ]);
+
+  const userIds = new Set(users.map((u) => u.id));
+  const customerIds = new Set(customers.map((c) => c.id));
+  const planIds = new Set(plans.map((p) => p.id));
+  const invoiceIds = new Set(invoices.map((i) => i.id));
+
+  const orphans = {
+    customersMissingUser: customers.filter((c) => !userIds.has(c.userId)).length,
+    subscriptionsMissingCustomer: subscriptions.filter((s) => !customerIds.has(s.customerId)).length,
+    subscriptionsMissingPlan: subscriptions.filter((s) => !planIds.has(s.planId)).length,
+    attendanceMissingCustomer: attendance.filter((a) => !customerIds.has(a.customerId)).length,
+    invoicesMissingCustomer: invoices.filter((i) => !customerIds.has(i.customerId)).length,
+    invoiceItemsMissingInvoice: invoiceItems.filter((ii) => !invoiceIds.has(ii.invoiceId)).length,
+    paymentsMissingCustomer: payments.filter((p) => !customerIds.has(p.customerId)).length,
+    paymentsMissingInvoice: payments.filter((p) => p.invoiceId && !invoiceIds.has(p.invoiceId)).length,
+  };
+
+  console.log('Referential Integrity Summary:', orphans);
+  const totalOrphans = Object.values(orphans).reduce((a, b) => a + b, 0);
+  if (totalOrphans > 0) {
+    throw new Error(`Referential integrity validation failed with ${totalOrphans} orphaned link(s).`);
+  }
+}
+
+async function run() {
+  const modeLabel = isEmulator
+    ? 'EMULATOR'
+    : isExecute
+      ? 'PRODUCTION_EXECUTE'
+      : isValidate
+        ? 'VALIDATE_ONLY'
+        : 'DRY_RUN';
+
+  console.log(`=== MessMate PostgreSQL -> Firestore Migration (${modeLabel}) ===`);
+
+  await verifyDatabaseIdentity();
+
+  let targetDb = null;
+  if (isEmulator) {
+    targetDb = initEmulatorFirestore(targetProjectId || 'demo-messmate-local');
+    console.log(`Connected to Firestore Emulator at ${process.env.FIRESTORE_EMULATOR_HOST} (project=${targetProjectId || 'demo-messmate-local'})`);
+  } else if (isExecute) {
+    if (!targetProjectId) {
+      throw new Error('BLOCKER: Production --execute requires explicit --project=<FIREBASE_PROJECT_ID>.');
+    }
+    if (!confirmProduction) {
+      throw new Error('BLOCKER: Production --execute requires --confirm-production=true.');
+    }
+    if (!backupPath || !fs.existsSync(backupPath) || fs.statSync(backupPath).size === 0) {
+      throw new Error('BLOCKER: Production --execute requires a verified non-empty --backup=<path> file.');
+    }
+    if (!isFirebaseInitialized || !configuredFirestoreDb) {
+      throw new Error('BLOCKER: Firebase Admin SDK is not initialized. Set Firebase credentials before live migration.');
+    }
+    targetDb = configuredFirestoreDb;
+  }
+
+  if (isValidate || isExecute || isEmulator) {
+    await runReferentialIntegrityValidation();
   }
 
   const pipelines = targetCollection
     ? COLLECTION_PIPELINES.filter((p) => p.name === targetCollection)
     : COLLECTION_PIPELINES;
 
+  const checkpoint = loadCheckpoint();
   const summary = [];
+  const failedRecords = [...(checkpoint.failedRecords || [])];
 
   for (const pipeline of pipelines) {
     const rows = await pipeline.fetch();
@@ -353,6 +472,9 @@ async function run() {
       try {
         const doc = pipeline.transform(row);
         if (!doc.docId) throw new Error('Missing docId');
+        if ('passwordHash' in doc.data || 'password' in doc.data || 'tokenHash' in doc.data) {
+          throw new Error('Security violation: secret hash present in Firestore document payload');
+        }
         if (seenIds.has(doc.docId)) {
           duplicateCount += 1;
           continue;
@@ -361,27 +483,36 @@ async function run() {
         transformed.push(doc);
       } catch (err) {
         failedCount += 1;
+        failedRecords.push({ collection: pipeline.name, rowId: row?.id || 'unknown', error: err.message });
         console.error(`[${pipeline.name}] Transform failed for row ${row?.id}:`, err.message);
       }
     }
 
+    const doneIds = new Set(checkpoint.completedCollections[pipeline.name] || []);
     let migratedCount = 0;
-    if (isDryRun) {
+
+    if (isDryRun || isValidate || !targetDb) {
       migratedCount = transformed.length;
     } else {
-      for (let i = 0; i < transformed.length; i += BATCH_LIMIT) {
-        const chunk = transformed.slice(i, i + BATCH_LIMIT);
-        const batch = firestoreDb.batch();
+      const pending = transformed.filter((item) => !doneIds.has(String(item.docId)));
+      migratedCount = doneIds.size;
+
+      for (let i = 0; i < pending.length; i += BATCH_LIMIT) {
+        const chunk = pending.slice(i, i + BATCH_LIMIT);
+        const batch = targetDb.batch();
         for (const item of chunk) {
-          const ref = firestoreDb.collection(pipeline.name).doc(String(item.docId));
+          const ref = targetDb.collection(pipeline.name).doc(String(item.docId));
           batch.set(ref, item.data, { merge: true });
+          doneIds.add(String(item.docId));
         }
         await batch.commit();
         migratedCount += chunk.length;
+        checkpoint.completedCollections[pipeline.name] = Array.from(doneIds);
+        saveCheckpoint(checkpoint);
       }
     }
 
-    const status = failedCount === 0 ? (isDryRun ? 'DRY_RUN_VALID' : 'MIGRATED') : 'PARTIAL_FAILURE';
+    const status = failedCount === 0 ? (isDryRun || isValidate ? `${modeLabel}_VALID` : 'MIGRATED') : 'PARTIAL_FAILURE';
     summary.push({
       collection: pipeline.name,
       sourceCount: rows.length,
@@ -392,14 +523,21 @@ async function run() {
     });
   }
 
+  checkpoint.failedRecords = failedRecords;
+  if (!isDryRun && !isValidate) {
+    saveCheckpoint(checkpoint);
+  }
+
   console.table(summary);
-  const totalFailed = summary.reduce((s, r) => s + r.failedCount, 0);
-  if (totalFailed > 0) process.exit(1);
+  if (failedRecords.length > 0) {
+    console.error('Failed records:', failedRecords);
+    process.exit(1);
+  }
 }
 
 run()
   .catch((err) => {
-    console.error('Migration error:', err);
+    console.error('Migration error:', err.message);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

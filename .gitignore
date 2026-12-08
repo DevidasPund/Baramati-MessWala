@@ -53,3 +53,4 @@ backend/backups/
 *.sql.gz
 *.tar.gz
 exports/
+functions/backend/
