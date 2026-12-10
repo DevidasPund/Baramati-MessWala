@@ -34,12 +34,11 @@ export const RegisterPage = () => {
   const { isMarathi, toggleLang, t } = useLanguage();
 
   const [formData, setFormData] = useState({
-    name: '',
     phone: searchParams.get('phone') || '',
-    email: '',
     password: '',
-    address: '',
-    emergencyContact: '',
+    age: '',
+    gender: '',
+    mealType: '',
     planId: preselectedPlanId,
   });
 
@@ -74,8 +73,16 @@ export const RegisterPage = () => {
           const finalPlans = filtered.length > 0 ? filtered : activePlans.slice(0, 2);
 
           setPlans(finalPlans);
-          if (!preselectedPlanId && finalPlans.length > 0) {
-            setFormData((prev) => ({ ...prev, planId: finalPlans[0].id }));
+          if (preselectedPlanId) {
+            const prePlan = finalPlans.find((p) => p.id === preselectedPlanId);
+            if (prePlan) {
+              const isOne = prePlan.code === 'M-LUNCH-ONLY' || (Array.isArray(prePlan.includedMeals) && prePlan.includedMeals.length === 1);
+              setFormData((prev) => ({
+                ...prev,
+                planId: prePlan.id,
+                mealType: isOne ? 'ONE_TIME' : 'TWO_TIMES',
+              }));
+            }
           }
         }
       } catch (err) {
@@ -92,15 +99,8 @@ export const RegisterPage = () => {
 
   const validateField = (field, value) => {
     let error = '';
-    if (field === 'name') {
-      if (!value.trim()) {
-        error = isMarathi ? 'पूर्ण नाव आवश्यक आहे.' : 'Full name is required.';
-      } else if (value.trim().length < 2) {
-        error = isMarathi ? 'नाव किमान २ अक्षरांचे असावे.' : 'Name must be at least 2 characters.';
-      }
-    }
     if (field === 'phone') {
-      const digits = value.replace(/[^0-9]/g, '');
+      const digits = String(value || '').replace(/[^0-9]/g, '');
       if (!digits) {
         error = isMarathi ? 'मोबाइल नंबर आवश्यक आहे.' : 'Mobile number is required.';
       } else if (digits.length !== 10) {
@@ -109,17 +109,32 @@ export const RegisterPage = () => {
         error = isMarathi ? 'नंबर ६, ७, ८ किंवा ९ ने सुरू होणारा असावा.' : 'Number must start with 6, 7, 8, or 9.';
       }
     }
-    if (field === 'email' && value.trim()) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(value.trim())) {
-        error = isMarathi ? 'वैध ईमेल पत्ता प्रविष्ट करा.' : 'Please enter a valid email address.';
+    if (field === 'password') {
+      const pass = String(value || '').trim();
+      if (!pass) {
+        error = isMarathi ? 'पासवर्ड आवश्यक आहे.' : 'Password is required.';
+      } else if (pass.length < 6) {
+        error = isMarathi ? 'पासवर्ड किमान ६ अक्षरांचा असावा.' : 'Password must be at least 6 characters.';
+      } else if (['123456', '000000', 'password'].includes(pass.toLowerCase())) {
+        error = isMarathi ? 'अत्यंत सोपा पासवर्ड वापरू नका.' : 'Password is too simple.';
       }
     }
-    if (field === 'password' && value.trim()) {
-      if (value.trim().length < 6) {
-        error = isMarathi ? 'पासवर्ड किमान ६ अक्षरांचा असावा.' : 'Password must be at least 6 characters.';
-      } else if (['123456', '000000', 'password'].includes(value.trim().toLowerCase())) {
-        error = isMarathi ? 'अत्यंत सोपा पासवर्ड वापरू नका.' : 'Password is too simple.';
+    if (field === 'age') {
+      const parsedAge = Number(value);
+      if (!String(value || '').trim()) {
+        error = isMarathi ? 'वय आवश्यक आहे.' : 'Age is required.';
+      } else if (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 99) {
+        error = isMarathi ? 'वय १० ते ९९ दरम्यान असावे.' : 'Enter valid age (10–99).';
+      }
+    }
+    if (field === 'gender') {
+      if (!['MALE', 'FEMALE'].includes(String(value || ''))) {
+        error = isMarathi ? 'लिंग निवडा.' : 'Select Male or Female.';
+      }
+    }
+    if (field === 'mealType') {
+      if (!['ONE_TIME', 'TWO_TIMES'].includes(String(value || ''))) {
+        error = isMarathi ? 'जेवणाचा प्रकार निवडा.' : 'Select One Time or Two Times.';
       }
     }
     setFieldErrors((prev) => ({ ...prev, [field]: error }));
@@ -138,13 +153,14 @@ export const RegisterPage = () => {
     if (loading || isSubmittingRef.current) return;
     setApiError('');
 
-    const isNameValid = validateField('name', formData.name);
     const isPhoneValid = validateField('phone', formData.phone);
-    const isEmailValid = validateField('email', formData.email);
     const isPasswordValid = validateField('password', formData.password);
+    const isAgeValid = validateField('age', formData.age);
+    const isGenderValid = validateField('gender', formData.gender);
+    const isMealTypeValid = validateField('mealType', formData.mealType);
 
-    if (!isNameValid || !isPhoneValid || !isEmailValid || !isPasswordValid) {
-      toast.error(isMarathi ? 'कृपया फॉर्ममधील त्रुटी तपासा.' : 'Please fix the errors in the form.');
+    if (!isPhoneValid || !isPasswordValid || !isAgeValid || !isGenderValid || !isMealTypeValid) {
+      toast.error(isMarathi ? 'कृपया सर्व आवश्यक माहिती भरा.' : 'Please complete all required fields.');
       return;
     }
 
@@ -162,24 +178,20 @@ export const RegisterPage = () => {
     setLoading(true);
     try {
       const payload = {
-        name: formData.name.trim(),
+        registrationMode: 'STUDENT',
         phone: cleanPhone,
-        email: formData.email ? formData.email.trim() : undefined,
-        address: formData.address ? formData.address.trim() : undefined,
-        emergencyContact: formData.emergencyContact
-          ? normalizeIndianMobileInput(formData.emergencyContact)
-          : undefined,
+        password: formData.password.trim(),
+        age: Number(formData.age),
+        gender: formData.gender,
+        mealType: formData.mealType,
         planId: formData.planId || undefined,
       };
-      if (formData.password && formData.password.trim()) {
-        payload.password = formData.password.trim();
-      }
 
       const res = await api.post('/auth/register-customer', payload);
       if (res?.success || res?.customer || res?.data?.customer || res?.status === 'PENDING_APPROVAL') {
         const cust = res.customer ||
           res.data?.customer || {
-            name: formData.name,
+            name: `Student ${cleanPhone.slice(-4)}`,
             phone: cleanPhone,
             customerCode: 'BMW-PENDING',
             status: 'PENDING_APPROVAL',
@@ -467,36 +479,13 @@ export const RegisterPage = () => {
               }}
               className={`space-y-5 ${loading ? 'pointer-events-none opacity-80' : ''}`}
             >
-              {/* SECTION 1: PERSONAL DETAILS */}
-              <div className="space-y-3.5">
+              {/* SECTION 1: MANDATORY STUDENT DETAILS (5 FIELDS ONLY) */}
+              <div className="space-y-4">
                 <h2 className="text-sm font-extrabold text-[#205D48] border-b border-[#EAE3D2] pb-1.5">
-                  {t('register.personalDetails')}
+                  {isMarathi ? 'विद्यार्थी नोंदणी माहिती (सर्व रकाने आवश्यक)' : 'Student Registration (All Fields Required)'}
                 </h2>
 
-                {/* Full Name */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
-                    <span>{isMarathi ? 'पूर्ण नाव *' : 'Full Name *'}</span>
-                    {fieldErrors.name && <span className="text-[#D94A43] text-[11px]">{fieldErrors.name}</span>}
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={formData.name}
-                      onChange={(e) => {
-                        setFormData({ ...formData, name: e.target.value });
-                        if (fieldErrors.name) validateField('name', e.target.value);
-                      }}
-                      onBlur={(e) => validateField('name', e.target.value)}
-                      placeholder={isMarathi ? 'उदा. राहुल सचिन पाटील' : 'e.g. Rahul Sachin Patil'}
-                      className="w-full pl-9 pr-3 py-2.5 min-h-[44px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
-                    />
-                  </div>
-                </div>
-
-                {/* Mobile Number (Dedicated +91 flex prefix container — zero overlap) */}
+                {/* 1. Mobile Number */}
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
                     <span>{isMarathi ? 'मोबाइल नंबर *' : 'Mobile Number *'}</span>
@@ -525,114 +514,169 @@ export const RegisterPage = () => {
                   </div>
                 </div>
 
-                {/* Address */}
+                {/* 2. Password (Required + Show/Hide Toggle) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#24352D] block">
-                    {isMarathi ? 'पत्ता / हॉस्टेल / रूम नंबर' : 'Address / Hostel / Room No'}
+                  <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
+                    <span>{isMarathi ? 'पासवर्ड *' : 'Password *'}</span>
+                    {fieldErrors.password && <span className="text-[#D94A43] text-[11px]">{fieldErrors.password}</span>}
                   </label>
                   <div className="relative">
-                    <MapPin className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <KeyRound className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="text"
-                      value={formData.address}
-                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                      placeholder={isMarathi ? 'उदा. रूम नं ४, विद्यानगरी, बारामती' : 'e.g. Room 4, Vidyanagari, Baramati'}
-                      className="w-full pl-9 pr-3 py-2.5 min-h-[44px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={formData.password}
+                      onChange={(e) => {
+                        setFormData({ ...formData, password: e.target.value });
+                        if (fieldErrors.password) validateField('password', e.target.value);
+                      }}
+                      onBlur={(e) => validateField('password', e.target.value)}
+                      placeholder={isMarathi ? 'किमान ६ अक्षरे' : 'Min 6 characters'}
+                      className="w-full pl-9 pr-10 py-2.5 min-h-[46px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#758179] hover:text-[#205D48] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
-                {/* Optional Email & Password in clean responsive row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 3. Age & 4. Gender Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
-                      <span>{isMarathi ? 'ईमेल (पर्यायी)' : 'Email (Optional)'}</span>
-                      {fieldErrors.email && <span className="text-[#D94A43] text-[11px]">{fieldErrors.email}</span>}
+                      <span>{isMarathi ? 'वय (वर्षे) *' : 'Age *'}</span>
+                      {fieldErrors.age && <span className="text-[#D94A43] text-[11px]">{fieldErrors.age}</span>}
                     </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        placeholder="name@example.com"
-                        className="w-full pl-9 pr-3 py-2.5 min-h-[44px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
-                      />
-                    </div>
+                    <input
+                      type="number"
+                      min={10}
+                      max={99}
+                      required
+                      inputMode="numeric"
+                      value={formData.age}
+                      onChange={(e) => {
+                        setFormData({ ...formData, age: e.target.value });
+                        if (fieldErrors.age) validateField('age', e.target.value);
+                      }}
+                      onBlur={(e) => validateField('age', e.target.value)}
+                      placeholder={isMarathi ? 'उदा. २०' : 'e.g. 20'}
+                      className="w-full px-3.5 py-2.5 min-h-[46px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
+                    />
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
-                      <span>{isMarathi ? 'पासवर्ड (पर्यायी)' : 'Password (Optional)'}</span>
-                      {fieldErrors.password && <span className="text-[#D94A43] text-[11px]">{fieldErrors.password}</span>}
+                      <span>{isMarathi ? 'लिंग *' : 'Gender *'}</span>
+                      {fieldErrors.gender && <span className="text-[#D94A43] text-[11px]">{fieldErrors.gender}</span>}
                     </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        placeholder={isMarathi ? 'किमान ६ अक्षरे' : 'Min 6 characters'}
-                        className="w-full pl-9 pr-10 py-2.5 min-h-[44px] text-sm bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl focus:bg-white focus:outline-none focus:border-[#205D48]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label="Toggle password"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[#758179]"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { id: 'MALE', labelEn: 'Male', labelMr: 'पुरुष' },
+                        { id: 'FEMALE', labelEn: 'Female', labelMr: 'महिला' },
+                      ].map((g) => {
+                        const active = formData.gender === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ ...formData, gender: g.id });
+                              validateField('gender', g.id);
+                            }}
+                            className={`min-h-[46px] rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#205D48] text-white border-[#205D48] shadow-xs'
+                                : 'bg-[#F4F6F1] text-[#24352D] border-[#EAE3D2] hover:border-[#205D48]/50'
+                            }`}
+                          >
+                            {isMarathi ? g.labelMr : g.labelEn}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* SECTION 2: PLAN SELECTION */}
-              {plans.length > 0 && (
-                <div className="space-y-2.5">
-                  <h2 className="text-sm font-extrabold text-[#205D48] border-b border-[#EAE3D2] pb-1.5">
-                    {t('register.planSelection')}
+              {/* 5. MEAL TYPE SELECTION (STRICTLY TWO OPTIONS: ONE TIME OR TWO TIMES) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#EAE3D2] pb-1.5">
+                  <h2 className="text-sm font-extrabold text-[#205D48]">
+                    {isMarathi ? 'जेवणाचा प्रकार निवडा *' : 'Meal Type *'}
                   </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {plans.map((p) => {
-                      const active = formData.planId === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, planId: p.id })}
-                          className={`min-w-0 max-w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer min-h-[44px] ${
-                            active
-                              ? 'bg-[#FAF6ED] border-[#205D48] ring-2 ring-[#205D48]/25'
-                              : 'bg-white border-[#EAE3D2] hover:border-[#205D48]/40'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-sm font-extrabold text-[#24352D] break-words">
-                              {p.nameMarathi || p.name}
-                            </span>
-                            <span className="text-sm font-black text-[#205D48] shrink-0">
-                              ₹{Number(p.price).toLocaleString('en-IN')}/{isMarathi ? 'महिना' : 'month'}
-                            </span>
-                          </div>
-                          <div className="text-[11px] font-semibold text-[#758179] mt-1">
-                            {Array.isArray(p.includedMeals) && p.includedMeals.length === 2
-                              ? isMarathi
-                                ? 'दुपार + रात्र (२ वेळा)'
-                                : 'Lunch + Dinner (2 meals/day)'
-                              : isMarathi
-                              ? 'फक्त दुपारचे जेवण (१ वेळ)'
-                              : 'Lunch only (1 meal/day)'}
-                            {' • '}
-                            {p.durationDays} {isMarathi ? 'दिवस' : 'days'}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {fieldErrors.mealType && (
+                    <span className="text-[#D94A43] text-[11px] font-bold">{fieldErrors.mealType}</span>
+                  )}
                 </div>
-              )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    {
+                      id: 'ONE_TIME',
+                      titleEn: 'One Time',
+                      titleMr: 'One Time (१ वेळ जेवण)',
+                      subEn: '1 meal daily • ₹1,800/month',
+                      subMr: 'दररोज १ वेळ जेवण • ₹१,८००/महिना',
+                      matchPlan: (p) =>
+                        p.code === 'M-LUNCH-ONLY' ||
+                        (Array.isArray(p.includedMeals) && p.includedMeals.length === 1),
+                    },
+                    {
+                      id: 'TWO_TIMES',
+                      titleEn: 'Two Times',
+                      titleMr: 'Two Times (२ वेळा जेवण)',
+                      subEn: '2 meals daily • ₹3,500/month',
+                      subMr: 'दुपार + रात्र जेवण • ₹३,५००/महिना',
+                      matchPlan: (p) =>
+                        p.code === 'M-FULL-2MEAL' ||
+                        (Array.isArray(p.includedMeals) && p.includedMeals.length === 2),
+                    },
+                  ].map((option) => {
+                    const active = formData.mealType === option.id;
+                    const matchedPlan = plans.find(option.matchPlan);
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            mealType: option.id,
+                            planId: matchedPlan ? matchedPlan.id : prev.planId,
+                          }));
+                          validateField('mealType', option.id);
+                        }}
+                        className={`min-w-0 max-w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer min-h-[56px] ${
+                          active
+                            ? 'bg-[#FAF6ED] border-[#205D48] ring-2 ring-[#205D48]/25'
+                            : 'bg-white border-[#EAE3D2] hover:border-[#205D48]/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold text-[#24352D]">
+                            {isMarathi ? option.titleMr : option.titleEn}
+                          </span>
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              active ? 'border-[#205D48] bg-[#205D48]' : 'border-stone-300'
+                            }`}
+                          >
+                            {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-semibold text-[#758179] mt-1">
+                          {isMarathi ? option.subMr : option.subEn}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {/* SECTION 3: PLAN SUMMARY & DIRECT PAYMENT */}
               {selectedPlan && (

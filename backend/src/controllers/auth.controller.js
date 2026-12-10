@@ -234,10 +234,14 @@ export const login = async (req, res, next) => {
 export const registerCustomer = async (req, res, next) => {
   try {
     const {
+      registrationMode,
       name,
       phone,
       email,
       password,
+      age,
+      gender,
+      mealType,
       address,
       emergencyContact,
       planId,
@@ -245,9 +249,66 @@ export const registerCustomer = async (req, res, next) => {
       phoneVerified = false,
     } = req.body;
 
-    // 1. Full name validation (required, trimmed, min 2 characters)
-    if (!name || typeof name !== 'string' || name.trim().length < 2) {
-      return errorResponse(res, 'कृपया आपले पूर्ण नाव प्रविष्ट करा (किमान २ अक्षरे). (Full name is required, minimum 2 characters.)', 400);
+    const isStudentSignup =
+      registrationMode === 'STUDENT' ||
+      age !== undefined ||
+      gender !== undefined ||
+      mealType !== undefined;
+
+    let validatedAge = null;
+    let normalizedGender = null;
+    let normalizedMealType = null;
+
+    if (isStudentSignup) {
+      const parsedAge = Number(age);
+      if (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 99) {
+        return errorResponse(
+          res,
+          'कृपया वैध वय प्रविष्ट करा (१० ते ९९ वर्षे). (Please enter a valid age between 10 and 99.)',
+          400
+        );
+      }
+      validatedAge = parsedAge;
+
+      const rawGender = String(gender || '').trim().toUpperCase();
+      if (!['MALE', 'FEMALE'].includes(rawGender)) {
+        return errorResponse(
+          res,
+          'कृपया लिंग निवडा: Male किंवा Female. (Please select Gender: Male or Female.)',
+          400
+        );
+      }
+      normalizedGender = rawGender;
+
+      const rawMealType = String(mealType || '').trim().toUpperCase();
+      if (['ONE_TIME', 'ONE TIME', '1_TIME', '1'].includes(rawMealType)) {
+        normalizedMealType = 'ONE_TIME';
+      } else if (['TWO_TIMES', 'TWO TIMES', '2_TIMES', '2'].includes(rawMealType)) {
+        normalizedMealType = 'TWO_TIMES';
+      } else {
+        return errorResponse(
+          res,
+          'कृपया जेवणाचा प्रकार निवडा: One Time किंवा Two Times. (Meal Type must be One Time or Two Times.)',
+          400
+        );
+      }
+
+      if (!password || typeof password !== 'string' || !password.trim()) {
+        return errorResponse(
+          res,
+          'पासवर्ड आवश्यक आहे (किमान ६ अक्षरे). (Password is required.)',
+          400
+        );
+      }
+    } else {
+      // Legacy API caller validation: full name required (trimmed, min 2 characters)
+      if (!name || typeof name !== 'string' || name.trim().length < 2) {
+        return errorResponse(
+          res,
+          'कृपया आपले पूर्ण नाव प्रविष्ट करा (किमान २ अक्षरे). (Full name is required, minimum 2 characters.)',
+          400
+        );
+      }
     }
 
     // 2. Mobile number validation & normalization (10-digit Indian mobile starting with 6-9)
@@ -333,16 +394,25 @@ export const registerCustomer = async (req, res, next) => {
           },
         });
 
+        const studentProfileNotes = isStudentSignup
+          ? `Age: ${validatedAge} | Gender: ${normalizedGender === 'MALE' ? 'Male' : 'Female'} | Meal Type: ${normalizedMealType === 'ONE_TIME' ? 'One Time' : 'Two Times'}`
+          : null;
+        const resolvedCustomerName =
+          name && typeof name === 'string' && name.trim().length >= 2
+            ? name.trim()
+            : `Student ${cleanPhone.slice(-4)}`;
+
         // Always set initial status to PENDING_APPROVAL per business workflow
         const customer = await tx.customer.create({
           data: {
             userId: user.id,
             customerCode,
-            name: name.trim(),
+            name: resolvedCustomerName,
             phone: cleanPhone,
             email: cleanEmail,
             address: address ? String(address).trim() : null,
             emergencyContact: emergencyContact ? String(emergencyContact).replace(/[^0-9]/g, '').slice(-10) : null,
+            notes: studentProfileNotes,
             status: 'PENDING_APPROVAL',
             mustChangePassword,
             firebaseUid: null,
@@ -351,26 +421,33 @@ export const registerCustomer = async (req, res, next) => {
           },
         });
 
-        // Optional initial subscription plan selection
+        // Initial subscription plan selection (explicit planId or mapped from student mealType)
         let initialSubscription = null;
+        let resolvedPlan = null;
         if (planId) {
-          const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
-          if (plan) {
-            const startDate = new Date();
-            const endDate = new Date();
-            endDate.setDate(endDate.getDate() + plan.durationDays);
+          resolvedPlan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
+        } else if (normalizedMealType) {
+          const targetCode = normalizedMealType === 'ONE_TIME' ? 'M-LUNCH-ONLY' : 'M-FULL-2MEAL';
+          resolvedPlan = await tx.subscriptionPlan.findFirst({
+            where: { code: targetCode, isActive: true },
+          });
+        }
 
-            initialSubscription = await tx.subscription.create({
-              data: {
-                customerId: customer.id,
-                planId: plan.id,
-                startDate,
-                endDate,
-                amount: plan.price,
-                status: 'PENDING',
-              },
-            });
-          }
+        if (resolvedPlan) {
+          const startDate = new Date();
+          const endDate = new Date();
+          endDate.setDate(endDate.getDate() + resolvedPlan.durationDays);
+
+          initialSubscription = await tx.subscription.create({
+            data: {
+              customerId: customer.id,
+              planId: resolvedPlan.id,
+              startDate,
+              endDate,
+              amount: resolvedPlan.price,
+              status: 'PENDING',
+            },
+          });
         }
 
         return { user, customer, customerCode, initialSubscription };

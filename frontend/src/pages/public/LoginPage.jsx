@@ -296,7 +296,7 @@ export const LoginPage = () => {
               }`}
             >
               <UserCheck className="w-3.5 h-3.5" />
-              <span>{isMarathi ? 'ग्राहक लॉगिन' : 'Customer'}</span>
+              <span>{isMarathi ? 'विद्यार्थी / ग्राहक' : 'Student / Customer'}</span>
             </button>
 
             <button
@@ -397,7 +397,7 @@ export const LoginPage = () => {
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold text-stone-700 dark:text-stone-300 font-marathi">
                   {roleTab === 'CUSTOMER'
-                    ? (isMarathi ? 'पिन किंवा पासवर्ड' : 'PIN or Password')
+                    ? (isMarathi ? 'पासवर्ड' : 'Password')
                     : (isMarathi ? 'पासवर्ड' : 'Password')}
                 </label>
                 
