@@ -12,7 +12,9 @@ service firebase.storage {
     }
 
     function isCustomerOwner(customerId) {
-      return isAuthenticated() && request.auth.token.customerId == customerId;
+      return isAuthenticated() &&
+        'customerId' in request.auth.token &&
+        request.auth.token.customerId == customerId;
     }
 
     function isValidImageUpload() {
