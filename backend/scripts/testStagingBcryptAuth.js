@@ -31,8 +31,9 @@ const isEmulator = args.includes('--emulator') || !getArgValue('--staging-projec
 const stagingProjectId = getArgValue('--staging-project') || 'demo-messmate-local';
 const webApiKey = getArgValue('--api-key') || process.env.FIREBASE_WEB_API_KEY || 'fake-api-key';
 
-if (!isEmulator && /prod/i.test(stagingProjectId)) {
-  throw new Error('SAFETY ABORT: Refusing to run testStagingBcryptAuth against a project matching "prod".');
+const PRODUCTION_PROJECT_BLOCKLIST = new Set(['baramati-messwala', '303461128503']);
+if (!isEmulator && (/prod/i.test(stagingProjectId) || PRODUCTION_PROJECT_BLOCKLIST.has(stagingProjectId.toLowerCase()))) {
+  throw new Error(`SAFETY ABORT: Refusing to run testStagingBcryptAuth against protected/production project "${stagingProjectId}".`);
 }
 
 const syntheticUid = crypto.randomUUID();

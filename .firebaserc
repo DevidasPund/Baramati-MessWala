@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-messmate-local"
+    "default": "demo-messmate-local",
+    "staging": "messmate-staging"
   }
 }
