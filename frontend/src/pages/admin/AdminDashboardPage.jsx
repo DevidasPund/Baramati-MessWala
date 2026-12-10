@@ -14,6 +14,10 @@ import {
   Phone,
   ArrowUpRight,
   RefreshCw,
+  QrCode,
+  UserPlus,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -264,6 +268,10 @@ export const AdminDashboardPage = () => {
   }, [kpis, paymentsList]);
 
   const totalPendingAmount = Number(kpis?.pendingPayments || 0);
+  const pendingVerificationsCount = paymentsList.filter((p) => p.status === 'PENDING').length;
+  const pendingApprovalsCount = Number(alerts?.pendingApprovals || 0);
+  const totalRevenuePool = monthlyRevenue + totalPendingAmount;
+  const collectionPercent = totalRevenuePool > 0 ? Math.min(100, Math.round((monthlyRevenue / totalRevenuePool) * 100)) : 100;
 
   // Filtered Customer List
   const filteredCustomers = useMemo(() => {
@@ -429,40 +437,155 @@ export const AdminDashboardPage = () => {
 
   return (
     <PullToRefresh onRefresh={() => loadDashboardData(true)} refreshing={refreshing}>
-      <div className="space-y-3.5 sm:space-y-5 pb-20 lg:pb-8">
+      <div className="space-y-4 sm:space-y-6 pb-24 lg:pb-8">
         <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
 
-        {/* Compact Single-Row Greeting · Last Updated · Icon Refresh */}
-        <div className="flex items-center justify-between gap-2 min-h-[44px]">
-          <p className="text-xs sm:text-sm font-bold text-[#24352D] truncate">
-            <span>
-              {isMarathi
-                ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}!`
-                : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}!`}
-            </span>
-            <span className="text-[#758179] font-medium">
-              {' · '}
-              {t('common.lastUpdated', {
-                time: formatLastUpdatedIST(lastUpdated, isMarathi ? 'mr' : 'en'),
-              })}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => loadDashboardData(true)}
-            disabled={refreshing}
-            aria-label="Refresh dashboard"
-            title={t('common.refresh')}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-white border border-stone-200/90 hover:border-[#205D48]/40 text-[#205D48] flex items-center justify-center shrink-0 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        {/* 1. Friendly Hero Header with Clear Actions */}
+        <section className="rounded-3xl bg-gradient-to-br from-[#123F30] via-[#1B523F] to-[#205D48] text-white p-4 sm:p-6 shadow-md border border-[#205D48]/30">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#FFC94A] text-[11px] font-bold">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isMarathi ? 'बारामती मेसवाला • दैनंदिन आढावा' : 'Baramati MessWala • Daily Overview'}</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                {isMarathi
+                  ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}!`
+                  : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}!`}
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-100/85">
+                {isMarathi
+                  ? 'आजची जेवणे, पेमेंट आणि ग्राहकांची माहिती एकाच ठिकाणी पहा.'
+                  : "Track today's meals, payments, and customers in one simple place."}
+                {' · '}
+                {t('common.lastUpdated', {
+                  time: formatLastUpdatedIST(lastUpdated, isMarathi ? 'mr' : 'en'),
+                })}
+              </p>
+            </div>
 
-        {/* 1. Compact 2x2 Mobile / 4-col Desktop Tappable KPI Tiles */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                to="/admin/qr-scanner"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FFC94A] hover:bg-[#f7be34] text-[#123F30] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>{isMarathi ? 'QR स्कॅन करा' : 'Scan QR'}</span>
+              </Link>
+              <Link
+                to="/admin/customers"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>{isMarathi ? 'ग्राहक' : 'Customers'}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => loadDashboardData(true)}
+                disabled={refreshing}
+                aria-label="Refresh dashboard"
+                title={t('common.refresh')}
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Quick Actions Strip — Clear One-Tap Navigation */}
+        <section aria-label="Quick actions" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <Link
+            to="/admin/qr-scanner"
+            className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group"
+          >
+            <span className="w-10 h-10 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center shrink-0 group-hover:bg-[#205D48] group-hover:text-white transition-colors">
+              <QrCode className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+                {isMarathi ? 'हजेरी स्कॅन' : 'Scan Attendance'}
+              </p>
+              <p className="text-[11px] text-[#758179] truncate">
+                {isMarathi ? 'दुपार / रात्र जेवण' : 'Lunch / Dinner'}
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/admin/payment-management"
+            className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group relative"
+          >
+            <span className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+              <CreditCard className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+                {isMarathi ? 'पेमेंट तपासा' : 'Verify Payments'}
+              </p>
+              <p className="text-[11px] text-[#758179] truncate">
+                {pendingVerificationsCount > 0
+                  ? isMarathi
+                    ? `${pendingVerificationsCount} प्रलंबित`
+                    : `${pendingVerificationsCount} pending`
+                  : isMarathi
+                  ? 'सर्व तपासलेले'
+                  : 'All caught up'}
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/admin/customer-verification"
+            className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group"
+          >
+            <span className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[#205D48] flex items-center justify-center shrink-0 group-hover:bg-[#205D48] group-hover:text-white transition-colors">
+              <ShieldCheck className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+                {isMarathi ? 'ग्राहक मंजुरी' : 'Approve Users'}
+              </p>
+              <p className="text-[11px] text-[#758179] truncate">
+                {pendingApprovalsCount > 0
+                  ? isMarathi
+                    ? `${pendingApprovalsCount} नवीन अर्ज`
+                    : `${pendingApprovalsCount} waiting`
+                  : isMarathi
+                  ? 'कोणताही अर्ज नाही'
+                  : 'None waiting'}
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/admin/menu"
+            className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group"
+          >
+            <span className="w-10 h-10 rounded-xl bg-[#FAF6ED] text-[#9A630E] border border-[#EAE3D2] flex items-center justify-center shrink-0 group-hover:bg-[#E8A33A] group-hover:text-white transition-colors">
+              <UtensilsCrossed className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+                {isMarathi ? 'आजचा मेनू' : "Today's Menu"}
+              </p>
+              <p className="text-[11px] text-[#758179] truncate">
+                {expectedToday !== null
+                  ? isMarathi
+                    ? `अपेक्षित: ${expectedToday} जेवणे`
+                    : `Target: ${expectedToday} meals`
+                  : isMarathi
+                  ? 'मेनू अपडेट करा'
+                  : 'Update daily items'}
+              </p>
+            </div>
+          </Link>
+        </section>
+
+        {/* 3. Key Business Metrics (2x2 Mobile / 4-col Desktop) */}
         <section
           aria-label="Key business metrics"
-          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
+          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3.5"
         >
           {kpiCards.map((card) => {
             const Icon = card.icon;
@@ -471,33 +594,33 @@ export const AdminDashboardPage = () => {
                 key={card.label}
                 to={card.to}
                 aria-label={`${card.label}: ${card.value}`}
-                className="rounded-2xl bg-white border border-stone-200/80 p-3 sm:p-4 min-h-[92px] shadow-xs hover:border-[#205D48]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#205D48] transition-colors flex flex-col justify-between gap-1.5 group"
+                className="rounded-2xl bg-white border border-stone-200/80 p-3.5 sm:p-4 min-h-[104px] shadow-xs hover:border-[#205D48]/60 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#205D48] transition-all flex flex-col justify-between gap-2 group"
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="text-[11px] sm:text-xs font-bold text-[#758179] leading-tight line-clamp-1">
                     {card.label}
                   </span>
                   <span
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${card.tone}`}
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${card.tone}`}
                   >
-                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <Icon className="w-4 h-4" />
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight leading-none">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-[#24352D] tracking-tight leading-none">
                     {card.value}
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-[#205D48] shrink-0 transition-colors" />
+                  <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#205D48] shrink-0 transition-colors" />
                 </div>
                 {(card.context || card.subContext) && (
                   <div className="space-y-0.5 pt-0.5">
                     {card.context && (
-                      <p className={`text-[10px] sm:text-[11px] font-bold leading-tight truncate ${card.contextTone}`}>
+                      <p className={`text-[11px] font-bold leading-tight truncate ${card.contextTone}`}>
                         {card.context}
                       </p>
                     )}
                     {card.subContext && (
-                      <p className="text-[10px] font-medium text-[#758179] leading-tight truncate">
+                      <p className="text-[11px] font-medium text-[#758179] leading-tight truncate">
                         {card.subContext}
                       </p>
                     )}
@@ -508,7 +631,7 @@ export const AdminDashboardPage = () => {
           })}
         </section>
 
-        {/* 2. "आज काय करायचे" (Top 3 Urgent Prioritized Actions) + Single Revenue Card */}
+        {/* 4. "आज काय करायचे" (Priority Actions) + Monthly Collection Card */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Today's Priorities (2 cols on desktop) */}
           <section className="lg:col-span-2 rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-3">
@@ -566,12 +689,12 @@ export const AdminDashboardPage = () => {
             )}
           </section>
 
-          {/* Single Compact Revenue Card */}
+          {/* Monthly Cashflow Summary Card with Progress Bar */}
           <section className="rounded-2xl bg-gradient-to-br from-[#205D48] to-[#123F30] text-white p-5 shadow-md flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-extrabold text-[#FAF6ED]">{t('admin.revenue.title')}</span>
               <Link
-                to="/admin/payment-management"
+                to="/admin/reports"
                 className="text-xs font-bold text-[#FFC94A] hover:underline inline-flex items-center gap-1"
               >
                 <span>{t('admin.revenue.viewDetails')}</span>
@@ -596,6 +719,19 @@ export const AdminDashboardPage = () => {
                 <p className="text-2xl font-extrabold text-[#FFC94A] mt-0.5">
                   {formatCurrencyIN(totalPendingAmount)}
                 </p>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] font-bold text-emerald-100/90">
+                  <span>{isMarathi ? 'वसुली प्रमाण' : 'Collection Rate'}</span>
+                  <span>{collectionPercent}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#FFC94A] transition-all duration-500"
+                    style={{ width: `${collectionPercent}%` }}
+                  />
+                </div>
               </div>
             </div>
           </section>
@@ -653,61 +789,77 @@ export const AdminDashboardPage = () => {
             <div className="divide-y divide-stone-100">
               {filteredCustomers.map((cust) => {
                 const due = balanceByCustomerId.get(cust.id) || Number(cust.pendingAmount || 0);
+                const initials = (cust.name || 'C')
+                  .split(' ')
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join('')
+                  .toUpperCase();
                 return (
                   <div
                     key={cust.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          to={`/admin/customers/${cust.id}`}
-                          className="text-sm font-extrabold text-[#24352D] hover:text-[#205D48] truncate"
-                        >
-                          {cust.name}
-                        </Link>
-                        <span className="px-2 py-0.5 rounded-lg bg-[#F4F6F1] text-[#205D48] text-[11px] font-mono font-bold">
-                          {cust.customerCode}
-                        </span>
-                        {expiringCustomerIds.has(cust.id) && (
-                          <span className="px-2 py-0.5 rounded-lg bg-[#E8A33A]/15 text-[#9A630E] text-[10px] font-bold">
-                            {t('admin.customers.filterExpiring')}
-                          </span>
-                        )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-[#F0F6F2] text-[#205D48] font-extrabold text-xs flex items-center justify-center shrink-0 border border-[#CCE6D8]">
+                        {initials}
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#758179]">
-                        {cust.phone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="w-3 h-3" />
-                            {cust.phone}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/admin/customers/${cust.id}`}
+                            className="text-sm font-extrabold text-[#24352D] hover:text-[#205D48] truncate"
+                          >
+                            {cust.name}
+                          </Link>
+                          <span className="px-2 py-0.5 rounded-lg bg-[#F4F6F1] text-[#205D48] text-[11px] font-mono font-bold">
+                            {cust.customerCode}
                           </span>
-                        )}
-                        <span
-                          className={`font-bold ${
-                            due > 0 ? 'text-[#D94A43]' : 'text-[#21865B]'
-                          }`}
-                        >
-                          {due > 0
-                            ? `${t('admin.customers.filterOverdue')}: ${formatCurrencyIN(due)}`
-                            : isMarathi
-                            ? 'बाकी नाही'
-                            : 'Paid'}
-                        </span>
+                          {expiringCustomerIds.has(cust.id) && (
+                            <span className="px-2 py-0.5 rounded-lg bg-[#E8A33A]/15 text-[#9A630E] text-[10px] font-bold">
+                              {t('admin.customers.filterExpiring')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#758179]">
+                          {cust.phone && (
+                            <a
+                              href={`tel:${cust.phone}`}
+                              className="inline-flex items-center gap-1 hover:text-[#205D48]"
+                            >
+                              <Phone className="w-3 h-3" />
+                              {cust.phone}
+                            </a>
+                          )}
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                              due > 0
+                                ? 'bg-[#D94A43]/10 text-[#D94A43]'
+                                : 'bg-emerald-50 text-[#21865B]'
+                            }`}
+                          >
+                            {due > 0
+                              ? `${t('admin.customers.filterOverdue')}: ${formatCurrencyIN(due)}`
+                              : isMarathi
+                              ? 'बाकी नाही ✓'
+                              : 'Paid ✓'}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 pl-13 sm:pl-0">
                       <button
                         type="button"
                         onClick={() => handleOpenPaymentModal(cust)}
-                        className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#205D48]/25 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>{t('admin.customers.recordPayment')}</span>
                       </button>
                       <Link
                         to={`/admin/customers/${cust.id}`}
-                        className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F4F6F1] hover:bg-stone-200/70 text-[#24352D] text-xs font-bold inline-flex items-center gap-1"
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#F4F6F1] hover:bg-stone-200/70 text-[#24352D] text-xs font-bold inline-flex items-center gap-1"
                       >
                         <span>{t('common.details')}</span>
                       </Link>
