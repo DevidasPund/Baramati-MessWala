@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { signOut } from 'firebase/auth';
 import api from '../services/api';
+import { auth, isFirebaseClientConfigured } from '../config/firebase';
 
 const AuthContext = createContext(null);
 
@@ -45,6 +47,11 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('messmate_token');
     localStorage.removeItem('messmate_user');
     localStorage.removeItem('messmate_cached_customer_qr');
+    if (isFirebaseClientConfigured && auth) {
+      signOut(auth).catch((err) => {
+        console.warn('[Firebase Auth] Defensive signOut error:', err?.message || err);
+      });
+    }
   };
 
   const updateUser = (updatedData) => {
