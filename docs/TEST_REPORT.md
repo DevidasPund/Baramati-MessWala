@@ -5,27 +5,18 @@
 
 ---
 
-## 1. Automated Backend & Integration Suites — **PASSED**
-- **`cd backend && npm test`:** **160/160 tests passed** across `15` suites (`fail: 0`, `cancelled: 0`, `skipped: 0`):
-  - `billingMath.test.js` (integer-paise billing, leave rebates, advance credit, IST timezone)
-  - `customerDashboard.test.js`, `customerIsolation.test.js`, `customerIsolationHttp.test.js`
-  - `passwordRecovery.test.js`, `loginFlow.test.js`, `dummyCustomerAuth.test.js`
-  - `registrationAndAuthQA.test.js` (22 staging QA scenarios)
-  - `securityHardening.test.js` (storage auth, header-only JWT, CORS allowlist, magic-byte validation)
-  - `customerApprovalPayment.test.js`, `qrAttendance.test.js`, `whatsappSafety.test.js`
-  - `adminDashboardAndReports.test.js` (12 reports + CSV/Excel/PDF exports)
-  - `subscriptionPlans.test.js` (strictly ₹1,800 & ₹3,500 canonical plans)
-- **`node --test tests/studentRegistration.test.js`:** **3/3 tests passed** (5 compulsory fields, gender/mealType validation, duplicate `409`, mobile+password login `200`).
+## 1. Status Matrix (`READY` / `PENDING` / `BLOCKED` / `NOT TESTED`)
 
-## 2. Frontend Build & Browser UI QA — **PASSED**
-- **`cd frontend && npm run build`:** **PASSED** (`2366` modules transformed, clean bundle, zero leaked secrets in `dist/assets/*.js`).
-- **Browser UI QA (`http://localhost:5173/register` & `/login` at `1280x800` & `390x844`):** **PASSED** (5-field student registration, validation errors, Show/Hide password toggle, duplicate mobile `409` banner, zero horizontal overflow, zero console errors).
-
-## 3. Firebase Emulator Security Rules — **PASSED**
-- **`test_emulator_rules.mjs` (Firestore + Storage Emulators):** **36/36 security tests passed** (`Customer`, `Staff`, `Admin`, `Unauthenticated`).
-- **`testStagingBcryptAuth.js --emulator` (Auth Emulator):** **PASSED** (`BCRYPT` import contract, UUID & Custom Claims preservation).
-
-## 4. Pending / Blocked / Not Tested Items
-- **Live Production Website & Render API Smoke Tests:** **PENDING** (awaiting explicit deployment approval).
-- **Android APK Build & Physical Device Testing:** **BLOCKED** locally (Android SDK / `sdkmanager` / `adb` / `gradle` are not installed on this build machine).
-- **Live Firebase Cloud Messaging (FCM) Physical Device Push Test:** **NOT TESTED** (pending Android SDK & physical device).
+| Area | Status | Evidence & Notes |
+| :--- | :--- | :--- |
+| **Backend Automated Suites (`npm test`)** | **READY** | **160/160 passed** across `15` suites (`fail: 0`, `cancelled: 0`, `skipped: 0`). |
+| **Student Registration & Mobile Login (`studentRegistration.test.js`)** | **READY** | **3/3 passed** (5 compulsory fields, Male/Female & One Time/Two Times validation, duplicate `409`, mobile+password login `200`). |
+| **Frontend Production Build (`vite build`)** | **READY** | **PASSED** (`2376` modules transformed, zero leaked secrets in `dist/assets/*.js`). |
+| **Browser UI QA (`/register` & `/login` desktop + mobile)** | **READY** | **PASSED** at `1280x800` and `390x844` (zero horizontal overflow, zero console errors). |
+| **Firebase Emulator Security Rules (`firestore` + `storage`)** | **READY** | **36/36 passed** (`Customer`, `Staff`, `Admin`, `Unauthenticated`). |
+| **Firebase Auth Emulator (`BCRYPT` import contract)** | **READY (Emulator)** | `testStagingBcryptAuth.js --emulator` passed (`UUID` + `Custom Claims` preserved). Live `signInWithPassword` `BCRYPT` **PENDING** staging project credentials. |
+| **Isolated DB Backup Restoration (`pg_restore`)** | **READY** | Verified restore of `local_messmate_staging_20261206_121331.dump` into `messmate_restore_verify` (`20` FKs, `48` unique constraints, `79` indexes, `22` `Decimal(10,2)` cols). |
+| **Capacitor Android Project Scaffolding (`frontend/android/`)** | **READY** | Installed `@capacitor/*`, configured `in.baramatimesswala.messmate`, `AndroidManifest.xml` hardened (`CAMERA`, `POST_NOTIFICATIONS`, `ACCESS_NETWORK_STATE`, `usesCleartextTraffic="false"`), icons/splashes synced. |
+| **Android Debug & Signed Release APK Build** | **BLOCKED** | Android Studio, Android SDK (`ANDROID_HOME`), `adb`, and Gradle wrapper cache (`gradle-9.8.2-all`) are not installed on this Windows machine (Java Temurin `25.0.4.1` is present). |
+| **Android Device Tests (12-item Mobile Suite + FCM Push)** | **NOT TESTED** | Pending Android SDK installation, Debug APK build, `google-services.json`, and physical Android device / emulator. |
+| **Live Production Deployment (Render + Firebase Hosting)** | **PENDING** | Awaiting explicit owner approval for GitHub push, Render deploy, and Firebase Hosting deploy. |
