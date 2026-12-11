@@ -9,6 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/network": "^9.0.2",
+    "@capacitor/push-notifications": "^9.0.2",
     "@hookform/resolvers": "^3.10.0",
     "axios": "^1.8.1",
     "canvas-confetti": "^1.9.4",
