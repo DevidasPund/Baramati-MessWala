@@ -54,3 +54,13 @@ backend/backups/
 *.tar.gz
 exports/
 functions/backend/
+
+# Android / Capacitor build artifacts & signing keys
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+*.jks
+*.keystore
+keystore.properties
+google-services.json

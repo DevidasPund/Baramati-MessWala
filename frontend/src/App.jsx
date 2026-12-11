@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { initNativeMobileBridge } from './utils/nativeApp';
 
 // Layouts & Guards (Eager for instant shell paint)
 import { Navbar } from './components/public/Navbar';
@@ -81,6 +82,10 @@ const PublicLayout = ({ children }) => (
 );
 
 function App() {
+  useEffect(() => {
+    initNativeMobileBridge();
+  }, []);
+
   return (
     <>
       <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
