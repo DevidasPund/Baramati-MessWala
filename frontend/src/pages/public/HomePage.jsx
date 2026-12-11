@@ -880,13 +880,16 @@ export const HomePage = () => {
                         className="min-h-[48px] px-5 py-3 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
                       >
                         <Download className="w-4 h-4 text-[#FFC94A]" />
-                        <span>Download Android App</span>
+                        <span>Download MessMate App</span>
                       </a>
                     ) : (
-                      <span className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold inline-flex items-center gap-2">
+                      <Link
+                        to="/download"
+                        className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold inline-flex items-center gap-2 transition-colors"
+                      >
                         <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                        <span>Android APK release build pending verification</span>
-                      </span>
+                        <span>Download MessMate App (APK Required First)</span>
+                      </Link>
                     )}
                   </div>
 
