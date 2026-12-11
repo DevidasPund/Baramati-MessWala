@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MessMate</string>
-    <string name="title_activity_main">MessMate</string>
+    <string name="app_name">MessMate – Baramati Messwala</string>
+    <string name="title_activity_main">MessMate – Baramati Messwala</string>
     <string name="package_name">in.baramatimesswala.messmate</string>
     <string name="custom_url_scheme">in.baramatimesswala.messmate</string>
 </resources>

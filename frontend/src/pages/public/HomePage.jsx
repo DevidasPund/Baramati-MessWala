@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Utensils, CheckCircle2, QrCode, ShieldCheck,
   ArrowRight, ChefHat, Calendar, PhoneCall,
   Instagram, LogIn, Clock, Sparkles, Heart,
   Leaf, Star, MapPin, Receipt, CreditCard,
-  UserCheck, AlertCircle, Phone, MessageSquare
+  UserCheck, AlertCircle, Phone, MessageSquare,
+  Smartphone, Download
 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
@@ -840,6 +842,92 @@ export const HomePage = () => {
             </div>
 
           </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          DOWNLOAD MESSMATE ANDROID APP SECTION
+          ======================================================== */}
+      <section id="download-app" className="relative z-10 px-4 sm:px-6 py-12 bg-[#FAF6ED]">
+        <div className="max-w-5xl mx-auto rounded-3xl bg-white border border-[#EAE3D2] shadow-md p-6 sm:p-8">
+          {(() => {
+            const apkUrl = (import.meta.env.VITE_APK_DOWNLOAD_URL || '').trim();
+            const isVerifiedHttpsUrl = apkUrl.startsWith('https://');
+            const apkVersion = (import.meta.env.VITE_APK_VERSION || '1.0').trim();
+            const apkSize = (import.meta.env.VITE_APK_SIZE || '').trim();
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                <div className="md:col-span-2 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F6F2] text-[#205D48] text-xs font-extrabold border border-[#CCE6D8]">
+                    <Smartphone className="w-4 h-4" />
+                    <span>Android App • v{apkVersion}{apkSize ? ` • ${apkSize}` : ''}</span>
+                  </div>
+
+                  <h2 className="text-2xl sm:text-3xl font-black text-[#123F30] tracking-tight">
+                    Download MessMate Android App
+                  </h2>
+
+                  <p className="text-sm text-stone-600 leading-relaxed">
+                    Manage your meals, attendance, subscriptions and payments conveniently using the MessMate mobile application.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {isVerifiedHttpsUrl ? (
+                      <a
+                        href={apkUrl}
+                        download
+                        className="min-h-[48px] px-5 py-3 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
+                      >
+                        <Download className="w-4 h-4 text-[#FFC94A]" />
+                        <span>Download Android App</span>
+                      </a>
+                    ) : (
+                      <span className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold inline-flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                        <span>Android APK release build pending verification</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2] p-4 space-y-1.5 text-xs text-stone-700">
+                    <p className="font-extrabold text-[#123F30]">How to Install on Android:</p>
+                    <ol className="list-decimal list-inside space-y-1 text-stone-600">
+                      <li>Scan the download QR code or tap <strong>Download Android App</strong>.</li>
+                      <li>Open the downloaded <code className="font-mono">.apk</code> file and allow browser install permission if prompted.</li>
+                      <li>Tap <strong>Install</strong>, open MessMate, and log in with your mobile number and password.</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center justify-center rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2] p-5 text-center space-y-2.5">
+                  {isVerifiedHttpsUrl ? (
+                    <>
+                      <div className="bg-white p-3 rounded-2xl border border-[#EAE3D2] shadow-xs">
+                        <QRCodeSVG value={apkUrl} size={168} level="H" includeMargin />
+                      </div>
+                      <p className="text-xs font-extrabold text-[#123F30]">
+                        Scan to Download MessMate
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        Direct HTTPS APK Download
+                      </p>
+                    </>
+                  ) : (
+                    <div className="py-6 px-3 space-y-2">
+                      <QrCode className="w-12 h-12 text-[#205D48]/50 mx-auto" />
+                      <p className="text-xs font-bold text-[#123F30]">
+                        QR Code Ready After Signed APK Release
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        Generated automatically once the verified HTTPS APK URL is published.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 
