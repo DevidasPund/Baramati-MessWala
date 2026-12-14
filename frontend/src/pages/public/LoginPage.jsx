@@ -383,7 +383,10 @@ export const LoginPage = () => {
                       required
                       autoComplete="username"
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
+                      onChange={(e) => {
+                        setIdentifier(e.target.value);
+                        if (errorMessage) setErrorMessage('');
+                      }}
                       placeholder={isMarathi ? 'admin@baramatimesswala.com किंवा फोन' : 'Email or mobile number'}
                       className="w-full pl-10 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all"
                     />
@@ -423,7 +426,7 @@ export const LoginPage = () => {
                   placeholder={
                     roleTab === 'CUSTOMER'
                       ? (isMarathi ? 'आपला पासवर्ड किंवा पिन टाका' : 'Enter PIN or password')
-                      : (isMarathi ? 'व्यवस्थापक पासवर्ड टाका' : 'Enter admin password')
+                      : (isMarathi ? 'व्यवस्थापक / कर्मचारी पासवर्ड टाका' : 'Enter Admin / Staff password')
                   }
                   className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
                 />

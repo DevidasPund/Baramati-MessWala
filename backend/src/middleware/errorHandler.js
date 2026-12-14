@@ -45,6 +45,17 @@ export const errorHandler = (err, req, res, next) => {
     return errorResponse(res, 'Origin not permitted.', 403);
   }
 
+  // Prisma database initialization / connectivity errors (return 503 instead of generic 500)
+  const dbUnavailableCodes = new Set(['P1000', 'P1001', 'P1002', 'P1008', 'P1017', 'P2024']);
+  if (err.name === 'PrismaClientInitializationError' || dbUnavailableCodes.has(err.code)) {
+    return res.status(503).json({
+      success: false,
+      statusCode: 503,
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'डेटाबेस सेवा तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. (Database service temporarily unavailable. Please try again shortly.)',
+    });
+  }
+
   const statusCode = err.statusCode || 500;
   const isProd = process.env.NODE_ENV === 'production';
   const message = isProd && statusCode >= 500

@@ -12,9 +12,9 @@ import { normalizeIndianMobileStrict } from '../utils/phoneSanitizer.js';
 
 export const login = async (req, res, next) => {
   try {
-    const identifier = (req.body.emailOrPhone || req.body.email || req.body.phone || req.body.mobileNumber || req.body.username || '').trim();
-    const { password } = req.body;
-    if (!identifier || !password) {
+    const identifier = String(req.body?.emailOrPhone || req.body?.email || req.body?.phone || req.body?.mobileNumber || req.body?.username || '').trim();
+    const { password } = req.body || {};
+    if (!identifier || typeof password !== 'string' || !password) {
       return errorResponse(res, 'Email/Mobile number and password are required.', 400);
     }
 
@@ -116,6 +116,30 @@ export const login = async (req, res, next) => {
             where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
             include: { customer: true, staff: true },
           });
+        } else {
+          // Support Staff login via Staff Mobile Number
+          const staffRecord = await prisma.staff.findFirst({
+            where: {
+              OR: [
+                { phone: normalizedPhone },
+                { phone: `+91${normalizedPhone}` },
+                { phone: `91${normalizedPhone}` },
+                { phone: `0${normalizedPhone}` },
+                { phone: { endsWith: normalizedPhone } },
+              ],
+            },
+            include: {
+              user: {
+                include: {
+                  customer: true,
+                  staff: true,
+                },
+              },
+            },
+          });
+          if (staffRecord?.user) {
+            user = staffRecord.user;
+          }
         }
       }
     }
@@ -175,6 +199,14 @@ export const login = async (req, res, next) => {
       }
     }
 
+    if (!user.passwordHash || typeof user.passwordHash !== 'string') {
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_PASSWORD',
+        message: 'या खात्यासाठी पासवर्ड सेट केलेला नाही किंवा अवैध आहे. कृपया पासवर्ड रीसेट करा. (Invalid account credentials. Please reset your password.)',
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
@@ -193,7 +225,7 @@ export const login = async (req, res, next) => {
 
     // Calculate mustChangePassword for CUSTOMER accounts
     let mustChangePassword = false;
-    if (user.role === 'CUSTOMER' && user.customer) {
+    if (user.role === 'CUSTOMER' && user.customer && user.passwordHash) {
       const cleanPhoneDigits = (user.customer.phone || '').replace(/[^0-9]/g, '').slice(-10);
       mustChangePassword = Boolean(
         user.customer.mustChangePassword ||
@@ -224,6 +256,7 @@ export const login = async (req, res, next) => {
           ...user.customer,
           mustChangePassword,
         } : null,
+        staff: user.staff || null,
       },
     });
   } catch (error) {
@@ -519,7 +552,7 @@ export const getMe = async (req, res, next) => {
     }
 
     let mustChangePassword = false;
-    if (user.role === 'CUSTOMER' && user.customer) {
+    if (user.role === 'CUSTOMER' && user.customer && user.passwordHash) {
       const cleanPhoneDigits = (user.customer.phone || '').replace(/[^0-9]/g, '').slice(-10);
       mustChangePassword = Boolean(
         user.customer.mustChangePassword ||
