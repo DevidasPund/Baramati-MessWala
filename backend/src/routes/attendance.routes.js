@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import {
   getActiveMessQrSession,
   scanMessQrByCustomer,
@@ -8,18 +9,41 @@ import {
   getAttendanceList,
   exportAttendanceExcel,
   bulkSyncAttendance,
+  streamAttendanceEvents,
 } from '../controllers/attendance.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 
 const router = Router();
 
+// Protect QR scan endpoints from rapid brute-force / token guessing while permitting busy counter traffic
+const qrScanLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  validate: false,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'खूप जास्त QR स्कॅन विनंत्या केल्या आहेत. कृपया थोड्या सेकंदांनंतर पुन्हा प्रयत्न करा.',
+  },
+});
+
+// Unified Server-Sent Events stream for real-time attendance updates
+router.get(
+  '/stream',
+  authenticate,
+  authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF', 'CUSTOMER']),
+  streamAttendanceEvents
+);
+
 // Mess QR Dynamic Session (Method A)
 router.get('/mess-qr-session', authenticate, getActiveMessQrSession);
-router.post('/scan-mess-qr', authenticate, scanMessQrByCustomer);
-router.post('/scan/mess-qr', authenticate, scanMessQrByCustomer);
+router.post('/scan-mess-qr', authenticate, qrScanLimiter, scanMessQrByCustomer);
+router.post('/scan/mess-qr', authenticate, qrScanLimiter, scanMessQrByCustomer);
 
 // Staff Scans Customer QR (Method B) & Offline Bulk Sync
-router.post('/scan-customer-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), scanCustomerQrByStaff);
+router.post('/scan-customer-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), qrScanLimiter, scanCustomerQrByStaff);
 router.post('/bulk-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), bulkSyncAttendance);
 
 // List & Manual operations (Customers strictly scoped to own customerId inside controller)

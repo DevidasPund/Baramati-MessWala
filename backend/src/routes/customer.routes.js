@@ -6,6 +6,7 @@ import {
   updateCustomer,
   deleteCustomer,
   regenerateQrToken,
+  getMyQrPass,
   getMyDashboardStats,
   getCustomerDashboard,
   getDayDetails,
@@ -31,6 +32,7 @@ router.post('/skip', authenticate, verifyCustomerOwnership, skipMealCustomer);
 router.post('/extra', authenticate, verifyCustomerOwnership, requestExtraCustomer);
 router.post('/feedback', authenticate, verifyCustomerOwnership, submitFeedbackCustomer);
 router.get('/bills/:month', authenticate, verifyCustomerOwnership, getCustomerBillByMonth);
+router.get('/qr-pass', authenticate, verifyCustomerOwnership, getMyQrPass);
 router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getCustomers);
 router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), createCustomer);
 router.get('/:id', authenticate, verifyCustomerOwnership, getCustomerById);

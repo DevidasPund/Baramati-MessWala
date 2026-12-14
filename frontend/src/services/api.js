@@ -174,4 +174,6 @@ export const downloadProtectedFile = async (apiPath, fallbackFilename = 'downloa
   window.URL.revokeObjectURL(objectUrl);
 };
 
+export const getApiBaseUrl = () => baseURL;
+
 export default api;

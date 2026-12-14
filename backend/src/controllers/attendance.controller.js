@@ -9,6 +9,92 @@ import {
   getEndOfDayIST,
   getCurrentMealTypeIST,
 } from '../utils/timezone.js';
+import { verifyCustomerQrInput, getQrTokenDigest } from '../utils/qrToken.js';
+import { subscribeAttendanceStream, publishAttendanceEvent } from '../utils/realtimeHub.js';
+
+const toISTDateKey = (value) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type) => parts.find((entry) => entry.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
+
+// Resolve customer securely from either signed short-lived QR pass or static QR token
+const resolveCustomerFromQrInput = async (rawQrToken) => {
+  const parsed = verifyCustomerQrInput(rawQrToken);
+  if (!parsed.valid) {
+    return {
+      ok: false,
+      errorStatus: 400,
+      code: parsed.code,
+      reason: parsed.reason,
+    };
+  }
+
+  const customerInclude = {
+    user: {
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        isActive: true,
+      },
+    },
+  };
+
+  if (parsed.mode === 'signed') {
+    const customer = await prisma.customer.findUnique({
+      where: { id: parsed.customerId },
+      include: customerInclude,
+    });
+    if (!customer) {
+      return {
+        ok: false,
+        errorStatus: 404,
+        code: 'INVALID_QR',
+        reason: 'अवैध QR कोड.',
+      };
+    }
+
+    if (parsed.tokenDigest && getQrTokenDigest(customer.qrToken) !== parsed.tokenDigest) {
+      return {
+        ok: false,
+        errorStatus: 400,
+        code: 'REVOKED_QR',
+        reason: 'हा QR पास रद्द झाला आहे. कृपया नवीन रिफ्रेश केलेला QR कोड स्कॅन करा.',
+      };
+    }
+
+    return { ok: true, customer, qrMode: 'signed' };
+  }
+
+  const customer = await prisma.customer.findUnique({
+    where: { qrToken: parsed.qrToken },
+    include: customerInclude,
+  });
+
+  if (!customer) {
+    return {
+      ok: false,
+      errorStatus: 404,
+      code: 'INVALID_QR',
+      reason: 'अवैध QR कोड.',
+    };
+  }
+
+  return { ok: true, customer, qrMode: 'static' };
+};
+
+// SSE real-time stream endpoint handler (JWT authenticated, role & customer scoped)
+export const streamAttendanceEvents = (req, res) => {
+  return subscribeAttendanceStream(req, res);
+};
 
 // Helper: Determine current active meal based on IST time and business settings
 export const getCurrentMealType = async () => {
@@ -81,6 +167,7 @@ export const processAttendanceRecord = async ({
   if (customer.status === 'PENDING_APPROVAL') {
     return {
       allowed: false,
+      code: 'CUSTOMER_PENDING_APPROVAL',
       reason: 'ग्राहक खाते अद्याप मंजूर झालेले नाही. उपस्थिती नोंदवता येणार नाही.',
     };
   }
@@ -88,6 +175,7 @@ export const processAttendanceRecord = async ({
   if (customer.status === 'SUSPENDED') {
     return {
       allowed: false,
+      code: 'CUSTOMER_SUSPENDED',
       reason: 'ग्राहक खाते निलंबित आहे. उपस्थिती नोंदवता येणार नाही.',
     };
   }
@@ -95,6 +183,7 @@ export const processAttendanceRecord = async ({
   if (customer.status === 'REJECTED') {
     return {
       allowed: false,
+      code: 'CUSTOMER_REJECTED',
       reason: 'ग्राहक खाते नाकारलेले आहे. उपस्थिती नोंदवता येणार नाही.',
     };
   }
@@ -102,6 +191,7 @@ export const processAttendanceRecord = async ({
   if (customer.user && customer.user.isActive === false) {
     return {
       allowed: false,
+      code: 'CUSTOMER_INACTIVE',
       reason: 'ग्राहक खाते निष्क्रिय आहे. उपस्थिती नोंदवता येणार नाही.',
     };
   }
@@ -109,72 +199,118 @@ export const processAttendanceRecord = async ({
   if (!['APPROVED', 'ACTIVE'].includes(customer.status)) {
     return {
       allowed: false,
+      code: 'CUSTOMER_INACTIVE',
       reason: 'ग्राहक खाते मंजूर किंवा सक्रिय नाही. उपस्थिती नोंदवता येणार नाही.',
     };
   }
 
-  // 2. Verify active subscription
+  // 2. Verify active subscription & meal eligibility
   // Normalize boundary timestamps based on dateStr in Asia/Kolkata timezone
   const effectiveDateStr = dateStr || getTodayIST();
   const startOfDay = getStartOfDayIST(effectiveDateStr);
   const endOfDay = getEndOfDayIST(effectiveDateStr);
 
-  // Fetch ACTIVE subscriptions first, then compare calendar dates in IST.
-  // Avoid timestamp-boundary mismatches caused by UTC/database timezone conversions.
-  const activeSubscriptions = await prisma.subscription.findMany({
-    where: {
-      customerId: customer.id,
-      status: 'ACTIVE',
-    },
+  // Fetch all subscriptions for customer ordered newest first, then validate IST calendar boundaries
+  const allSubscriptions = await prisma.subscription.findMany({
+    where: { customerId: customer.id },
     include: { plan: true },
     orderBy: { createdAt: 'desc' },
   });
 
-  const toISTDateKey = (value) => {
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return null;
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date);
-    const part = (type) => parts.find((entry) => entry.type === type)?.value;
-    return `${part('year')}-${part('month')}-${part('day')}`;
-  };
-
-  const activeSubscription = activeSubscriptions.find((subscription) => {
+  const activeDateMatchedSubscriptions = allSubscriptions.filter((subscription) => {
+    if (subscription.status !== 'ACTIVE') return false;
     const startKey = toISTDateKey(subscription.startDate);
     const endKey = toISTDateKey(subscription.endDate);
     return startKey && endKey && startKey <= effectiveDateStr && endKey >= effectiveDateStr;
   });
 
-  if (!activeSubscription) {
-    const pendingSubscription = await prisma.subscription.findFirst({
-      where: { customerId: customer.id, status: 'PENDING' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    });
-    const hasActiveButOutOfRange = activeSubscriptions.length > 0;
+  if (activeDateMatchedSubscriptions.length === 0) {
+    const activeOutOfRange = allSubscriptions.find((s) => s.status === 'ACTIVE');
+    const pendingSub = allSubscriptions.find((s) => s.status === 'PENDING');
+    const pausedSub = allSubscriptions.find((s) => s.status === 'PAUSED');
+    const expiredSub = allSubscriptions.find((s) => s.status === 'EXPIRED');
+    const cancelledSub = allSubscriptions.find((s) => s.status === 'CANCELLED');
+
+    if (activeOutOfRange) {
+      const startKey = toISTDateKey(activeOutOfRange.startDate);
+      if (startKey && startKey > effectiveDateStr) {
+        return {
+          allowed: false,
+          code: 'SUBSCRIPTION_NOT_STARTED',
+          subscriptionStatus: 'UPCOMING',
+          reason: 'ग्राहकाचे सबस्क्रिप्शन अद्याप सुरू झालेले नाही. कृपया वैधता तारीख तपासा.',
+        };
+      }
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_EXPIRED',
+        subscriptionStatus: 'EXPIRED',
+        reason: 'ग्राहकाच्या सबस्क्रिप्शनची मुदत संपली आहे. कृपया प्लॅनचे नूतनीकरण करा.',
+      };
+    }
+
+    if (pausedSub) {
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_PAUSED',
+        subscriptionStatus: 'PAUSED',
+        reason: 'ग्राहकाचे सबस्क्रिप्शन तात्पुरते बंद (Paused) आहे. कृपया पुन्हा सुरू करा.',
+      };
+    }
+
+    if (pendingSub) {
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_PENDING',
+        subscriptionStatus: 'PENDING',
+        reason: 'ग्राहकाचे सबस्क्रिप्शन मंजुरी किंवा सक्रिय होण्याच्या प्रतीक्षेत आहे.',
+      };
+    }
+
+    if (expiredSub) {
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_EXPIRED',
+        subscriptionStatus: 'EXPIRED',
+        reason: 'ग्राहकाच्या सबस्क्रिप्शनची मुदत संपली आहे. कृपया प्लॅनचे नूतनीकरण करा.',
+      };
+    }
+
+    if (cancelledSub) {
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_CANCELLED',
+        subscriptionStatus: 'CANCELLED',
+        reason: 'ग्राहकाचे सबस्क्रिप्शन रद्द केलेले आहे.',
+      };
+    }
 
     return {
       allowed: false,
-      reason: pendingSubscription
-        ? 'ग्राहकाचे सबस्क्रिप्शन मंजुरी किंवा सक्रिय होण्याच्या प्रतीक्षेत आहे.'
-        : hasActiveButOutOfRange
-          ? 'ग्राहकाच्या सबस्क्रिप्शनची वैधता आजच्या तारखेला लागू नाही. कृपया वैधता तपासा.'
-          : 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
+      code: 'SUBSCRIPTION_NOT_FOUND',
+      subscriptionStatus: 'NONE',
+      reason: 'सध्या कोणतेही सक्रिय सबस्क्रिप्शन उपलब्ध नाही. कृपया प्लॅनचे नूतनीकरण करा.',
     };
   }
 
-  // 3. Verify meal is included in the subscription plan
-  if (!activeSubscription.plan.includedMeals.includes(mealType)) {
+  // Handle multiple active subscriptions gracefully by selecting the one covering mealType
+  const eligibleSubscription = activeDateMatchedSubscriptions.find(
+    (subscription) => Array.isArray(subscription.plan?.includedMeals) && subscription.plan.includedMeals.includes(mealType)
+  );
+
+  // 3. Verify meal is included in at least one active subscription plan
+  if (!eligibleSubscription) {
+    const primaryPlanName = activeDateMatchedSubscriptions[0]?.plan?.name || 'Active Plan';
     const mealLabel = mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता';
     return {
       allowed: false,
-      reason: `आपल्या प्लॅन (${activeSubscription.plan.name}) मध्ये ${mealLabel} समाविष्ट नाही.`,
+      code: 'MEAL_NOT_INCLUDED',
+      subscriptionStatus: 'ACTIVE',
+      reason: `आपल्या प्लॅन (${primaryPlanName}) मध्ये ${mealLabel} समाविष्ट नाही.`,
     };
   }
+
+  const activeSubscription = eligibleSubscription;
 
   // 4. Verify customer has not requested a meal skip for this meal & date
   const skipRequest = await prisma.mealRequest.findFirst({
@@ -192,6 +328,7 @@ export const processAttendanceRecord = async ({
     const mealLabel = mealType === 'LUNCH' ? 'दुपारच्या' : mealType === 'DINNER' ? 'रात्रीच्या' : 'नाश्त्याच्या';
     return {
       allowed: false,
+      code: 'MEAL_SKIPPED',
       reason: `ग्राहकाने ${mealLabel} जेवणासाठी सुट्टी (Skip) नोंदवली आहे.`,
     };
   }
@@ -226,6 +363,8 @@ export const processAttendanceRecord = async ({
     if (err?.code === 'P2002') {
       return {
         allowed: false,
+        code: 'ALREADY_MARKED',
+        alreadyMarked: true,
         reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
       };
     }
@@ -270,10 +409,25 @@ export const scanMessQrByCustomer = async (req, res, next) => {
     });
 
     if (!result.allowed) {
-      return errorResponse(res, result.reason, 400);
+      return errorResponse(res, result.reason, 400, {
+        code: result.code,
+        alreadyMarked: Boolean(result.alreadyMarked),
+      });
     }
 
     await logAudit(req.user.id, 'SCAN_ATTENDANCE_METHOD_A', 'Attendance', result.attendance.id, { mealType: session.mealType }, req);
+
+    publishAttendanceEvent('ATTENDANCE_RECORDED', {
+      attendanceId: result.attendance.id,
+      customerId: customer.id,
+      customerName: customer.name,
+      customerCode: customer.customerCode,
+      mealType: session.mealType,
+      date: todayStr,
+      method: 'CUSTOMER_SCANS_MESS',
+      scanTime: result.attendance.scanTime,
+      planName: result.planName,
+    });
 
     return successResponse(res, 'ग्राहक खाते मंजूर आहे. उपस्थिती नोंदवली.', {
       attendance: result.attendance,
@@ -284,34 +438,46 @@ export const scanMessQrByCustomer = async (req, res, next) => {
   }
 };
 
-// METHOD B: Staff Scans Customer QR
+// METHOD B: Staff Scans Customer QR (or verified manual customer lookup fallback)
 export const scanCustomerQrByStaff = async (req, res, next) => {
   try {
-    const { qrToken, mealType } = req.body;
-    if (!qrToken || typeof qrToken !== 'string' || !qrToken.trim()) {
-      return errorResponse(res, 'अवैध QR कोड.', 400);
+    const { qrToken, customerId, mealType } = req.body;
+    const hasQrToken = typeof qrToken === 'string' && qrToken.trim().length > 0;
+    const hasCustomerId = typeof customerId === 'string' && customerId.trim().length > 0;
+
+    if (!hasQrToken && !hasCustomerId) {
+      return errorResponse(res, 'अवैध QR कोड.', 400, { code: 'INVALID_QR' });
     }
 
     const effectiveMealType = mealType || (await getCurrentMealType());
     if (!['BREAKFAST', 'LUNCH', 'DINNER'].includes(effectiveMealType)) {
-      return errorResponse(res, 'अवैध जेवणाचा प्रकार. (Invalid meal type.)', 400);
+      return errorResponse(res, 'अवैध जेवणाचा प्रकार. (Invalid meal type.)', 400, { code: 'INVALID_MEAL_TYPE' });
     }
-    const customer = await prisma.customer.findUnique({
-      where: { qrToken: qrToken.trim() },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-            isActive: true,
+
+    let customer = null;
+    if (hasQrToken) {
+      const resolved = await resolveCustomerFromQrInput(qrToken);
+      if (!resolved.ok) {
+        return errorResponse(res, resolved.reason, resolved.errorStatus, { code: resolved.code });
+      }
+      customer = resolved.customer;
+    } else {
+      customer = await prisma.customer.findUnique({
+        where: { id: customerId.trim() },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              role: true,
+              isActive: true,
+            },
           },
         },
-      },
-    });
-
-    if (!customer) {
-      return errorResponse(res, 'अवैध QR कोड.', 404);
+      });
+      if (!customer) {
+        return errorResponse(res, 'ग्राहक सापडला नाही.', 404, { code: 'CUSTOMER_NOT_FOUND' });
+      }
     }
 
     const staffId = req.user.staff?.id || null;
@@ -333,7 +499,14 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
     });
 
     if (!result.allowed) {
-      return errorResponse(res, result.reason, 400);
+      return errorResponse(res, result.reason, 400, {
+        code: result.code,
+        alreadyMarked: Boolean(result.alreadyMarked),
+        customer: {
+          name: customer.name,
+          code: customer.customerCode,
+        },
+      });
     }
 
     await logAudit(req.user.id, 'SCAN_ATTENDANCE_METHOD_B', 'Attendance', result.attendance.id, {
@@ -341,12 +514,26 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
       mealType: effectiveMealType,
       staffId,
       scannedByRole: req.user.role,
+      lookupMode: hasQrToken ? 'qr' : 'manual_lookup',
     }, req);
+
+    publishAttendanceEvent('ATTENDANCE_RECORDED', {
+      attendanceId: result.attendance.id,
+      customerId: customer.id,
+      customerName: customer.name,
+      customerCode: customer.customerCode,
+      mealType: effectiveMealType,
+      date: todayStr,
+      method: 'STAFF_SCANS_CUSTOMER',
+      scanTime: result.attendance.scanTime,
+      planName: result.planName,
+    });
 
     return successResponse(res, 'ग्राहक खाते मंजूर आहे. उपस्थिती नोंदवली.', {
       attendance: result.attendance,
       plan: result.planName,
       customer: {
+        id: customer.id,
         name: customer.name,
         code: customer.customerCode,
       },
@@ -399,6 +586,17 @@ export const recordManualAttendance = async (req, res, next) => {
 
     await logAudit(req.user.id, 'MANUAL_ATTENDANCE_ENTRY', 'Attendance', attendance.id, req.body, req);
 
+    publishAttendanceEvent('ATTENDANCE_RECORDED', {
+      attendanceId: attendance.id,
+      customerId,
+      customerName: customer.name,
+      customerCode: customer.customerCode,
+      mealType,
+      date,
+      method: 'MANUAL_ADMIN',
+      scanTime: attendance.scanTime,
+    });
+
     return successResponse(res, 'Attendance recorded manually', { attendance }, 201);
   } catch (error) {
     next(error);
@@ -428,6 +626,15 @@ export const deleteAttendance = async (req, res, next) => {
       date: record.date,
       reason: reason || 'Admin correction',
     }, req);
+
+    publishAttendanceEvent('ATTENDANCE_DELETED', {
+      attendanceId: id,
+      customerId: record.customerId,
+      customerName: record.customer.name,
+      customerCode: record.customer.customerCode,
+      mealType: record.mealType,
+      date: record.date,
+    });
 
     return successResponse(res, 'Attendance record deleted / corrected successfully');
   } catch (error) {
@@ -565,17 +772,12 @@ export const bulkSyncAttendance = async (req, res, next) => {
       const { qrToken, mealType, date, offlineId } = scan;
       if (!qrToken || typeof qrToken !== 'string') continue;
 
-      const customer = await prisma.customer.findUnique({
-        where: { qrToken: qrToken.trim() },
-        include: {
-          user: { select: { id: true, email: true, role: true, isActive: true } },
-        },
-      });
-
-      if (!customer) {
-        results.push({ offlineId, status: 'REJECTED', reason: 'अवैध QR कोड' });
+      const resolved = await resolveCustomerFromQrInput(qrToken);
+      if (!resolved.ok) {
+        results.push({ offlineId, status: 'REJECTED', code: resolved.code, reason: resolved.reason });
         continue;
       }
+      const customer = resolved.customer;
 
       const targetDate = date || getTodayIST();
       const targetMealType = mealType || (await getCurrentMealType());
@@ -591,6 +793,17 @@ export const bulkSyncAttendance = async (req, res, next) => {
 
       if (result.allowed) {
         syncedCount++;
+        publishAttendanceEvent('ATTENDANCE_RECORDED', {
+          attendanceId: result.attendance.id,
+          customerId: customer.id,
+          customerName: customer.name,
+          customerCode: customer.customerCode,
+          mealType: targetMealType,
+          date: targetDate,
+          method: 'STAFF_SCANS_CUSTOMER',
+          scanTime: result.attendance.scanTime,
+          planName: result.planName,
+        });
         results.push({
           offlineId,
           status: 'SYNCED',
@@ -602,6 +815,7 @@ export const bulkSyncAttendance = async (req, res, next) => {
         results.push({
           offlineId,
           status: 'SKIPPED',
+          code: result.code,
           reason: result.reason,
           customerName: customer.name,
         });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -17,6 +17,7 @@ import {
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 export const AttendancePage = () => {
   const [searchParams] = useSearchParams();
@@ -41,7 +42,7 @@ export const AttendancePage = () => {
   });
   const [submittingManual, setSubmittingManual] = useState(false);
 
-  const fetchAttendance = async () => {
+  const fetchAttendance = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/attendance', {
@@ -62,11 +63,21 @@ export const AttendancePage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedDate, mealType, search, page]);
 
   useEffect(() => {
     fetchAttendance();
-  }, [selectedDate, mealType, search, page]);
+  }, [fetchAttendance]);
+
+  const { isLive } = useAttendanceRealtime({
+    enabled: true,
+    onAttendanceEvent: useCallback(() => {
+      fetchAttendance();
+    }, [fetchAttendance]),
+    onReconnect: useCallback(() => {
+      fetchAttendance();
+    }, [fetchAttendance]),
+  });
 
   // Load customers for manual entry modal
   useEffect(() => {
@@ -132,8 +143,12 @@ export const AttendancePage = () => {
             <CalendarCheck className="w-6 h-6 text-[#205D48]" />
             <span>दैनिक हजेरी व्यवस्थापन (Attendance)</span>
           </h1>
-          <p className="text-xs text-slate-500 font-medium">
-            बारामती मेसवाला • रियल-टाइम QR स्कॅन व हजेरी नोंदी (डुप्लिकेट स्कॅन प्रतिबंधक)
+          <p className="text-xs text-slate-500 font-medium flex items-center gap-2 flex-wrap">
+            <span>बारामती मेसवाला • रियल-टाइम QR स्कॅन व हजेरी नोंदी (डुप्लिकेट स्कॅन प्रतिबंधक)</span>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isLive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+              {isLive ? 'थेट सिंक (Live)' : 'कनेक्ट होत आहे'}
+            </span>
           </p>
         </div>
 

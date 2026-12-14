@@ -22,6 +22,7 @@ import {
   Clock,
   Wifi,
   WifiOff,
+  Search,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
@@ -31,6 +32,7 @@ import {
   getPendingOfflineScans,
   syncOfflineQueue,
 } from '../../utils/offlineQueue';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 // Audio chime using Web Audio API (zero external assets, 100% offline reliable)
 const playChime = (type = 'success') => {
@@ -88,10 +90,62 @@ export const AdminQrScannerPage = () => {
   const [messSession, setMessSession] = useState(null);
   const [countdown, setCountdown] = useState(600); // 10 minutes
 
+  // Manual Customer Code / Phone Lookup Fallback
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState([]);
+  const [searchingLookup, setSearchingLookup] = useState(false);
+
   const scannerRef = useRef(null);
   const rapidModeRef = useRef(rapidMode);
   const lastScanRef = useRef({ token: '', timestamp: 0 });
   const isProcessingRef = useRef(false);
+
+  const { isLive: sseLive } = useAttendanceRealtime({
+    enabled: true,
+    onAttendanceEvent: (evt) => {
+      if (evt?.event !== 'ATTENDANCE_RECORDED') return;
+      setRecentScans((prev) => {
+        if (evt.attendanceId && prev.some((item) => item.attendanceId === evt.attendanceId)) {
+          return prev;
+        }
+        return [
+          {
+            id: evt.attendanceId || Date.now(),
+            attendanceId: evt.attendanceId,
+            name: evt.customerName || 'ग्राहक',
+            code: evt.customerCode || '',
+            plan: evt.planName || 'थेट सिंक',
+            mealType: evt.mealType || mealType,
+            time: evt.scanTime
+              ? new Date(evt.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              : new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            success: true,
+          },
+          ...prev.slice(0, 11),
+        ];
+      });
+    },
+  });
+
+  useEffect(() => {
+    const q = lookupQuery.trim();
+    if (q.length < 2) {
+      setLookupResults([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingLookup(true);
+      try {
+        const res = await api.get('/staff/customers-search', { params: { search: q, limit: 6 } });
+        setLookupResults(res?.data?.customers || []);
+      } catch {
+        setLookupResults([]);
+      } finally {
+        setSearchingLookup(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [lookupQuery]);
 
   // Keep rapidModeRef in sync with rapidMode state
   useEffect(() => {
@@ -301,20 +355,20 @@ export const AdminQrScannerPage = () => {
     };
   }, []);
 
-  // Process Scan (Method B: Staff/Admin Scans Customer QR)
-  const handleProcessScan = async (tokenToUse, isRapid = false) => {
-    const token = tokenToUse || manualToken.trim();
-    if (!token) {
+  // Process Scan (Method B: Staff/Admin Scans Customer QR or Manual Customer Lookup)
+  const handleProcessScan = async (tokenToUse, isRapid = false, explicitCustomerId = null) => {
+    const token = explicitCustomerId ? '' : (tokenToUse || manualToken.trim());
+    if (!explicitCustomerId && !token) {
       toast.error('कृपया ग्राहकाचा QR कोड स्कॅन करा किंवा टोकन टाका');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await api.post('/attendance/scan-customer-qr', {
-        qrToken: token,
-        mealType,
-      });
+      const payload = explicitCustomerId
+        ? { customerId: explicitCustomerId, mealType }
+        : { qrToken: token, mealType };
+      const res = await api.post('/attendance/scan-customer-qr', payload);
 
       playChime('success');
       confetti({ particleCount: 50, spread: 50, origin: { y: 0.8 } });
@@ -328,19 +382,26 @@ export const AdminQrScannerPage = () => {
 
       setScanResult(scanData);
 
-      // Add to recent counter queue
-      setRecentScans((prev) => [
-        {
-          id: Date.now(),
-          name: res.data?.customer?.name || 'ग्राहक',
-          code: res.data?.customer?.code || '',
-          plan: res.data?.plan || 'नियमित मेस',
-          mealType,
-          time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-          success: true,
-        },
-        ...prev.slice(0, 9),
-      ]);
+      // Add to recent counter queue (deduped against live SSE event)
+      const createdId = res.data?.attendance?.id;
+      setRecentScans((prev) => {
+        if (createdId && prev.some((item) => item.attendanceId === createdId)) {
+          return prev;
+        }
+        return [
+          {
+            id: createdId || Date.now(),
+            attendanceId: createdId,
+            name: res.data?.customer?.name || 'ग्राहक',
+            code: res.data?.customer?.code || '',
+            plan: res.data?.plan || 'नियमित मेस',
+            mealType,
+            time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            success: true,
+          },
+          ...prev.slice(0, 11),
+        ];
+      });
 
       if (isRapid) {
         setHudMessage({
@@ -353,15 +414,19 @@ export const AdminQrScannerPage = () => {
       }
 
       setManualToken('');
+      if (explicitCustomerId) {
+        setLookupQuery('');
+        setLookupResults([]);
+      }
     } catch (err) {
-      const isNetworkFail = !navigator.onLine || err.message?.includes('Network Error') || err.message?.includes('timeout') || err.message?.includes('काहीतरी त्रुटी आली');
+      const isNetworkFail = !explicitCustomerId && (!navigator.onLine || err.message?.includes('Network Error') || err.message?.includes('timeout') || err.message?.includes('काहीतरी त्रुटी आली'));
 
       if (isNetworkFail) {
         try {
           await enqueueOfflineScan({
             qrToken: token,
             mealType,
-            date: new Date().toISOString().split('T')[0],
+            date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
           });
           playChime('success');
           setPendingOfflineCount((prev) => prev + 1);
@@ -614,26 +679,79 @@ export const AdminQrScannerPage = () => {
               )}
             </div>
 
-            {/* Manual token input fallback */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                किंवा थेट ग्राहकाचा QR टोकन कोड टाका:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="उदा. bmw_qr_..."
-                  value={manualToken}
-                  onChange={(e) => setManualToken(e.target.value)}
-                  className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-[#205D48] font-mono min-h-[44px]"
-                />
-                <button
-                  onClick={() => handleProcessScan(undefined, false)}
-                  disabled={loading}
-                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-50 min-h-[44px] cursor-pointer"
-                >
-                  {loading ? '...' : 'तपासा'}
-                </button>
+            {/* Manual token input & customer lookup fallback */}
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  किंवा थेट ग्राहकाचा QR टोकन कोड टाका:
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="उदा. bmw_qr_... किंवा bmw_sqr_..."
+                    value={manualToken}
+                    onChange={(e) => setManualToken(e.target.value)}
+                    className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-[#205D48] font-mono min-h-[44px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleProcessScan(undefined, false)}
+                    disabled={loading}
+                    className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-50 min-h-[44px] cursor-pointer"
+                  >
+                    {loading ? '...' : 'तपासा'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  कॅमेरा अडचण? नाव / कोड / मोबाईलने हजेरी नोंदवा:
+                </label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="नाव, BMW कोड किंवा 10-अंकी मोबाईल नंबर..."
+                    value={lookupQuery}
+                    onChange={(e) => setLookupQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-[#205D48] min-h-[44px]"
+                  />
+                </div>
+                {searchingLookup && (
+                  <p className="text-[11px] text-slate-400 font-semibold">ग्राहक शोधत आहे...</p>
+                )}
+                {!searchingLookup && lookupResults.length > 0 && (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {lookupResults.map((cust) => {
+                      const sub = cust.subscriptions?.[0];
+                      return (
+                        <div
+                          key={cust.id}
+                          className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">{cust.name}</p>
+                            <p className="text-[11px] font-mono text-slate-500 truncate">
+                              {cust.customerCode} • {cust.phone}
+                            </p>
+                            <p className="text-[10px] font-semibold text-emerald-700">
+                              {sub ? `${sub.plan?.name}` : 'कोणताही सक्रिय प्लॅन नाही'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => handleProcessScan(null, false, cust.id)}
+                            className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-50"
+                          >
+                            हजेरी नोंदवा
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -642,8 +760,12 @@ export const AdminQrScannerPage = () => {
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xs space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <h3 className="font-bold text-slate-900 text-sm">
-                  {rapidMode ? 'काउंटर उपस्थिती यादी (Live Queue)' : 'स्कॅन पडताळणी निकाल'}
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <span>{rapidMode ? 'काउंटर उपस्थिती यादी (Live Queue)' : 'स्कॅन पडताळणी निकाल'}</span>
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${sseLive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${sseLive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                    {sseLive ? 'Live' : 'Syncing'}
+                  </span>
                 </h3>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   {recentScans.length} स्कॅन झाले

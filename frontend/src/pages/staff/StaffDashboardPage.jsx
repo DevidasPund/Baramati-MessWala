@@ -1,40 +1,64 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Scan, CalendarCheck, Search, Coffee, Utensils, Moon, ChevronRight } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { HeroCard, StatTile, SurfaceCard } from '../../components/common/DesignSystem';
 import { ListSkeleton, EmptyState } from '../../components/common/StatePrimitives';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 export const StaffDashboardPage = () => {
   const { isMarathi, t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const inFlightRef = useRef(false);
+
+  const fetchStats = useCallback(async (initial = false) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const res = await api.get('/staff/dashboard');
+      if (res?.data) {
+        setStats(res.data);
+      }
+    } catch (err) {
+      if (initial) {
+        console.error('Staff dashboard stats error:', err);
+      }
+    } finally {
+      setLoading(false);
+      inFlightRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await api.get('/staff/dashboard');
-        if (res?.data) {
-          setStats(res.data);
-        }
-      } catch (err) {
-        console.error('Staff dashboard stats error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
-  }, []);
+    fetchStats(true);
+  }, [fetchStats]);
+
+  const { isLive } = useAttendanceRealtime({
+    enabled: true,
+    onAttendanceEvent: useCallback(() => {
+      fetchStats(false);
+    }, [fetchStats]),
+    onReconnect: useCallback(() => {
+      fetchStats(false);
+    }, [fetchStats]),
+  });
 
   return (
     <div className="space-y-5">
       {/* Forest-Green Counter Hero */}
       <HeroCard className="space-y-4">
         <div>
-          <span className="inline-flex items-center text-[11px] font-extrabold uppercase tracking-wider text-[#123F30] bg-[#FFC94A] px-2.5 py-0.5 rounded-full">
-            {t('brand.staffSubtitle')}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center text-[11px] font-extrabold uppercase tracking-wider text-[#123F30] bg-[#FFC94A] px-2.5 py-0.5 rounded-full">
+              {t('brand.staffSubtitle')}
+            </span>
+            <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLive ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' : 'bg-white/10 text-white/75'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}`} />
+              {isLive ? (isMarathi ? 'थेट सिंक' : 'Live') : (isMarathi ? 'जोडत आहे' : 'Connecting')}
+            </span>
+          </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2">
             {isMarathi ? 'काउंटर हजेरी टर्मिनल' : 'Counter Attendance Terminal'}
           </h1>

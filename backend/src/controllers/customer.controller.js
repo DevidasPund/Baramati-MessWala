@@ -9,6 +9,7 @@ import { getTodayIST, getCurrentHourIST, getStartOfDayIST, getEndOfDayIST, getCu
 import { getBusinessConfig, checkMealCutoffPassed } from '../utils/businessConfig.js';
 import { calculateCustomerBalance } from '../services/billingCalculator.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
+import { issueSignedCustomerQrToken } from '../utils/qrToken.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -554,6 +555,81 @@ export const regenerateQrToken = async (req, res, next) => {
     await logAudit(req.user.id, 'REGENERATE_QR', 'Customer', id, null, req);
 
     return successResponse(res, 'QR Token regenerated successfully', { qrToken: customer.qrToken });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMyQrPass = async (req, res, next) => {
+  try {
+    const requestedId = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role) && req.query.customerId
+      ? String(req.query.customerId)
+      : req.user.customer?.id;
+
+    if (!requestedId) {
+      return errorResponse(res, 'Customer profile not found for this account.', 403);
+    }
+
+    const customer = await prisma.customer.findUnique({
+      where: { id: requestedId },
+      select: {
+        id: true,
+        name: true,
+        customerCode: true,
+        status: true,
+        qrToken: true,
+        subscriptions: {
+          include: { plan: { select: { id: true, name: true, code: true, includedMeals: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 5,
+        },
+      },
+    });
+
+    if (!customer) {
+      return errorResponse(res, 'Customer not found.', 404);
+    }
+
+    const signedPass = issueSignedCustomerQrToken(customer, 120);
+    const todayStr = getTodayIST();
+    const toISTKey = (dt) => {
+      if (!dt) return null;
+      return new Date(dt).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    };
+
+    const activeSubscription = (customer.subscriptions || []).find((sub) => {
+      if (sub.status !== 'ACTIVE') return false;
+      const startKey = toISTKey(sub.startDate);
+      const endKey = toISTKey(sub.endDate);
+      return startKey && endKey && startKey <= todayStr && endKey >= todayStr;
+    }) || null;
+
+    const latestSubscription = customer.subscriptions?.[0] || null;
+
+    return successResponse(res, 'Customer QR pass generated', {
+      signedQrToken: signedPass.token,
+      staticQrToken: customer.qrToken,
+      issuedAt: signedPass.issuedAt,
+      expiresAt: signedPass.expiresAt,
+      ttlSeconds: signedPass.ttlSeconds,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        customerCode: customer.customerCode,
+        status: customer.status,
+      },
+      activeSubscription: activeSubscription
+        ? {
+            id: activeSubscription.id,
+            status: activeSubscription.status,
+            startDate: activeSubscription.startDate,
+            endDate: activeSubscription.endDate,
+            planName: activeSubscription.plan?.name,
+            includedMeals: activeSubscription.plan?.includedMeals || [],
+          }
+        : null,
+      latestSubscriptionStatus: latestSubscription?.status || 'NONE',
+    });
   } catch (error) {
     next(error);
   }

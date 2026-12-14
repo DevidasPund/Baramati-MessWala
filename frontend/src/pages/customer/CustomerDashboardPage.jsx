@@ -19,6 +19,7 @@ import {
   ColdStartBanner,
 } from '../../components/common/StatePrimitives';
 import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 const getISTNowInfo = () => {
   const now = new Date();
@@ -51,6 +52,7 @@ export const CustomerDashboardPage = () => {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [selectedDayDetail, setSelectedDayDetail] = useState(null);
   const requestInFlightRef = useRef(false);
+  const hasDataRef = useRef(false);
 
   const fetchDashboard = useCallback(
     async (month = selectedMonth, year = selectedYear, isManualRefresh = false) => {
@@ -59,7 +61,7 @@ export const CustomerDashboardPage = () => {
 
       if (isManualRefresh) {
         setRefreshing(true);
-      } else if (!data) {
+      } else if (!hasDataRef.current) {
         setLoading(true);
       }
       setError(null);
@@ -68,6 +70,7 @@ export const CustomerDashboardPage = () => {
         const dashRes = await api.get(`/customer/dashboard?month=${month}&year=${year}`);
         const payload = dashRes?.data?.data || dashRes?.data || null;
         setData(payload);
+        hasDataRef.current = Boolean(payload);
         setLastUpdated(new Date());
       } catch (err) {
         setError(err?.message || t('common.errorDesc'));
@@ -77,12 +80,22 @@ export const CustomerDashboardPage = () => {
         requestInFlightRef.current = false;
       }
     },
-    [selectedMonth, selectedYear, data, t]
+    [selectedMonth, selectedYear, t]
   );
 
   useEffect(() => {
     fetchDashboard(selectedMonth, selectedYear, false);
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, fetchDashboard]);
+
+  useAttendanceRealtime({
+    enabled: true,
+    onAttendanceEvent: useCallback(() => {
+      fetchDashboard(selectedMonth, selectedYear, false);
+    }, [fetchDashboard, selectedMonth, selectedYear]),
+    onReconnect: useCallback(() => {
+      fetchDashboard(selectedMonth, selectedYear, false);
+    }, [fetchDashboard, selectedMonth, selectedYear]),
+  });
 
   const handleMonthChange = (delta) => {
     let m = selectedMonth + delta;

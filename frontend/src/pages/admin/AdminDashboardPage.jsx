@@ -32,6 +32,7 @@ import {
 } from '../../components/common/StatePrimitives';
 import { PullToRefresh, formatLastUpdatedIST } from '../../components/common/PullToRefresh';
 import { FloatingScanCta } from '../../components/common/FloatingScanCta';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 const getTodayISTStr = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -56,6 +57,7 @@ export const AdminDashboardPage = () => {
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
   const requestInFlightRef = useRef(false);
+  const hasStatsRef = useRef(false);
 
   // Customer List Filters
   const [customerSearch, setCustomerSearch] = useState('');
@@ -75,7 +77,7 @@ export const AdminDashboardPage = () => {
       requestInFlightRef.current = true;
 
       if (isManualRefresh) setRefreshing(true);
-      else if (!stats) setLoading(true);
+      else if (!hasStatsRef.current) setLoading(true);
       setError(null);
 
       try {
@@ -90,7 +92,10 @@ export const AdminDashboardPage = () => {
           api.get('/attendance', { params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
         ]);
 
-        if (statsRes?.data) setStats(statsRes.data);
+        if (statsRes?.data) {
+          setStats(statsRes.data);
+          hasStatsRef.current = true;
+        }
         if (rationRes?.data) setRationData(rationRes.data);
         setCustomersList(custRes?.data?.customers || []);
         setSubscriptionsList(subRes?.data?.subscriptions || []);
@@ -116,12 +121,29 @@ export const AdminDashboardPage = () => {
         requestInFlightRef.current = false;
       }
     },
-    [stats, isMarathi]
+    [isMarathi]
   );
 
   useEffect(() => {
     loadDashboardData(false);
-  }, []);
+  }, [loadDashboardData]);
+
+  const { isLive } = useAttendanceRealtime({
+    enabled: true,
+    onAttendanceEvent: useCallback((evt) => {
+      if (evt?.event === 'ATTENDANCE_RECORDED' && evt.customerId) {
+        setTodayAttendanceIds((prev) => {
+          const next = new Set(prev);
+          next.add(evt.customerId);
+          return next;
+        });
+      }
+      loadDashboardData(false);
+    }, [loadDashboardData]),
+    onReconnect: useCallback(() => {
+      loadDashboardData(false);
+    }, [loadDashboardData]),
+  });
 
   const kpis = stats?.kpis || {};
   const alerts = stats?.alerts || {};
@@ -461,6 +483,11 @@ export const AdminDashboardPage = () => {
                 {t('common.lastUpdated', {
                   time: formatLastUpdatedIST(lastUpdated, isMarathi ? 'mr' : 'en'),
                 })}
+                {' · '}
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isLive ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-200'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}`} />
+                  {isLive ? (isMarathi ? 'थेट सिंक' : 'Live') : (isMarathi ? 'कनेक्ट होत आहे' : 'Connecting')}
+                </span>
               </p>
             </div>
 
