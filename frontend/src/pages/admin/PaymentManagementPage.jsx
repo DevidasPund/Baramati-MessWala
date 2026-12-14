@@ -21,7 +21,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { downloadProtectedFile } from '../../services/api';
+import api, { downloadProtectedFile, fetchProtectedScreenshotUrl } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { buildWhatsAppUrl } from '../../utils/phone';
 import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
@@ -81,7 +81,23 @@ export const PaymentManagementPage = () => {
   const [verifyTarget, setVerifyTarget] = useState({ payment: null, mode: null });
   const [receiptPayment, setReceiptPayment] = useState(null);
   const [invoicePreview, setInvoicePreview] = useState(null);
-  const [proofPreviewUrl, setProofPreviewUrl] = useState(null);
+  const [proofPreview, setProofPreview] = useState({ open: false, url: null, loading: false });
+
+  const openProtectedProof = async (paymentId) => {
+    setProofPreview({ open: true, url: null, loading: true, revoke: null });
+    try {
+      const { url, revoke } = await fetchProtectedScreenshotUrl(paymentId);
+      setProofPreview({ open: true, url, loading: false, revoke });
+    } catch (err) {
+      setProofPreview({ open: false, url: null, loading: false, revoke: null });
+      toast.error(err.message || (isMarathi ? 'स्क्रीनशॉट उघडता आला नाही.' : 'Failed to load screenshot.'));
+    }
+  };
+
+  const closeProtectedProof = () => {
+    proofPreview.revoke?.();
+    setProofPreview({ open: false, url: null, loading: false, revoke: null });
+  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -498,7 +514,7 @@ export const PaymentManagementPage = () => {
                         {proofUrl && (
                           <button
                             type="button"
-                            onClick={() => setProofPreviewUrl(proofUrl)}
+                            onClick={() => openProtectedProof(p.id)}
                             className="px-3 py-2 min-h-[42px] bg-white border border-[#EAE3D2] text-[#123F30] font-extrabold rounded-xl cursor-pointer"
                           >
                             {isMarathi ? 'स्क्रीनशॉट पहा' : 'View Proof'}
@@ -577,7 +593,7 @@ export const PaymentManagementPage = () => {
                             {proofUrl && (
                               <button
                                 type="button"
-                                onClick={() => setProofPreviewUrl(proofUrl)}
+                                onClick={() => openProtectedProof(p.id)}
                                 className="text-[10px] text-[#205D48] font-bold hover:underline cursor-pointer"
                               >
                                 {isMarathi ? 'स्क्रीनशॉट पहा' : 'View Proof'}
@@ -985,10 +1001,10 @@ export const PaymentManagementPage = () => {
       />
 
       {/* Uploaded Proof Viewer Modal (Note: Screenshot is informational only, not auto-verified) */}
-      {proofPreviewUrl && (
+      {proofPreview.open && (
         <div
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
-          onClick={() => setProofPreviewUrl(null)}
+          onClick={closeProtectedProof}
         >
           <div
             className="bg-white rounded-3xl max-w-md w-full p-4 space-y-3"
@@ -996,20 +1012,26 @@ export const PaymentManagementPage = () => {
           >
             <div className="flex items-center justify-between text-xs font-extrabold text-[#123F30]">
               <span>{isMarathi ? 'अपलोड केलेला पेमेंट स्क्रीनशॉट (पडताळणीसाठी)' : 'Uploaded Payment Proof'}</span>
-              <button type="button" onClick={() => setProofPreviewUrl(null)} className="px-2 py-1 rounded-lg bg-stone-100 cursor-pointer">
+              <button type="button" onClick={closeProtectedProof} className="px-2 py-1 rounded-lg bg-stone-100 cursor-pointer">
                 ✕
               </button>
             </div>
-            <img src={proofPreviewUrl} alt="Payment proof" className="w-full max-h-[65vh] object-contain rounded-2xl bg-stone-50" />
-            <a
-              href={proofPreviewUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 w-full py-2 bg-[#F0F6F2] text-[#205D48] text-xs font-extrabold rounded-xl"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isMarathi ? 'नवीन टॅबमध्ये उघडा' : 'Open Full Image'}</span>
-            </a>
+            {proofPreview.loading ? (
+              <div className="py-10 text-center text-xs text-stone-600">{isMarathi ? 'लोड होत आहे...' : 'Loading...'}</div>
+            ) : proofPreview.url ? (
+              <>
+                <img src={proofPreview.url} alt="Payment proof" className="w-full max-h-[65vh] object-contain rounded-2xl bg-stone-50" />
+                <a
+                  href={proofPreview.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-2 bg-[#F0F6F2] text-[#205D48] text-xs font-extrabold rounded-xl"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{isMarathi ? 'नवीन टॅबमध्ये उघडा' : 'Open Full Image'}</span>
+                </a>
+              </>
+            ) : null}
           </div>
         </div>
       )}

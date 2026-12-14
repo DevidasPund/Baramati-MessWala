@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
-import api from '../../services/api';
+import api, { fetchProtectedScreenshotUrl } from '../../services/api';
 import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const PaymentsPage = () => {
@@ -34,7 +34,21 @@ export const PaymentsPage = () => {
   });
 
   // Screenshot viewer modal
-  const [previewScreenshot, setPreviewScreenshot] = useState(null);
+  const [previewScreenshot, setPreviewScreenshot] = useState({ open: false, url: null, revoke: null });
+
+  const openScreenshotPreview = async (paymentId) => {
+    try {
+      const { url, revoke } = await fetchProtectedScreenshotUrl(paymentId);
+      setPreviewScreenshot({ open: true, url, revoke });
+    } catch (err) {
+      toast.error(err.message || 'स्क्रीनशॉट उघडता आला नाही');
+    }
+  };
+
+  const closeScreenshotPreview = () => {
+    previewScreenshot.revoke?.();
+    setPreviewScreenshot({ open: false, url: null, revoke: null });
+  };
 
   const fetchPayments = async () => {
     setLoading(true);
@@ -198,8 +212,9 @@ export const PaymentsPage = () => {
                     <td className="py-3.5 px-5">
                       {p.screenshotUrl ? (
                         <button
-                          onClick={() => setPreviewScreenshot(`${api.defaults.baseURL}/payments/${p.id}/screenshot?token=${encodeURIComponent(localStorage.getItem('messmate_token'))}`)}
-                          className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline"
+                          type="button"
+                          onClick={() => openScreenshotPreview(p.id)}
+                          className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline cursor-pointer"
                         >
                           <ImageIcon className="w-3.5 h-3.5" />
                           <span>स्क्रीनशॉट पहा</span>
@@ -369,15 +384,15 @@ export const PaymentsPage = () => {
       )}
 
       {/* Screenshot Preview Modal */}
-      {previewScreenshot && (
+      {previewScreenshot.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs">
           <div className="bg-white rounded-3xl p-4 max-w-lg w-full space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900">पेमेंट स्क्रीनशॉट पुरावा</span>
-              <button onClick={() => setPreviewScreenshot(null)} className="text-slate-600 hover:text-slate-600">✕</button>
+              <button type="button" onClick={closeScreenshotPreview} className="text-slate-600 hover:text-slate-900 cursor-pointer">✕</button>
             </div>
             <div className="max-h-[75vh] overflow-auto rounded-2xl border border-slate-200">
-              <img src={previewScreenshot} alt="Payment Screenshot" className="w-full h-auto object-contain" />
+              <img src={previewScreenshot.url} alt="Payment Screenshot" className="w-full h-auto object-contain" />
             </div>
           </div>
         </div>

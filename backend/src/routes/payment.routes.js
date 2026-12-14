@@ -9,12 +9,14 @@ import {
   getCustomerPaymentHistory,
   downloadPaymentReceiptPdf,
   getPaymentScreenshot,
+  getUpiPaymentIntent,
 } from '../controllers/payment.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 
 const router = Router();
 
+router.get('/upi-intent', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getUpiPaymentIntent);
 router.get('/stats', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getPaymentManagementStats);
 router.get('/customer/:customerId/history', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getCustomerPaymentHistory);
 router.post('/manual-record', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), recordManualOwnerPayment);

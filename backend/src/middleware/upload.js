@@ -23,7 +23,12 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'im
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+  const mime = String(file?.mimetype || '').toLowerCase();
+  const ext = path.extname(String(file?.originalname || '')).toLowerCase();
+  const validMime = ALLOWED_MIME_TYPES.has(mime);
+  const validExt = !ext || ALLOWED_EXTENSIONS.has(ext);
+
+  if (validMime && validExt) {
     cb(null, true);
   } else {
     const err = new Error('Invalid file type. Only JPEG, PNG, and WebP images are allowed.');

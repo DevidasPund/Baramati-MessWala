@@ -179,9 +179,9 @@ export const generatePaymentReceiptPDF = (payment, customer, invoice = null, set
 
       doc.rect(40, 122, 515, 76).fillAndStroke('#F0F6F2', '#CCE6D8');
       doc.fillColor(primary).fontSize(10).font('Helvetica-Bold').text('RECEIVED FROM:', 52, 132);
-      doc.fillColor(dark).fontSize(12).font('Helvetica-Bold').text(customer.name || 'Customer', 52, 148);
+      doc.fillColor(dark).fontSize(12).font('Helvetica-Bold').text(customer?.name || 'Customer', 52, 148);
       doc.fillColor(muted).fontSize(9).font('Helvetica')
-        .text(`Customer ID: ${customer.customerCode}   |   Mobile: ${customer.phone}`, 52, 166)
+        .text(`Customer ID: ${customer?.customerCode || '-'}   |   Mobile: ${customer?.phone || '-'}`, 52, 166)
         .text(`Payment Method: ${payment.paymentMethod}${payment.transactionRef ? `   |   Ref / UTR: ${payment.transactionRef}` : ''}`, 52, 180);
 
       let y = 218;

@@ -12,6 +12,7 @@ import { uploadDir } from '../middleware/upload.js';
 import { persistUpload } from '../utils/persistUpload.js';
 import { validateTransactionRef } from '../utils/utrValidator.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { buildUpiPaymentUri, buildUpiTransactionRef, isValidUpiId } from '../utils/upi.js';
 
 export const VALID_PAYMENT_METHODS = ['UPI', 'CASH'];
 export const MAX_PAYMENT_AMOUNT = 500000;
@@ -96,6 +97,113 @@ export const applyVerifiedPaymentToLedger = async (tx, { invoice, customerId, am
   }
 };
 
+// Compute verified payable UPI intent (URL + live QR payload) from database settings & invoice balance
+export const getUpiPaymentIntent = async (req, res, next) => {
+  try {
+    const { invoiceId, customerId } = req.query;
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role);
+    const targetCustomerId = req.user?.role === 'CUSTOMER' ? req.user.customer?.id : customerId;
+
+    if (!targetCustomerId) {
+      return errorResponse(res, 'Customer profile is required to prepare UPI payment.', 400, {
+        code: 'CUSTOMER_REQUIRED',
+      });
+    }
+
+    const [customer, settings] = await Promise.all([
+      prisma.customer.findUnique({ where: { id: targetCustomerId } }),
+      prisma.businessSettings.findUnique({ where: { id: 'default' } }),
+    ]);
+
+    if (!customer) {
+      return errorResponse(res, 'Customer not found.', 404, { code: 'CUSTOMER_NOT_FOUND' });
+    }
+
+    const businessName = settings?.businessName || 'Baramati Messwala';
+    const payeeName = settings?.upiPayeeName || businessName;
+    const rawUpiId = settings?.upiId || '';
+
+    if (!isValidUpiId(rawUpiId)) {
+      return errorResponse(
+        res,
+        'मेसचे UPI खाते सेट केलेले नाही. कृपया व्यवस्थापकांशी संपर्क साधा. (Business UPI ID is missing or invalid.)',
+        400,
+        { code: 'UPI_NOT_CONFIGURED' }
+      );
+    }
+
+    let invoice = null;
+    let payableAmount = 0;
+
+    if (invoiceId) {
+      invoice = await prisma.invoice.findUnique({ where: { id: String(invoiceId) } });
+      if (!invoice) {
+        return errorResponse(res, 'Invoice not found.', 404, { code: 'INVOICE_NOT_FOUND' });
+      }
+      if (!isAdmin && invoice.customerId !== targetCustomerId) {
+        return errorResponse(res, 'Access denied for this invoice.', 403, { code: 'FORBIDDEN' });
+      }
+      payableAmount = Number(invoice.balanceDue || 0);
+      if (invoice.status === 'PAID' || payableAmount <= 0) {
+        return errorResponse(res, 'हे बिल आधीच पूर्ण भरले आहे. (No pending balance due on this invoice.)', 400, {
+          code: 'NO_DUE_BALANCE',
+        });
+      }
+    } else {
+      const unpaidInvoices = await prisma.invoice.findMany({
+        where: {
+          customerId: targetCustomerId,
+          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceDue: { gt: 0 },
+        },
+        orderBy: { dueDate: 'asc' },
+      });
+      payableAmount = unpaidInvoices.reduce((sum, inv) => sum + Number(inv.balanceDue || 0), 0);
+      if (unpaidInvoices.length === 1) {
+        invoice = unpaidInvoices[0];
+      }
+      if (payableAmount <= 0) {
+        return errorResponse(res, 'सध्या कोणतीही थकबाकी शिल्लक नाही. (No outstanding dues available.)', 400, {
+          code: 'NO_DUE_BALANCE',
+        });
+      }
+    }
+
+    const refSeed = invoice ? invoice.invoiceNumber : customer.customerCode;
+    const transactionRef = buildUpiTransactionRef(refSeed);
+    const transactionNote = invoice
+      ? `MessMate ${invoice.invoiceNumber}`
+      : `MessMate ${customer.customerCode}`;
+
+    const built = buildUpiPaymentUri({
+      upiId: rawUpiId,
+      payeeName,
+      amount: payableAmount,
+      transactionRef,
+      transactionNote,
+    });
+
+    if (!built.valid) {
+      return errorResponse(res, built.reason, 400, { code: built.code });
+    }
+
+    return successResponse(res, 'UPI payment details ready', {
+      upiId: built.params.pa,
+      payeeName: built.params.pn,
+      businessName,
+      amount: Number(built.params.am),
+      currency: built.params.cu,
+      transactionRef: built.params.tr,
+      transactionNote: built.params.tn,
+      invoiceId: invoice ? invoice.id : null,
+      invoiceNumber: invoice ? invoice.invoiceNumber : null,
+      upiUrl: built.upiUrl,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Record payment (Customer submits UPI transaction or Admin enters Cash/UPI)
 export const createPayment = async (req, res, next) => {
   try {
@@ -167,6 +275,19 @@ export const createPayment = async (req, res, next) => {
       }
       if (invoice.customerId !== targetCustomerId) {
         return errorResponse(res, 'Invoice does not belong to the specified customer.', 403);
+      }
+      if (req.user.role === 'CUSTOMER') {
+        const remaining = Number(invoice.balanceDue || 0);
+        if (invoice.status === 'PAID' || remaining <= 0) {
+          return errorResponse(res, 'हे बिल आधीच पूर्ण भरले आहे. (This invoice has no remaining balance due.)', 400);
+        }
+        if (numericAmount > remaining) {
+          return errorResponse(
+            res,
+            `पेमेंट रक्कम बिलाच्या बाकी रकमेपेक्षा (₹${remaining}) जास्त असू शकत नाही. (Payment amount exceeds remaining invoice balance.)`,
+            400
+          );
+        }
       }
     }
 
@@ -813,6 +934,8 @@ export const getPaymentScreenshot = async (req, res, next) => {
     }
 
     const value = payment.screenshotUrl;
+    const wantsJson = req.query?.format === 'json';
+
     if (value.startsWith('storage://')) {
       const withoutScheme = value.slice('storage://'.length);
       const slashIdx = withoutScheme.indexOf('/');
@@ -825,12 +948,27 @@ export const getPaymentScreenshot = async (req, res, next) => {
       if (!signedUrl) {
         return errorResponse(res, 'Payment screenshot not found in storage.', 404);
       }
+      if (wantsJson) {
+        return successResponse(res, 'Signed screenshot URL ready', {
+          url: signedUrl,
+          storageType: 'SUPABASE',
+          expiresIn: 300,
+        });
+      }
       return res.redirect(302, signedUrl);
     }
 
     const localFilePath = path.join(uploadDir, path.basename(value));
     if (!fs.existsSync(localFilePath)) {
       return errorResponse(res, 'Payment screenshot file not found.', 404);
+    }
+
+    if (wantsJson) {
+      return successResponse(res, 'Local protected screenshot ready', {
+        url: `/api/payments/${payment.id}/screenshot`,
+        storageType: 'LOCAL',
+        requiresAuthHeader: true,
+      });
     }
 
     return res.sendFile(localFilePath);

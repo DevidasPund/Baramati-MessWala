@@ -178,6 +178,39 @@ export const downloadProtectedFile = async (apiPath, fallbackFilename = 'downloa
   window.URL.revokeObjectURL(objectUrl);
 };
 
+/**
+ * Fetches a private payment screenshot securely via Bearer token.
+ * Uses short-lived signed Supabase Storage URL when available, or authenticated Blob URL locally.
+ */
+export const fetchProtectedScreenshotUrl = async (paymentId) => {
+  const res = await api.get(`/payments/${paymentId}/screenshot`, {
+    params: { format: 'json' },
+  });
+  const payload = res?.data || {};
+  if (payload.storageType === 'SUPABASE' && payload.url) {
+    return {
+      url: payload.url,
+      revoke: () => {},
+    };
+  }
+
+  const token = localStorage.getItem('messmate_token');
+  const fullUrl = `${baseURL}/payments/${paymentId}/screenshot`;
+  const response = await fetch(fullUrl, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error('पेमेंट स्क्रीनशॉट लोड करता आला नाही. (Unable to load payment screenshot.)');
+  }
+  const blob = await response.blob();
+  const objectUrl = window.URL.createObjectURL(blob);
+  return {
+    url: objectUrl,
+    revoke: () => window.URL.revokeObjectURL(objectUrl),
+  };
+};
+
 export const getApiBaseUrl = () => baseURL;
 
 export default api;
