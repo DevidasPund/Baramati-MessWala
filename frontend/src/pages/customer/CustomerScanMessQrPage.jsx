@@ -1,9 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Scan, Camera, CheckCircle2, AlertCircle, Sparkles, RefreshCw } from 'lucide-react';
+import { Scan, Camera } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import api from '../../services/api';
+import { QrScanResultCard } from '../../components/common/QrScanResultCard';
+import {
+  triggerScanFeedback,
+  buildSuccessScanResult,
+  buildErrorScanResult,
+} from '../../utils/scanFeedback';
 
 export const CustomerScanMessQrPage = () => {
   const [scanning, setScanning] = useState(false);
@@ -12,6 +18,15 @@ export const CustomerScanMessQrPage = () => {
   const [loading, setLoading] = useState(false);
 
   const scannerRef = useRef(null);
+  const resultTimerRef = useRef(null);
+
+  const scheduleClearResult = () => {
+    if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
+    resultTimerRef.current = setTimeout(() => {
+      setResult(null);
+      resultTimerRef.current = null;
+    }, 5000);
+  };
 
   const startCamera = async () => {
     setScanning(true);
@@ -48,6 +63,7 @@ export const CustomerScanMessQrPage = () => {
 
   useEffect(() => {
     return () => {
+      if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
       if (scannerRef.current && scannerRef.current.isScanning) {
         scannerRef.current.stop().catch(() => {});
       }
@@ -63,23 +79,30 @@ export const CustomerScanMessQrPage = () => {
     setLoading(true);
     try {
       const res = await api.post('/attendance/scan/mess-qr', { sessionToken });
-      setResult({
-        success: true,
-        message: res.message || 'हजेरी यशस्वीरित्या नोंदवली गेली!',
-        data: res.data,
-      });
-      toast.success(res.message || 'हजेरी यशस्वी!');
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 },
-      });
+      triggerScanFeedback('success');
+      const formatted = buildSuccessScanResult(res);
+      setResult(formatted);
+      scheduleClearResult();
+      toast.success(formatted.message || 'हजेरी यशस्वी!');
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
+      } catch {
+        // Ignore confetti errors
+      }
     } catch (err) {
-      setResult({
-        success: false,
-        message: err.message || 'हजेरी नोंदवता आली नाही. कृपया पुन्हा प्रयत्न करा.',
-      });
-      toast.error(err.message || 'हजेरी अयशस्वी!');
+      triggerScanFeedback('error');
+      const errorFormatted = buildErrorScanResult(err);
+      setResult(errorFormatted);
+      scheduleClearResult();
+      toast.error(
+        errorFormatted.duplicateBanner
+          ? `${errorFormatted.duplicateBanner} — ${errorFormatted.message}`
+          : errorFormatted.message
+      );
     } finally {
       setLoading(false);
     }
@@ -165,28 +188,13 @@ export const CustomerScanMessQrPage = () => {
 
         {/* Scan Result Alert */}
         {result && (
-          <div
-            className={`p-4 rounded-2xl border ${
-              result.success
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
-            } space-y-2`}
-          >
-            <div className="flex items-center gap-2 font-bold text-sm">
-              {result.success ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-rose-600" />
-              )}
-              <span>{result.message}</span>
-            </div>
-            {result.data && (
-              <div className="text-xs space-y-1 pt-1 text-slate-700">
-                <p>जेवणाचा प्रकार: <strong>{result.data.mealType}</strong></p>
-                <p>तारीख: <strong>{new Date(result.data.date).toLocaleDateString('mr-IN')}</strong></p>
-              </div>
-            )}
-          </div>
+          <QrScanResultCard
+            result={result}
+            onDismiss={() => {
+              if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
+              setResult(null);
+            }}
+          />
         )}
       </div>
     </div>

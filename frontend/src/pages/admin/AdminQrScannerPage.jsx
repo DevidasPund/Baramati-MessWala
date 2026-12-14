@@ -33,37 +33,15 @@ import {
   syncOfflineQueue,
 } from '../../utils/offlineQueue';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
+import { QrScanResultCard } from '../../components/common/QrScanResultCard';
+import {
+  triggerScanFeedback,
+  buildSuccessScanResult,
+  buildErrorScanResult,
+} from '../../utils/scanFeedback';
 
-// Audio chime using Web Audio API (zero external assets, 100% offline reliable)
-const playChime = (type = 'success') => {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    if (type === 'success') {
-      // Pleasant high double beep
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.2);
-    } else {
-      // Low buzz for duplicate / rejected
-      osc.frequency.setValueAtTime(220, ctx.currentTime);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.35);
-    }
-  } catch (e) {
-    // Audio context may be restricted by autoplay policy until user gesture
-  }
-};
+const RESULT_AUTO_CLEAR_MS = 4500;
+const HUD_AUTO_CLEAR_MS = 2500;
 
 export const AdminQrScannerPage = () => {
   const [mode, setMode] = useState('SCAN_CUSTOMER'); // 'SCAN_CUSTOMER' (Method B) or 'DISPLAY_MESS_QR' (Method A)
@@ -99,6 +77,33 @@ export const AdminQrScannerPage = () => {
   const rapidModeRef = useRef(rapidMode);
   const lastScanRef = useRef({ token: '', timestamp: 0 });
   const isProcessingRef = useRef(false);
+  const resultTimerRef = useRef(null);
+  const hudTimerRef = useRef(null);
+
+  const scheduleResultClear = () => {
+    if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
+    resultTimerRef.current = setTimeout(() => {
+      setScanResult(null);
+      resultTimerRef.current = null;
+    }, RESULT_AUTO_CLEAR_MS);
+  };
+
+  const clearScanResult = () => {
+    if (resultTimerRef.current) {
+      clearTimeout(resultTimerRef.current);
+      resultTimerRef.current = null;
+    }
+    setScanResult(null);
+  };
+
+  const showTimedHud = (hudPayload) => {
+    if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
+    setHudMessage(hudPayload);
+    hudTimerRef.current = setTimeout(() => {
+      setHudMessage(null);
+      hudTimerRef.current = null;
+    }, HUD_AUTO_CLEAR_MS);
+  };
 
   const { isLive: sseLive } = useAttendanceRealtime({
     enabled: true,
@@ -344,6 +349,8 @@ export const AdminQrScannerPage = () => {
 
   useEffect(() => {
     return () => {
+      if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
+      if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
       if (scannerRef.current) {
         try {
           if (scannerRef.current.isScanning) {
@@ -370,17 +377,16 @@ export const AdminQrScannerPage = () => {
         : { qrToken: token, mealType };
       const res = await api.post('/attendance/scan-customer-qr', payload);
 
-      playChime('success');
-      confetti({ particleCount: 50, spread: 50, origin: { y: 0.8 } });
-      const successMsg = res.message || 'ग्राहकाची उपस्थिती यशस्वीरित्या नोंदवली.';
+      triggerScanFeedback('success');
+      try {
+        confetti({ particleCount: 50, spread: 50, origin: { y: 0.8 } });
+      } catch {
+        // Confetti is optional visual flair
+      }
+      const formattedResult = buildSuccessScanResult(res, mealType);
 
-      const scanData = {
-        success: true,
-        message: successMsg,
-        data: res.data,
-      };
-
-      setScanResult(scanData);
+      setScanResult(formattedResult);
+      scheduleResultClear();
 
       // Add to recent counter queue (deduped against live SSE event)
       const createdId = res.data?.attendance?.id;
@@ -392,11 +398,11 @@ export const AdminQrScannerPage = () => {
           {
             id: createdId || Date.now(),
             attendanceId: createdId,
-            name: res.data?.customer?.name || 'ग्राहक',
-            code: res.data?.customer?.code || '',
-            plan: res.data?.plan || 'नियमित मेस',
-            mealType,
-            time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            name: formattedResult.customerName,
+            code: formattedResult.customerCode,
+            plan: formattedResult.planName,
+            mealType: formattedResult.mealType,
+            time: formattedResult.markedAt,
             success: true,
           },
           ...prev.slice(0, 11),
@@ -404,13 +410,12 @@ export const AdminQrScannerPage = () => {
       });
 
       if (isRapid) {
-        setHudMessage({
+        showTimedHud({
           type: 'success',
-          text: `✅ ${res.data?.customer?.name || 'ग्राहक'} (${res.data?.customer?.code || ''}) - हजेरी नोंदवली!`,
+          text: `✅ ${formattedResult.customerName}${formattedResult.customerCode ? ` (${formattedResult.customerCode})` : ''} — ${formattedResult.markedAt}`,
         });
-        setTimeout(() => setHudMessage(null), 2200);
       } else {
-        toast.success(successMsg);
+        toast.success(formattedResult.message);
       }
 
       setManualToken('');
@@ -419,7 +424,13 @@ export const AdminQrScannerPage = () => {
         setLookupResults([]);
       }
     } catch (err) {
-      const isNetworkFail = !explicitCustomerId && (!navigator.onLine || err.message?.includes('Network Error') || err.message?.includes('timeout') || err.message?.includes('काहीतरी त्रुटी आली'));
+      const isNetworkFail =
+        !explicitCustomerId &&
+        !err.response &&
+        (!navigator.onLine ||
+          err.message?.includes('Network Error') ||
+          err.message?.includes('timeout') ||
+          err.code === 'ECONNABORTED');
 
       if (isNetworkFail) {
         try {
@@ -428,7 +439,7 @@ export const AdminQrScannerPage = () => {
             mealType,
             date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
           });
-          playChime('success');
+          triggerScanFeedback('success');
           setPendingOfflineCount((prev) => prev + 1);
           setRecentScans((prev) => [
             {
@@ -443,11 +454,10 @@ export const AdminQrScannerPage = () => {
             ...prev.slice(0, 9),
           ]);
           if (isRapid) {
-            setHudMessage({
+            showTimedHud({
               type: 'success',
               text: '📴 ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर आपोआप सिंक होईल.',
             });
-            setTimeout(() => setHudMessage(null), 2500);
           } else {
             toast.success('ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर सिंक होईल.');
           }
@@ -458,35 +468,40 @@ export const AdminQrScannerPage = () => {
         }
       }
 
-      playChime('error');
-      const errorMsg = err.message || 'हजेरी पडताळणी अयशस्वी';
+      triggerScanFeedback('error');
+      const errorResult = buildErrorScanResult(err, mealType);
 
-      setScanResult({
-        success: false,
-        message: errorMsg,
-      });
+      setScanResult(errorResult);
+      scheduleResultClear();
 
       setRecentScans((prev) => [
         {
           id: Date.now(),
-          name: 'अस्वीकृत',
-          code: '',
-          plan: errorMsg,
-          mealType,
-          time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          name:
+            errorResult.customerName ||
+            (errorResult.alreadyMarked ? 'आधीच नोंदवले' : 'अस्वीकृत'),
+          code: errorResult.customerCode,
+          plan: errorResult.duplicateBanner || errorResult.message,
+          mealType: errorResult.mealType,
+          time:
+            errorResult.markedAt ||
+            new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           success: false,
         },
         ...prev.slice(0, 9),
       ]);
 
+      const conciseText = errorResult.duplicateBanner
+        ? `${errorResult.duplicateBanner} — ${errorResult.message}`
+        : errorResult.message;
+
       if (isRapid) {
-        setHudMessage({
+        showTimedHud({
           type: 'error',
-          text: `❌ ${errorMsg}`,
+          text: `❌ ${conciseText}`,
         });
-        setTimeout(() => setHudMessage(null), 2500);
       } else {
-        toast.error(errorMsg);
+        toast.error(conciseText);
       }
     } finally {
       setLoading(false);
@@ -776,82 +791,51 @@ export const AdminQrScannerPage = () => {
               </p>
             </div>
 
-            {/* In Rapid Mode, render the live queue stack */}
+            {/* In Rapid Mode, show active scan result card above the live queue stack */}
             {rapidMode ? (
-              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-                {recentScans.length === 0 ? (
-                  <div className="p-8 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 space-y-2">
-                    <Zap className="w-8 h-8 mx-auto text-amber-500 opacity-60" />
-                    <p className="text-xs font-semibold">फास्ट मोड सज्ज आहे. समोर QR धरताच सेकंदात नोंद होईल.</p>
-                  </div>
-                ) : (
-                  recentScans.map((scan) => (
-                    <div
-                      key={scan.id}
-                      className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                        scan.success
-                          ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                          : 'bg-rose-50/70 border-rose-200 text-rose-950'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                            scan.success ? 'bg-emerald-200/80 text-emerald-800' : 'bg-rose-200/80 text-rose-800'
-                          }`}
-                        >
-                          {scan.success ? <Check className="w-4 h-4 font-black" /> : <AlertCircle className="w-4 h-4" />}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-bold truncate">{scan.name}</div>
-                          <div className="text-[11px] opacity-75 truncate">{scan.plan}</div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0 font-mono text-[11px] font-bold opacity-70">
-                        {scan.time}
-                      </div>
-                    </div>
-                  ))
+              <div className="space-y-3">
+                {scanResult && (
+                  <QrScanResultCard result={scanResult} onDismiss={clearScanResult} />
                 )}
+                <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                  {recentScans.length === 0 ? (
+                    <div className="p-8 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 space-y-2">
+                      <Zap className="w-8 h-8 mx-auto text-amber-500 opacity-60" />
+                      <p className="text-xs font-semibold">फास्ट मोड सज्ज आहे. समोर QR धरताच सेकंदात नोंद होईल.</p>
+                    </div>
+                  ) : (
+                    recentScans.map((scan) => (
+                      <div
+                        key={scan.id}
+                        className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-all ${
+                          scan.success
+                            ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                            : 'bg-rose-50/70 border-rose-200 text-rose-950'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                              scan.success ? 'bg-emerald-200/80 text-emerald-800' : 'bg-rose-200/80 text-rose-800'
+                            }`}
+                          >
+                            {scan.success ? <Check className="w-4 h-4 font-black" /> : <AlertCircle className="w-4 h-4" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold truncate">{scan.name}</div>
+                            <div className="text-[11px] opacity-75 truncate">{scan.plan}</div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 font-mono text-[11px] font-bold opacity-70">
+                          {scan.time}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             ) : scanResult ? (
-              <div
-                className={`p-5 sm:p-6 rounded-2xl border text-center space-y-3 ${
-                  scanResult.success
-                    ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
-                    : 'bg-rose-50/90 border-rose-200 text-rose-950'
-                }`}
-              >
-                {scanResult.success ? (
-                  <>
-                    <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-                    <div>
-                      <h4 className="text-base font-black text-slate-900">{scanResult.data?.customer?.name}</h4>
-                      <p className="text-xs font-bold font-mono text-emerald-700">{scanResult.data?.customer?.code}</p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl text-xs border border-emerald-100 text-left space-y-1">
-                      <div className="text-slate-600">प्लॅन: <strong>{scanResult.data?.plan}</strong></div>
-                      <div className="text-slate-600">
-                        जेवण: <strong>{mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता'}</strong>
-                      </div>
-                      <div className="text-slate-600">
-                        वेळ: <strong className="font-mono">{new Date().toLocaleTimeString('mr-IN')}</strong>
-                      </div>
-                    </div>
-                    <span className="inline-block px-3 py-1 bg-[#205D48] text-white text-xs font-bold rounded-full">
-                      {scanResult.message || 'ग्राहकाची उपस्थिती यशस्वीरित्या नोंदवली.'}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="w-12 h-12 text-rose-600 mx-auto" />
-                    <h4 className="text-base font-bold text-rose-950">हजेरी नाकारली गेली</h4>
-                    <p className="text-xs font-semibold text-rose-800 leading-relaxed">
-                      {scanResult.message}
-                    </p>
-                  </>
-                )}
-              </div>
+              <QrScanResultCard result={scanResult} onDismiss={clearScanResult} />
             ) : (
               <div className="p-10 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 space-y-2">
                 <QrCode className="w-10 h-10 mx-auto text-slate-300" />

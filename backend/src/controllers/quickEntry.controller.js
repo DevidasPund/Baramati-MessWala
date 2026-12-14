@@ -361,6 +361,10 @@ export const quickAddAttendance = async (req, res, next) => {
       return errorResponse(res, result.reason, 400, {
         code: result.code,
         alreadyMarked: Boolean(result.alreadyMarked),
+        markedAt: result.markedAt || null,
+        existingScanTime: result.existingScanTime || null,
+        mealType: normalizedMeal,
+        plan: result.planName || null,
         customer: { name: customer.name, code: customer.customerCode },
       });
     }

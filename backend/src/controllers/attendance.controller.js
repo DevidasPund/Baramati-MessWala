@@ -8,6 +8,7 @@ import {
   getStartOfDayIST,
   getEndOfDayIST,
   getCurrentMealTypeIST,
+  getCurrentHoursMinutesIST,
 } from '../utils/timezone.js';
 import { verifyCustomerQrInput, getQrTokenDigest } from '../utils/qrToken.js';
 import { subscribeAttendanceStream, publishAttendanceEvent } from '../utils/realtimeHub.js';
@@ -156,6 +157,7 @@ export const processAttendanceRecord = async ({
   method,
   staffId = null,
   notes = null,
+  db = prisma,
 }) => {
   // 1. Verify customer status & account approval
   // Expected Behavior:
@@ -211,7 +213,7 @@ export const processAttendanceRecord = async ({
   const endOfDay = getEndOfDayIST(effectiveDateStr);
 
   // Fetch all subscriptions for customer ordered newest first, then validate IST calendar boundaries
-  const allSubscriptions = await prisma.subscription.findMany({
+  const allSubscriptions = await db.subscription.findMany({
     where: { customerId: customer.id },
     include: { plan: true },
     orderBy: { createdAt: 'desc' },
@@ -313,7 +315,7 @@ export const processAttendanceRecord = async ({
   const activeSubscription = eligibleSubscription;
 
   // 4. Verify customer has not requested a meal skip for this meal & date
-  const skipRequest = await prisma.mealRequest.findFirst({
+  const skipRequest = await db.mealRequest.findFirst({
     where: {
       customerId: customer.id,
       requestType: 'MEAL_SKIP',
@@ -336,7 +338,7 @@ export const processAttendanceRecord = async ({
   // 5. Verify no duplicate attendance & create atomically (handles simultaneous scans via P2002)
   let attendance;
   try {
-    attendance = await prisma.attendance.create({
+    attendance = await db.attendance.create({
       data: {
         customerId: customer.id,
         mealType,
@@ -361,20 +363,42 @@ export const processAttendanceRecord = async ({
     });
   } catch (err) {
     if (err?.code === 'P2002') {
+      const existing = await db.attendance.findUnique({
+        where: {
+          unique_customer_meal_date: {
+            customerId: customer.id,
+            mealType,
+            date: effectiveDateStr,
+          },
+        },
+      });
+      const existingScanDate = existing?.scanTime ? new Date(existing.scanTime) : null;
+      const markedAt =
+        existingScanDate && !Number.isNaN(existingScanDate.getTime())
+          ? getCurrentHoursMinutesIST(existingScanDate)
+          : null;
       return {
         allowed: false,
         code: 'ALREADY_MARKED',
         alreadyMarked: true,
-        reason: 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
+        markedAt,
+        existingScanTime: existingScanDate ? existingScanDate.toISOString() : null,
+        mealType,
+        planName: activeSubscription.plan?.name || null,
+        reason: markedAt
+          ? `आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे (Already marked at ${markedAt}).`
+          : 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
       };
     }
     throw err;
   }
 
+  const scanDate = attendance?.scanTime ? new Date(attendance.scanTime) : new Date();
   return {
     allowed: true,
     attendance,
     planName: activeSubscription.plan.name,
+    markedAt: getCurrentHoursMinutesIST(scanDate),
   };
 };
 
@@ -412,6 +436,15 @@ export const scanMessQrByCustomer = async (req, res, next) => {
       return errorResponse(res, result.reason, 400, {
         code: result.code,
         alreadyMarked: Boolean(result.alreadyMarked),
+        markedAt: result.markedAt || null,
+        existingScanTime: result.existingScanTime || null,
+        mealType: session.mealType,
+        plan: result.planName || null,
+        customer: {
+          id: customer.id,
+          name: customer.name,
+          code: customer.customerCode,
+        },
       });
     }
 
@@ -432,6 +465,13 @@ export const scanMessQrByCustomer = async (req, res, next) => {
     return successResponse(res, 'ग्राहक खाते मंजूर आहे. उपस्थिती नोंदवली.', {
       attendance: result.attendance,
       plan: result.planName,
+      mealType: session.mealType,
+      markedAt: result.markedAt,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        code: customer.customerCode,
+      },
     });
   } catch (error) {
     next(error);
@@ -502,7 +542,12 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
       return errorResponse(res, result.reason, 400, {
         code: result.code,
         alreadyMarked: Boolean(result.alreadyMarked),
+        markedAt: result.markedAt || null,
+        existingScanTime: result.existingScanTime || null,
+        mealType: effectiveMealType,
+        plan: result.planName || null,
         customer: {
+          id: customer.id,
           name: customer.name,
           code: customer.customerCode,
         },
@@ -532,6 +577,8 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
     return successResponse(res, 'ग्राहक खाते मंजूर आहे. उपस्थिती नोंदवली.', {
       attendance: result.attendance,
       plan: result.planName,
+      mealType: effectiveMealType,
+      markedAt: result.markedAt,
       customer: {
         id: customer.id,
         name: customer.name,
@@ -568,21 +615,60 @@ export const recordManualAttendance = async (req, res, next) => {
     });
 
     if (existing) {
-      return errorResponse(res, `Attendance for ${mealType} on ${date} already exists for this customer.`, 409);
+      const markedAt = existing.scanTime ? getCurrentHoursMinutesIST(new Date(existing.scanTime)) : null;
+      return errorResponse(
+        res,
+        markedAt
+          ? `Attendance for ${mealType} on ${date} already marked at ${markedAt}.`
+          : `Attendance for ${mealType} on ${date} already exists for this customer.`,
+        409,
+        {
+          code: 'ALREADY_MARKED',
+          alreadyMarked: true,
+          markedAt,
+          existingScanTime: existing.scanTime ? new Date(existing.scanTime).toISOString() : null,
+          mealType,
+        }
+      );
     }
 
-    const attendance = await prisma.attendance.create({
-      data: {
-        customerId,
-        mealType,
-        date,
-        method: 'MANUAL_ADMIN',
-        scannedById: req.user.staff?.id || null,
-        notes: notes || 'Manually entered by admin',
-        isVerified: true,
-      },
-      include: { customer: true },
-    });
+    let attendance;
+    try {
+      attendance = await prisma.attendance.create({
+        data: {
+          customerId,
+          mealType,
+          date,
+          method: 'MANUAL_ADMIN',
+          scannedById: req.user.staff?.id || null,
+          notes: notes || 'Manually entered by admin',
+          isVerified: true,
+        },
+        include: { customer: true },
+      });
+    } catch (createErr) {
+      if (createErr?.code === 'P2002') {
+        const raceExisting = await prisma.attendance.findUnique({
+          where: { unique_customer_meal_date: { customerId, mealType, date } },
+        });
+        const markedAt = raceExisting?.scanTime ? getCurrentHoursMinutesIST(new Date(raceExisting.scanTime)) : null;
+        return errorResponse(
+          res,
+          markedAt
+            ? `Attendance for ${mealType} on ${date} already marked at ${markedAt}.`
+            : `Attendance for ${mealType} on ${date} already exists for this customer.`,
+          409,
+          {
+            code: 'ALREADY_MARKED',
+            alreadyMarked: true,
+            markedAt,
+            existingScanTime: raceExisting?.scanTime ? new Date(raceExisting.scanTime).toISOString() : null,
+            mealType,
+          }
+        );
+      }
+      throw createErr;
+    }
 
     await logAudit(req.user.id, 'MANUAL_ATTENDANCE_ENTRY', 'Attendance', attendance.id, req.body, req);
 

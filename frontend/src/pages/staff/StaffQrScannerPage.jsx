@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   Camera,
-  CheckCircle2,
-  AlertCircle,
   AlertTriangle,
   Coffee,
   Utensils,
@@ -15,33 +13,14 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
+import { QrScanResultCard } from '../../components/common/QrScanResultCard';
+import {
+  triggerScanFeedback,
+  buildSuccessScanResult,
+  buildErrorScanResult,
+} from '../../utils/scanFeedback';
 
-const playChime = (type = 'success') => {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    if (type === 'success') {
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.2);
-    } else {
-      osc.frequency.setValueAtTime(220, ctx.currentTime);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.35);
-    }
-  } catch {
-    // Ignore autoplay restriction before user interaction
-  }
-};
+const RESULT_AUTO_CLEAR_MS = 4500;
 
 export const StaffQrScannerPage = () => {
   const [mealType, setMealType] = useState('LUNCH');
@@ -60,6 +39,25 @@ export const StaffQrScannerPage = () => {
   const scannerRef = useRef(null);
   const lastScanRef = useRef({ token: '', timestamp: 0 });
   const isProcessingRef = useRef(false);
+  const resultTimerRef = useRef(null);
+
+  const scheduleResultClear = useCallback(() => {
+    if (resultTimerRef.current) {
+      clearTimeout(resultTimerRef.current);
+    }
+    resultTimerRef.current = setTimeout(() => {
+      setScanResult(null);
+      resultTimerRef.current = null;
+    }, RESULT_AUTO_CLEAR_MS);
+  }, []);
+
+  const clearScanResult = useCallback(() => {
+    if (resultTimerRef.current) {
+      clearTimeout(resultTimerRef.current);
+      resultTimerRef.current = null;
+    }
+    setScanResult(null);
+  }, []);
 
   // Determine default active meal based on Asia/Kolkata IST hour
   useEffect(() => {
@@ -137,6 +135,9 @@ export const StaffQrScannerPage = () => {
 
   useEffect(() => {
     return () => {
+      if (resultTimerRef.current) {
+        clearTimeout(resultTimerRef.current);
+      }
       if (scannerRef.current) {
         try {
           if (scannerRef.current.isScanning) {
@@ -164,17 +165,12 @@ export const StaffQrScannerPage = () => {
         : { qrToken: token, mealType };
       const res = await api.post('/attendance/scan-customer-qr', payload);
 
-      playChime('success');
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(100);
-      }
+      triggerScanFeedback('success');
 
       const createdId = res.data?.attendance?.id;
-      setScanResult({
-        success: true,
-        message: res.message || 'ग्राहकाची उपस्थिती यशस्वीरित्या नोंदवली.',
-        data: res.data,
-      });
+      const formattedResult = buildSuccessScanResult(res, mealType);
+      setScanResult(formattedResult);
+      scheduleResultClear();
 
       setRecentScans((prev) => {
         if (createdId && prev.some((item) => item.attendanceId === createdId)) {
@@ -184,50 +180,50 @@ export const StaffQrScannerPage = () => {
           {
             id: createdId || Date.now(),
             attendanceId: createdId,
-            name: res.data?.customer?.name || 'ग्राहक',
-            code: res.data?.customer?.code || '',
-            plan: res.data?.plan || 'सक्रिय प्लॅन',
-            mealType,
-            time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            name: formattedResult.customerName,
+            code: formattedResult.customerCode,
+            plan: formattedResult.planName,
+            mealType: formattedResult.mealType,
+            time: formattedResult.markedAt,
             success: true,
           },
           ...prev.slice(0, 9),
         ];
       });
 
-      toast.success(res.message || 'उपस्थिती नोंदवली!');
+      toast.success(formattedResult.message || 'उपस्थिती नोंदवली!');
       setManualToken('');
       if (explicitCustomerId) {
         setLookupQuery('');
         setLookupResults([]);
       }
     } catch (err) {
-      playChime('error');
-      const errCode = err.code || err.response?.data?.code;
-      const customerMeta = err.response?.data?.errors?.customer;
-      const errMsg = err.message || 'हजेरी पडताळणी अयशस्वी';
+      triggerScanFeedback('error');
+      const errorResult = buildErrorScanResult(err, mealType);
 
-      setScanResult({
-        success: false,
-        code: errCode,
-        customer: customerMeta,
-        message: errMsg,
-      });
+      setScanResult(errorResult);
+      scheduleResultClear();
 
       setRecentScans((prev) => [
         {
           id: Date.now(),
-          name: customerMeta?.name || (errCode === 'ALREADY_MARKED' ? 'आधीच नोंदवले' : 'अस्वीकृत'),
-          code: customerMeta?.code || '',
-          plan: errMsg,
-          mealType,
-          time: new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          name:
+            errorResult.customerName ||
+            (errorResult.alreadyMarked ? 'आधीच नोंदवले' : 'अस्वीकृत'),
+          code: errorResult.customerCode,
+          plan: errorResult.duplicateBanner || errorResult.message,
+          mealType: errorResult.mealType,
+          time: errorResult.markedAt || new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           success: false,
         },
         ...prev.slice(0, 9),
       ]);
 
-      toast.error(errMsg);
+      toast.error(
+        errorResult.duplicateBanner
+          ? `${errorResult.duplicateBanner} — ${errorResult.message}`
+          : errorResult.message
+      );
     } finally {
       setLoading(false);
     }
@@ -447,42 +443,8 @@ export const StaffQrScannerPage = () => {
             <div className="p-6 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 text-xs">
               ग्राहकाचा QR कोड स्कॅन करा किंवा वर ग्राहक शोधून हजेरी नोंदवा.
             </div>
-          ) : scanResult.success ? (
-            <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-md shadow-emerald-500/20">
-                <CheckCircle2 className="w-7 h-7" />
-              </div>
-              <div>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px] font-black uppercase tracking-wider">
-                  वैध / हजेरी नोंदवली
-                </span>
-                <h4 className="font-black text-lg text-emerald-950 mt-1">{scanResult.data?.customer?.name}</h4>
-                <p className="text-xs font-mono font-bold text-emerald-700">{scanResult.data?.customer?.code}</p>
-              </div>
-              <p className="text-xs font-bold text-emerald-800">{scanResult.message}</p>
-            </div>
           ) : (
-            <div className={`p-5 rounded-2xl text-center space-y-3 border ${
-              scanResult.code === 'ALREADY_MARKED'
-                ? 'bg-amber-50 border-amber-200'
-                : 'bg-rose-50 border-rose-200'
-            }`}>
-              <div className={`w-12 h-12 rounded-2xl text-white flex items-center justify-center mx-auto shadow-md ${
-                scanResult.code === 'ALREADY_MARKED'
-                  ? 'bg-amber-500 shadow-amber-500/20'
-                  : 'bg-rose-500 shadow-rose-500/20'
-              }`}>
-                <AlertCircle className="w-7 h-7" />
-              </div>
-              {scanResult.customer?.name && (
-                <p className="text-sm font-black text-slate-900">
-                  {scanResult.customer.name} ({scanResult.customer.code})
-                </p>
-              )}
-              <p className={`text-sm font-black ${scanResult.code === 'ALREADY_MARKED' ? 'text-amber-900' : 'text-rose-900'}`}>
-                {scanResult.message}
-              </p>
-            </div>
+            <QrScanResultCard result={scanResult} onDismiss={clearScanResult} />
           )}
 
           {/* Live Recent Scans Feed */}
