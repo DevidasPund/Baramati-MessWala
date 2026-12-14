@@ -27,10 +27,11 @@ The project maintains redundant, timestamped backups across multiple formats:
 
 ## 2. Generating On-Demand Database Backups
 
-### Creating a Fresh Supabase / PostgreSQL SQL Dump:
+### Creating a Fresh Supabase / PostgreSQL SQL Dump (Secure `PGPASSFILE` Method):
 ```powershell
-# Using pg_dump
-pg_dump -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres --clean -F p -f backups/messmate_backup_latest.sql
+# Use PGPASSFILE or secure prompt; never pass passwords on the CLI or commit backups
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres -F c -f backups/messmate_prod_backup_YYYYMMDD_HHMMSS.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" --list backups/messmate_prod_backup_YYYYMMDD_HHMMSS.dump
 ```
 
 ### Exporting All 19 Relational Entities to JSON:

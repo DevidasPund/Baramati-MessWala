@@ -26,6 +26,10 @@ try {
       const decoded = Buffer.from(rawKey, 'base64').toString('utf8');
       credential = cert(JSON.parse(decoded));
     }
+  } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS && fs.existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)) {
+    console.log('[Firebase Admin] Initializing via GOOGLE_APPLICATION_CREDENTIALS file path.');
+    const serviceAccount = JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8'));
+    credential = cert(serviceAccount);
   } else if (fs.existsSync(serviceAccountPath)) {
     console.log('[Firebase Admin] Found local firebase-service-account.json file.');
     const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));

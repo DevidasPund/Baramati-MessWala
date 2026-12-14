@@ -11,10 +11,12 @@
 ## 1. Git Branch & Commit Status — **PASS**
 - **Branch:** `upgrade-v2`
 - **Backup Branch:** `backup-upgrade-v2-pre-reconcile` (`db1879f`)
-- **Latest Verified Changes Included:**
-  - `backend/src/config/envValidation.js`: Added strict Firebase project ID isolation guards so `staging` cannot use `baramati-messwala`/`303461128503` and `production` cannot use `messmate-staging`/`demo-messmate-local`/`messmate-local`.
-  - `backend/src/server.js`: Added `SIGTERM` and `SIGINT` graceful shutdown closing HTTP server and disconnecting Prisma.
-  - `firestore.rules`, `backend/src/repositories/firestoreAdapter.js`, `frontend/src/services/useFirestoreRealtime.js`, `backend/src/config/firebase.js`.
+- **Protected Production Firebase Project:** `baramati-messwala` (`303461128503`)
+- **Staging Firebase Project:** `messmate-staging`
+- **Latest Code Changes:**
+  - `backend/src/config/firebase.js`: Added `GOOGLE_APPLICATION_CREDENTIALS` file-path credential loading alongside modular `firebase-admin/*` imports and local emulator support.
+  - `backend/src/config/envValidation.js`: Added strict Firebase project ID isolation guards (`staging` vs `production`).
+  - `backend/src/server.js`: Added `SIGTERM` and `SIGINT` graceful shutdown.
 - **No secrets, `.env` files, service account JSONs, or production backups are tracked or committed.**
 
 ---
@@ -27,7 +29,7 @@
 ---
 
 ## 3. Pending Work — **BLOCKED / REQUIRES APPROVAL**
-- **BLOCKED:** Live `messmate-staging` Firebase Admin BCRYPT sign-in test (`FIREBASE_SERVICE_ACCOUNT_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_TOKEN` all absent; `firebase projects:list` unauthenticated; no local service-account `.json` found).
+- **COMPLETE (PASS):** Live `messmate-staging` Firebase Admin SDK initialization (`GOOGLE_APPLICATION_CREDENTIALS`), `auth.listUsers()` (`0` existing users), invalid token rejection, and live `testStagingBcryptAuth.js --staging-project=messmate-staging` (`signInWithPassword` + BCRYPT + UUID + Custom Claims + cleanup) all passed.
 - **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) backup export & production migration (`node scripts/migratePostgresToFirestore.js --validate` against `backend/.env` returned `Authentication failed against database server`; `SUPABASE_SERVICE_ROLE_KEY` is unset; local `pg_dump (PostgreSQL) 17.10` binary is ready once valid credentials are supplied).
 - **BLOCKED:** Android Debug/Release APK build & device testing (Android Studio / Android SDK / `adb` / `ANDROID_HOME` missing on build machine).
 - **REQUIRES APPROVAL:** `git push`, Render backend deploy, Vercel frontend deploy, Firebase rules/functions deploy, and live production migration.
@@ -64,10 +66,10 @@
 
 ---
 
-## 8. Firebase Authentication Status — **PASS (EMULATOR) / BLOCKED (LIVE STAGING & PROD)**
+## 8. Firebase Authentication Status — **PASS (LIVE STAGING & EMULATOR) / NOT EXECUTED (PROD)**
 - Express JWT auth (Admin, Staff, Customer) **PASS** in staging.
-- Firebase Auth BCRYPT import & ID token verification **PASS** in Auth Emulator.
-- Live `messmate-staging` Admin SDK sign-in **BLOCKED** (missing Admin SDK credentials); production `baramati-messwala` untouched.
+- Firebase Auth BCRYPT import, UUID preservation, Custom Claims, invalid token rejection, and `signInWithPassword` **PASS** on live **`messmate-staging`** (`GOOGLE_APPLICATION_CREDENTIALS`) and in Auth Emulator (`firebaseAuthMiddleware.test.js` `3/3` passed).
+- Production `baramati-messwala` untouched. *(Verify any previously exposed key is revoked in Google Cloud Console.)*
 
 ---
 
@@ -110,7 +112,7 @@
 - **Frontend Production (Vercel):** `VITE_API_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 
 ## 16. Deployment Checklist & 17. Remaining External Blockers
-1. **BLOCKED:** Supply `messmate-staging` Admin SDK credentials to verify live staging Firebase Auth BCRYPT sign-in.
-2. **BLOCKED:** Supply valid production Supabase credentials on an authorized runner to take backup and run `migratePostgresToFirestore.js --validate` / `--execute`.
-3. **BLOCKED:** Install Android Studio / SDK / `ANDROID_HOME` before building and testing `app-debug.apk`.
-4. **REQUIRES APPROVAL:** Explicit owner authorization for `git push`, Render deploy, Vercel deploy, Firebase rules/functions deploy, and release keystore creation.
+1. **BLOCKED:** Supply valid production Supabase credentials (`DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`) on an authorized runner to take a verified `pg_dump` backup and run `migratePostgresToFirestore.js --validate`.
+2. **BLOCKED:** Install Android Studio / SDK / `ANDROID_HOME` before building and testing `app-debug.apk`.
+3. **SECURITY REMINDER:** Ensure any previously exposed Firebase service-account key is revoked in Google Cloud Console.
+4. **REQUIRES APPROVAL:** Explicit owner authorization for `git push`, Render deploy, Vercel deploy, Firebase rules/functions deploy, live migration `--execute`, and release keystore creation.

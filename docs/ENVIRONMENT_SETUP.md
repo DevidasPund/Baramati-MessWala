@@ -54,6 +54,6 @@ Enforced at backend startup by `backend/src/config/envValidation.js`:
 ---
 
 ## 4. Missing-Credentials Status Report (Verified 2026-12-14)
-- **Local Staging Firebase Admin SDK (`messmate-staging`):** Missing (`FIREBASE_SERVICE_ACCOUNT_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_TOKEN` all unset; `firebase projects:list` unauthenticated).
+- **Local Staging Firebase Admin SDK (`messmate-staging`):** **CONFIGURED & VERIFIED** via local `GOOGLE_APPLICATION_CREDENTIALS` JSON outside the repository (live `messmate-staging` Admin SDK, `listUsers`, BCRYPT `signInWithPassword`, and Custom Claims passed). *Ensure any previously exposed key is revoked in Google Cloud Console.*
 - **Live Supabase Production DB (`kaiimhojwfgefbkiwzkm`):** `backend/.env` credentials fail authentication (`Authentication failed against database server`); `SUPABASE_SERVICE_ROLE_KEY` is empty.
 - **Production Firebase Web App (`baramati-messwala`):** To be set in Vercel dashboard before production deploy.

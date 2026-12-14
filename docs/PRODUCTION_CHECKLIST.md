@@ -14,7 +14,7 @@
 | 7 | Frontend Vite production build & PWA Service Worker safety | **PASS** | `2379` modules built cleanly; `sw.js` skips `/api`, `/uploads`, non-GET |
 | 8 | Postgres -> Firestore migration pipeline (Emulator) | **PASS** | `migratePostgresToFirestore.js` `--dry-run`, `--validate`, `--emulator` passed (`0` errors) |
 | 9 | Staging BCRYPT Auth & Custom Claims (Emulator) | **PASS** | `testStagingBcryptAuth.js --emulator` & `importUsersToFirebaseAuth.js --emulator --synthetic` passed |
-| 10 | Live `messmate-staging` Firebase Admin Auth verification | **BLOCKED** | Missing `messmate-staging` service account credentials |
+| 10 | Live `messmate-staging` Firebase Admin Auth & BCRYPT verification | **PASS** | Verified via `GOOGLE_APPLICATION_CREDENTIALS` (`listUsers`, `signInWithPassword`, Custom Claims) |
 | 11 | Live Supabase backup (`pg_dump`) & migration `--validate` | **BLOCKED** | `pg_dump 17.10` ready, but `backend/.env` Supabase DB auth fails |
 | 12 | Android Debug/Release APK build & device QA | **BLOCKED / NOT TESTED** | Android Studio, Android SDK, `adb`, and `ANDROID_HOME` missing |
 | 13 | Render, Vercel & Firebase deployment + DNS cutover | **REQUIRES APPROVAL** | Configs ready; awaiting explicit owner approval |
