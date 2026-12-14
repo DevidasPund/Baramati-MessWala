@@ -30,8 +30,10 @@ export const StaffLayout = () => {
     { name: t('staff.customerSearch'), path: '/staff/search', icon: Search },
   ];
 
+  const showFloatingScan = location.pathname !== '/staff/qr-scanner';
+
   return (
-    <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col pb-20 md:pb-8 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col overflow-x-hidden">
       {/* Header */}
       <header className="bg-[#205D48] text-white border-b border-[#123F30] sticky top-0 z-40 shadow-sm">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
@@ -107,18 +109,24 @@ export const StaffLayout = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 p-3 sm:p-6 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
+      <main
+        className={`flex-1 max-w-5xl mx-auto w-full min-w-0 p-3 sm:p-6 ${
+          showFloatingScan
+            ? 'pb-[calc(8.75rem+env(safe-area-inset-bottom,0px))] md:pb-24'
+            : 'pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+        }`}
+      >
         <Outlet />
       </main>
 
-      {location.pathname !== '/staff/qr-scanner' && (
-        <FloatingScanCta to="/staff/qr-scanner" />
+      {showFloatingScan && (
+        <FloatingScanCta to="/staff/qr-scanner" desktopBreakpoint="md" />
       )}
 
       {/* Mobile Bottom Bar */}
       <nav
         aria-label="Staff bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EAE3D2] shadow-lg px-1 py-1 pb-safe grid grid-cols-5 items-stretch h-16"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EAE3D2] shadow-lg px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] grid grid-cols-5 items-stretch min-h-[4rem]"
       >
         {navLinks.map((item) => {
           const isActive = location.pathname === item.path;

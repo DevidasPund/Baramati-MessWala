@@ -600,7 +600,7 @@ export const AdminLayout = () => {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 px-3 py-3 sm:p-6 lg:p-7 max-w-[1440px] mx-auto w-full pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
+        <main className="flex-1 px-3 py-3 sm:p-6 lg:p-7 max-w-[1440px] mx-auto w-full pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
           <Outlet />
         </main>
 

@@ -462,7 +462,7 @@ export const AdminDashboardPage = () => {
 
   return (
     <PullToRefresh onRefresh={() => loadDashboardData(true)} refreshing={refreshing}>
-      <div className="space-y-4 sm:space-y-6 pb-24 lg:pb-8">
+      <div className="space-y-4 sm:space-y-6 pb-16 lg:pb-14">
         <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
 
         {/* 1. Friendly Hero Header with Clear Actions */}
