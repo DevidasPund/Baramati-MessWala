@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import path from 'path';
 import rateLimit from 'express-rate-limit';
 import prisma from './config/db.js';
+import { firestoreDb, isFirebaseInitialized } from './config/firebase.js';
 import { getSecureStorageUrl } from './controllers/storage.controller.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -185,9 +186,15 @@ app.get('/api/health', async (req, res) => {
   let dbStatus = 'disconnected';
   let latencyMs = null;
 
+  const dbDriver = process.env.DB_DRIVER || 'postgres';
   try {
-    await prisma.$queryRaw`SELECT 1 as live_check;`;
-    dbStatus = 'connected';
+    if (dbDriver === 'firestore' && isFirebaseInitialized && firestoreDb) {
+      await firestoreDb.collection('businessSettings').limit(1).get();
+      dbStatus = 'connected';
+    } else {
+      await prisma.$queryRaw`SELECT 1 as live_check;`;
+      dbStatus = 'connected';
+    }
     latencyMs = Date.now() - start;
   } catch (err) {
     dbStatus = 'error';
@@ -200,8 +207,12 @@ app.get('/api/health', async (req, res) => {
     status: isHealthy ? 'healthy' : 'unhealthy',
     application: 'MessMate',
     database: {
+      driver: dbDriver,
       status: dbStatus,
       latencyMs: latencyMs !== null ? `${latencyMs}ms` : 'N/A',
+    },
+    firebase: {
+      configured: isFirebaseInitialized,
     },
     timestamp: new Date().toISOString(),
   });

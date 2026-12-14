@@ -23,6 +23,8 @@ const LoginPage = lazy(() => import('./pages/public/LoginPage').then((m) => ({ d
 const RegisterPage = lazy(() => import('./pages/public/RegisterPage').then((m) => ({ default: m.RegisterPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/public/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
 const DownloadAppPage = lazy(() => import('./pages/public/DownloadAppPage').then((m) => ({ default: m.DownloadAppPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/public/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./pages/public/TermsPage').then((m) => ({ default: m.TermsPage })));
 
 // Admin Pages (Lazy - Heavy analytics, tables & scanners loaded on demand)
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
@@ -104,6 +106,8 @@ function App() {
           <Route path="/register" element={<PublicLayout><RegisterPage /></PublicLayout>} />
           <Route path="/forgot-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
           <Route path="/download" element={<PublicLayout><DownloadAppPage /></PublicLayout>} />
+          <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicyPage /></PublicLayout>} />
+          <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
           <Route path="/reset-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
 
           {/* Admin Dashboard */}
