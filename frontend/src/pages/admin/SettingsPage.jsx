@@ -391,7 +391,7 @@ export const SettingsPage = () => {
               type="button"
               onClick={handleManualBackup}
               disabled={backingUp}
-              className="px-5 py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer min-h-[40px]"
+              className="px-5 py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-75 cursor-pointer min-h-[40px]"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${backingUp ? 'animate-spin' : ''}`} />
               <span>{backingUp ? 'बॅकअप तयार होत आहे...' : 'डेटाबॅकअप आत्ताच घ्या (Backup Now)'}</span>
@@ -405,13 +405,13 @@ export const SettingsPage = () => {
             <HeartHandshake className="w-4 h-4 text-blue-600" />
             <span>प्रणाली विकासक: <strong className="text-slate-900 font-bold">देविदास पुंड (Devidas Pund)</strong></span>
           </div>
-          <span className="font-mono text-slate-400 text-[11px]">MessMate Production v1.0.0</span>
+          <span className="font-mono text-slate-600 text-[11px]">MessMate Production v1.0.0</span>
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+          className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-75"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? 'सेटिंग्ज जतन होत आहेत...' : 'सर्व सेटिंग्ज सेव्ह करा'}</span>

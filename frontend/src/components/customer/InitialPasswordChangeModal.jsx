@@ -145,7 +145,7 @@ export const InitialPasswordChangeModal = ({ isOpen }) => {
                 type="button"
                 onClick={() => setShowCurrent(!showCurrent)}
                 aria-label="Toggle current password visibility"
-                className="absolute right-3 p-1 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                className="absolute right-3 p-1 text-slate-600 hover:text-slate-600 focus:outline-none cursor-pointer"
               >
                 {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -169,12 +169,12 @@ export const InitialPasswordChangeModal = ({ isOpen }) => {
                 type="button"
                 onClick={() => setShowNew(!showNew)}
                 aria-label="Toggle new password visibility"
-                className="absolute right-3 p-1 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                className="absolute right-3 p-1 text-slate-600 hover:text-slate-600 focus:outline-none cursor-pointer"
               >
                 {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-600 mt-1">
               {isMarathi
                 ? 'नवीन पासवर्ड मोबाइल नंबरपेक्षा वेगळा आणि मजबूत असावा.'
                 : 'Choose a unique password different from your phone number.'}

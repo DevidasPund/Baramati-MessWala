@@ -302,7 +302,7 @@ export const LoginPage = () => {
               className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
                 roleTab === 'CUSTOMER'
                   ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
               }`}
             >
               <UserCheck className="w-3.5 h-3.5" />
@@ -318,7 +318,7 @@ export const LoginPage = () => {
               className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
                 roleTab === 'ADMIN'
                   ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -376,12 +376,12 @@ export const LoginPage = () => {
                         }
                       }}
                       placeholder={isMarathi ? '१०-अंकी मोबाइल नंबर' : '10-digit mobile number'}
-                      className="flex-1 min-w-0 h-full px-3 bg-transparent text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none font-sans"
+                      className="flex-1 min-w-0 h-full px-3 bg-transparent text-stone-900 dark:text-white text-sm font-medium placeholder:text-[#556159] dark:placeholder:text-stone-300 focus:outline-none font-sans"
                     />
                   </div>
                 ) : (
                   <>
-                    <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-400">
+                    <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-600">
                       {identifier.includes('@') ? (
                         <Mail className="w-4 h-4 text-[#9B521F]" />
                       ) : (
@@ -398,7 +398,7 @@ export const LoginPage = () => {
                         if (errorMessage) setErrorMessage('');
                       }}
                       placeholder={isMarathi ? 'admin@baramatimesswala.com किंवा फोन' : 'Email or mobile number'}
-                      className="w-full pl-10 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all"
+                      className="w-full pl-10 pr-4 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder:text-[#556159] dark:placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all"
                     />
                   </>
                 )}
@@ -424,7 +424,7 @@ export const LoginPage = () => {
               </div>
 
               <div className="relative flex items-center">
-                <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-400">
+                <div className="absolute left-3.5 flex items-center pointer-events-none text-stone-600">
                   <Lock className="w-4 h-4 text-[#9B521F]" />
                 </div>
                 <input
@@ -438,12 +438,12 @@ export const LoginPage = () => {
                       ? (isMarathi ? 'आपला पासवर्ड किंवा पिन टाका' : 'Enter PIN or password')
                       : (isMarathi ? 'व्यवस्थापक / कर्मचारी पासवर्ड टाका' : 'Enter Admin / Staff password')
                   }
-                  className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
+                  className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-white dark:bg-[#281309] border border-stone-200 dark:border-[#4A200E] rounded-xl text-stone-900 dark:text-white text-sm font-medium placeholder:text-[#556159] dark:placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#d6112b]/25 focus:border-[#d6112b] transition-all font-sans"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 p-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 focus:outline-none transition-colors"
+                  className="absolute right-2.5 p-2 text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white focus:outline-none transition-colors"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -483,7 +483,7 @@ export const LoginPage = () => {
 
           {/* New Customer Registration CTA */}
           <div className="mt-5 pt-4 border-t border-stone-200/60 dark:border-stone-800/60 text-center font-marathi">
-            <p className="text-xs text-stone-600 dark:text-stone-400">
+            <p className="text-xs text-stone-600 dark:text-stone-300">
               {isMarathi ? 'आपण बारामती मेसचे नवीन ग्राहक आहात?' : 'New to Baramati Messwala?'}
             </p>
             <Link
@@ -510,7 +510,7 @@ export const LoginPage = () => {
 
           {/* Footer Branch Badge */}
           <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/50 text-center">
-            <p className="text-[11px] text-stone-400 dark:text-stone-500 font-marathi">
+            <p className="text-[11px] text-stone-600 dark:text-stone-300 font-marathi">
               शाखा नं. १९, बारामती • सुरक्षित मेस व्यवस्थापन प्रणाली
             </p>
           </div>

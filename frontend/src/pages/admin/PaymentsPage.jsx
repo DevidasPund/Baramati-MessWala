@@ -146,7 +146,7 @@ export const PaymentsPage = () => {
       {/* Filter Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-slate-400" />
+          <Filter className="w-4 h-4 text-slate-600" />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -186,7 +186,7 @@ export const PaymentsPage = () => {
                     <td className="py-3.5 px-5 font-bold font-mono text-slate-900">{p.paymentNumber}</td>
                     <td className="py-3.5 px-5">
                       <div className="font-bold text-slate-900">{p.customer?.name}</div>
-                      <div className="text-[10px] font-mono text-slate-400">{p.customer?.customerCode}</div>
+                      <div className="text-[10px] font-mono text-slate-600">{p.customer?.customerCode}</div>
                     </td>
                     <td className="py-3.5 px-5 font-bold text-emerald-600">
                       ₹{Number(p.amount).toLocaleString('en-IN')}
@@ -205,7 +205,7 @@ export const PaymentsPage = () => {
                           <span>स्क्रीनशॉट पहा</span>
                         </button>
                       ) : (
-                        <span className="text-slate-400 text-[10px]">उपलब्ध नाही</span>
+                        <span className="text-slate-600 text-[10px]">उपलब्ध नाही</span>
                       )}
                     </td>
                     <td className="py-3.5 px-5 text-slate-500">
@@ -239,7 +239,7 @@ export const PaymentsPage = () => {
                           </button>
                         </div>
                       ) : (
-                        <span className="text-slate-400 text-[11px] font-medium">प्रक्रिया पूर्ण</span>
+                        <span className="text-slate-600 text-[11px] font-medium">प्रक्रिया पूर्ण</span>
                       )}
                     </td>
                   </tr>
@@ -249,7 +249,7 @@ export const PaymentsPage = () => {
           </div>
         ) : (
           <div className="text-center py-16 space-y-2">
-            <IndianRupee className="w-8 h-8 text-slate-300 mx-auto" />
+            <IndianRupee className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">कोणतेही पेमेंट रेकॉर्ड आढळले नाही.</p>
           </div>
         )}
@@ -261,7 +261,7 @@ export const PaymentsPage = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">थेट पेमेंट नोंदणी</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
 
             <form onSubmit={handleRecordPayment} className="space-y-4 text-xs">
@@ -358,7 +358,7 @@ export const PaymentsPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
                   {submitting ? 'नोंद होत आहे...' : 'पेमेंट जतन करा'}
                 </button>
@@ -374,7 +374,7 @@ export const PaymentsPage = () => {
           <div className="bg-white rounded-3xl p-4 max-w-lg w-full space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900">पेमेंट स्क्रीनशॉट पुरावा</span>
-              <button onClick={() => setPreviewScreenshot(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setPreviewScreenshot(null)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
             <div className="max-h-[75vh] overflow-auto rounded-2xl border border-slate-200">
               <img src={previewScreenshot} alt="Payment Screenshot" className="w-full h-auto object-contain" />

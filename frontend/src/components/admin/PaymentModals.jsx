@@ -291,7 +291,7 @@ export const RecordPaymentModal = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold rounded-xl shadow-xs disabled:opacity-75 cursor-pointer flex items-center justify-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{saving ? (isMarathi ? 'नोंदवत आहे...' : 'Recording...') : isMarathi ? 'पेमेंट जमा करा' : 'Confirm Payment'}</span>
@@ -414,7 +414,7 @@ export const PaymentVerifyActionModal = ({ target, mode, onClose, onCompleted, i
             <button
               type="submit"
               disabled={submitting}
-              className={`flex-1 py-2.5 min-h-[42px] text-white font-extrabold rounded-xl disabled:opacity-50 cursor-pointer ${
+              className={`flex-1 py-2.5 min-h-[42px] text-white font-extrabold rounded-xl disabled:opacity-75 cursor-pointer ${
                 isReject ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#205D48] hover:bg-[#123F30]'
               }`}
             >
@@ -552,15 +552,15 @@ export const InvoicePreviewModal = ({ invoice, onClose, onCollectPayment, isMara
         <div className="p-5 space-y-4 text-xs overflow-y-auto">
           <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
             <div>
-              <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'एकूण बिल' : 'Total'}</div>
+              <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'एकूण बिल' : 'Total'}</div>
               <div className="font-black text-[#123F30]">{formatCurrencyIN(invoice.totalAmount)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
+              <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
               <div className="font-black text-[#205D48]">{formatCurrencyIN(invoice.paidAmount)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी' : 'Balance'}</div>
+              <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'बाकी' : 'Balance'}</div>
               <div className="font-black text-[#9A3412]">{formatCurrencyIN(invoice.balanceDue)}</div>
             </div>
           </div>

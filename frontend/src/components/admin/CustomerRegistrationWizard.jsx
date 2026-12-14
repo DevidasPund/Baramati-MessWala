@@ -441,7 +441,7 @@ export const CustomerRegistrationWizard = ({ open, onClose, plans, onCreated, is
               type="button"
               disabled={submitting}
               onClick={handleSubmit}
-              className="inline-flex items-center gap-1.5 px-5 py-2 min-h-[42px] bg-[#FFC94A] hover:bg-[#f6be39] text-[#123F30] rounded-xl text-xs font-black shadow-xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2 min-h-[42px] bg-[#FFC94A] hover:bg-[#f6be39] text-[#123F30] rounded-xl text-xs font-black shadow-xs disabled:opacity-75 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{submitting ? (isMarathi ? 'नोंद होत आहे...' : 'Saving...') : isMarathi ? 'नोंदणी पूर्ण करा' : 'Confirm Registration'}</span>

@@ -24,7 +24,7 @@ export const TermsPage = () => {
               {isMarathi ? 'सेवा अटी व नियम (Terms & Conditions)' : 'Terms & Conditions'}
             </h1>
           </div>
-          <p className="text-xs text-stone-500 font-semibold">
+          <p className="text-xs text-stone-600 font-semibold">
             MessMate – Baramati Messwala
           </p>
 

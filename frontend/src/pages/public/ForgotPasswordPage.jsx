@@ -196,7 +196,7 @@ export const ForgotPasswordPage = () => {
               <h2 className="text-base font-bold text-gray-900 dark:text-white">
                 रीसेट टोकन पडताळत आहे...
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-gray-500 dark:text-gray-300">
                 सुरक्षेसाठी टोकन तपासणी सुरू आहे, कृपया थांबा.
               </p>
             </div>
@@ -209,7 +209,7 @@ export const ForgotPasswordPage = () => {
                 <h2 className="text-xl sm:text-[22px] font-extrabold text-gray-900 dark:text-white leading-tight">
                   पासवर्ड विसरलात?
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1">
                   आपला नोंदणीकृत मोबाइल नंबर टाका
                 </p>
               </div>
@@ -220,7 +220,7 @@ export const ForgotPasswordPage = () => {
                     नोंदणीकृत मोबाइल नंबर (Mobile Number)
                   </label>
                   <div className="relative flex items-center">
-                    <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-gray-500 dark:text-gray-400">
+                    <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-gray-500 dark:text-gray-300">
                       <Phone className="w-4 h-4 text-[#9B521F]" />
                       <span className="text-xs font-bold text-gray-600 dark:text-gray-300 border-r border-gray-300 dark:border-slate-700 pr-1.5">
                         +91
@@ -236,7 +236,7 @@ export const ForgotPasswordPage = () => {
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="१०-अंकी मोबाइल नंबर"
-                      className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder-gray-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
+                      className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                   </div>
                 </div>
@@ -272,7 +272,7 @@ export const ForgotPasswordPage = () => {
               <div className="pt-3 border-t border-gray-100 dark:border-slate-800 text-center">
                 <Link
                   to="/login"
-                  className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-400 transition-colors"
+                  className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
                   ← लॉगिन पृष्ठावर परत जा (Back to Login)
                 </Link>
@@ -364,7 +364,7 @@ export const ForgotPasswordPage = () => {
               <div className="pt-2 text-center space-y-2">
                 <Link
                   to="/login"
-                  className="block text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-400 transition-colors"
+                  className="block text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
                   ← लॉगिन पृष्ठावर परत जा
                 </Link>
@@ -389,7 +389,7 @@ export const ForgotPasswordPage = () => {
                 <h2 className="text-xl sm:text-[22px] font-extrabold text-gray-900 dark:text-white leading-tight">
                   नवीन पासवर्ड सेट करा
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1">
                   {accountHolder ? `${accountHolder} यांच्या खात्यासाठी` : 'नवीन पासवर्ड किंवा PIN प्रविष्ट करा'}
                 </p>
               </div>
@@ -401,7 +401,7 @@ export const ForgotPasswordPage = () => {
                     नवीन पासवर्ड (New Password)
                   </label>
                   <div className="relative flex items-center">
-                    <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-400">
+                    <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-600">
                       <Lock className="w-4 h-4 text-[#9B521F]" />
                     </div>
                     <input
@@ -412,12 +412,12 @@ export const ForgotPasswordPage = () => {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="किमान ६ अक्षरे किंवा अंक"
-                      className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder-gray-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
+                      className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute right-2.5 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
+                      className="absolute right-2.5 p-2 text-gray-600 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
                     >
                       {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -430,7 +430,7 @@ export const ForgotPasswordPage = () => {
                     पासवर्डची पुष्टी करा (Confirm Password)
                   </label>
                   <div className="relative flex items-center">
-                    <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-400">
+                    <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-600">
                       <Lock className="w-4 h-4 text-[#9B521F]" />
                     </div>
                     <input
@@ -441,12 +441,12 @@ export const ForgotPasswordPage = () => {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="नवीन पासवर्ड पुन्हा प्रविष्ट करा"
-                      className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder-gray-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
+                      className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
+                      className="absolute right-2.5 p-2 text-gray-600 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
                     >
                       {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -468,7 +468,7 @@ export const ForgotPasswordPage = () => {
                 <button
                   type="submit"
                   disabled={loading || newPassword.length < 6 || newPassword !== confirmPassword}
-                  className="w-full h-[48px] sm:h-[50px] bg-[#D70D2E] hover:bg-[#b50a24] active:scale-[0.99] text-white font-extrabold text-sm sm:text-base rounded-xl transition-all shadow-md shadow-[#D70D2E]/25 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full h-[48px] sm:h-[50px] bg-[#D70D2E] hover:bg-[#b50a24] active:scale-[0.99] text-white font-extrabold text-sm sm:text-base rounded-xl transition-all shadow-md shadow-[#D70D2E]/25 flex items-center justify-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -484,7 +484,7 @@ export const ForgotPasswordPage = () => {
               <div className="pt-3 border-t border-gray-100 dark:border-slate-800 text-center">
                 <Link
                   to="/login"
-                  className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-400 transition-colors"
+                  className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
                   रद्द करा (Cancel)
                 </Link>
@@ -503,7 +503,7 @@ export const ForgotPasswordPage = () => {
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
                   पासवर्ड यशस्वीरीत्या बदलला!
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 leading-relaxed">
                   आपला नवीन पासवर्ड सक्रिय झाला आहे. आता आपण थेट लॉगिन करू शकता.
                 </p>
               </div>
@@ -529,7 +529,7 @@ export const ForgotPasswordPage = () => {
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
                   रीसेट लिंक कालबाह्य झाली आहे
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 leading-relaxed">
                   {tokenError || 'ही पासवर्ड रीसेट लिंक अमान्य आहे किंवा तिचा १५ मिनिटांचा वेळ संपला आहे.'}
                 </p>
               </div>

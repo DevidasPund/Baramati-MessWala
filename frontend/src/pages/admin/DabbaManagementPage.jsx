@@ -325,7 +325,7 @@ export const DabbaManagementPage = () => {
 
       {/* Search Input */}
       <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchTerm}
@@ -338,7 +338,7 @@ export const DabbaManagementPage = () => {
       {/* Route Filter Tabs */}
       {availableRoutes.length > 1 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold scrollbar-none">
-          <span className="text-slate-400 text-[11px] shrink-0 font-medium mr-1 flex items-center gap-1">
+          <span className="text-slate-600 text-[11px] shrink-0 font-medium mr-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" /> रूट:
           </span>
           {availableRoutes.map((route) => (
@@ -366,9 +366,9 @@ export const DabbaManagementPage = () => {
         </div>
       ) : currentList.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
-          <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto" />
+          <ShoppingBag className="w-10 h-10 text-slate-500 mx-auto" />
           <div className="font-bold text-slate-700 text-sm">या यादीत कोणतेही रेकॉर्ड आढळले नाहीत.</div>
-          <p className="text-xs text-slate-400">निवडलेल्या तारीख आणि वेळेनुसार ग्राहक माहिती उपलब्ध नाही.</p>
+          <p className="text-xs text-slate-600">निवडलेल्या तारीख आणि वेळेनुसार ग्राहक माहिती उपलब्ध नाही.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

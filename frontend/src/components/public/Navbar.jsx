@@ -158,7 +158,7 @@ export const Navbar = () => {
             >
               <Globe className="w-3.5 h-3.5 text-[#d6112b]" />
               <span className={isMarathi ? "text-[#d6112b] font-black" : "text-stone-500"}>मराठी</span>
-              <span className="text-stone-300">/</span>
+              <span className="text-stone-500">/</span>
               <span className={!isMarathi ? "text-[#d6112b] font-black" : "text-stone-500"}>EN</span>
             </button>
 

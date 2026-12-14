@@ -133,7 +133,7 @@ export const BillingInvoicesPage = () => {
       {/* Filter Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-slate-600 absolute left-3 top-2.5" />
           <input
             type="text"
             placeholder="इनव्हॉइस क्र. किंवा सभासदाचे नाव..."
@@ -144,7 +144,7 @@ export const BillingInvoicesPage = () => {
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+          <Filter className="w-4 h-4 text-slate-600 shrink-0" />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -181,8 +181,8 @@ export const BillingInvoicesPage = () => {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2 rounded-xl text-[11px]">
-                    <div><span className="text-slate-400">एकूण देय:</span> <span className="font-bold text-slate-900">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
-                    <div><span className="text-slate-400">बाकी:</span> <span className="font-bold text-rose-600">₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600">एकूण देय:</span> <span className="font-bold text-slate-900">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600">बाकी:</span> <span className="font-bold text-rose-600">₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -227,7 +227,7 @@ export const BillingInvoicesPage = () => {
                     <td className="py-3.5 px-5 font-bold font-mono text-slate-900">{inv.invoiceNumber}</td>
                     <td className="py-3.5 px-5">
                       <div className="font-bold text-slate-900">{inv.customer?.name}</div>
-                      <div className="text-[10px] font-mono text-slate-400">{inv.customer?.customerCode}</div>
+                      <div className="text-[10px] font-mono text-slate-600">{inv.customer?.customerCode}</div>
                     </td>
                     <td className="py-3.5 px-5 text-slate-600 font-semibold">
                       {getMonthNameMarathi(inv.billingMonth)} {inv.billingYear}
@@ -283,7 +283,7 @@ export const BillingInvoicesPage = () => {
           </>
         ) : (
           <div className="text-center py-16 space-y-2">
-            <Receipt className="w-8 h-8 text-slate-300 mx-auto" />
+            <Receipt className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">कोणतेही बिल आढळले नाही.</p>
           </div>
         )}
@@ -295,7 +295,7 @@ export const BillingInvoicesPage = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">मासिक बिले तयार करा (Run Billing)</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed font-medium">
@@ -352,7 +352,7 @@ export const BillingInvoicesPage = () => {
                 <button
                   type="submit"
                   disabled={generating}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
                   {generating ? 'बिलिंग प्रक्रिया चालू आहे...' : 'सर्व बिले तयार करा'}
                 </button>

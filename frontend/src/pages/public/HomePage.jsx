@@ -291,7 +291,7 @@ export const HomePage = () => {
                     <PhoneCall className="w-3.5 h-3.5" />
                     <span>{isMarathi ? 'डबा चौकशी व्हॉट्सअ‍ॅप: +91 92091 84035' : 'Inquire on WhatsApp: +91 92091 84035'}</span>
                   </a>
-                  <span className="hidden sm:inline text-stone-500">•</span>
+                  <span className="hidden sm:inline text-stone-600">•</span>
                   <a
                     href={INSTAGRAM_URL}
                     target="_blank"
@@ -410,7 +410,7 @@ export const HomePage = () => {
                   <span className="px-2.5 py-1 text-[11px] font-black bg-amber-100 text-amber-900 rounded-md font-marathi">
                     सकाळचा नाश्ता
                   </span>
-                  <span className="text-xs text-stone-500 font-bold">07:30 - 10:00 AM</span>
+                  <span className="text-xs text-stone-600 font-bold">07:30 - 10:00 AM</span>
                 </div>
                 <h3 className="font-black text-lg text-stone-900 dark:text-white mt-3 font-marathi">
                   {breakfastMenu?.title || (isMarathi ? 'गरमागरम पौष्टिक नाश्ता' : 'Daily Fresh Breakfast')}
@@ -437,13 +437,13 @@ export const HomePage = () => {
                   <span className="px-2.5 py-1 text-[11px] font-black bg-emerald-100 text-emerald-900 rounded-md font-marathi">
                     दुपारचे जेवण (Lunch)
                   </span>
-                  <span className="text-xs text-stone-500 font-bold">12:00 - 03:00 PM</span>
+                  <span className="text-xs text-stone-600 font-bold">12:00 - 03:00 PM</span>
                 </div>
                 <h3 className="font-black text-lg text-stone-900 dark:text-white mt-3 font-marathi">
                   {lunchMenu?.title || (isMarathi ? 'घरगुती दुपारची थाळी' : 'Homestyle Lunch Thali')}
                 </h3>
                 {loadingMenu ? (
-                  <p className="text-xs text-stone-400 mt-2 font-marathi">मेनू माहिती लोड होत आहे...</p>
+                  <p className="text-xs text-stone-600 mt-2 font-marathi">मेनू माहिती लोड होत आहे...</p>
                 ) : (
                   <p className="text-sm text-stone-700 dark:text-stone-200 mt-2 leading-relaxed font-semibold font-marathi">
                     {formatItemsString(
@@ -473,13 +473,13 @@ export const HomePage = () => {
                   <span className="px-2.5 py-1 text-[11px] font-black bg-amber-100 text-amber-900 rounded-md font-marathi">
                     रात्रीचे जेवण (Dinner)
                   </span>
-                  <span className="text-xs text-stone-500 font-bold">07:30 - 10:30 PM</span>
+                  <span className="text-xs text-stone-600 font-bold">07:30 - 10:30 PM</span>
                 </div>
                 <h3 className="font-black text-lg text-stone-900 dark:text-white mt-3 font-marathi">
                   {dinnerMenu?.title || (isMarathi ? 'गरमागरम रात्रीचे जेवण' : 'Fresh Dinner Thali')}
                 </h3>
                 {loadingMenu ? (
-                  <p className="text-xs text-stone-400 mt-2 font-marathi">मेनू माहिती लोड होत आहे...</p>
+                  <p className="text-xs text-stone-600 mt-2 font-marathi">मेनू माहिती लोड होत आहे...</p>
                 ) : (
                   <p className="text-sm text-stone-700 dark:text-stone-200 mt-2 leading-relaxed font-semibold font-marathi">
                     {formatItemsString(
@@ -506,7 +506,7 @@ export const HomePage = () => {
                   <span className="px-2.5 py-1 text-[11px] font-black bg-red-100 text-red-900 rounded-md font-marathi">
                     विशेष मेजवानी
                   </span>
-                  <span className="text-xs text-stone-500 font-bold">रविवार / सण</span>
+                  <span className="text-xs text-stone-600 font-bold">रविवार / सण</span>
                 </div>
                 <h3 className="font-black text-lg text-stone-900 dark:text-white mt-3 font-marathi">
                   {specialMenu?.title || (isMarathi ? 'रविवार खास मेजवानी' : 'Sunday Feast Special')}
@@ -540,7 +540,7 @@ export const HomePage = () => {
             <h2 className="text-2xl sm:text-4xl font-black mt-2 text-[#2B1208] dark:text-amber-100 font-marathi">
               {isMarathi ? 'सभासद मेस व डबा योजना' : 'Choose Your Monthly Meal Plan'}
             </h2>
-            <p className="text-sm text-stone-600 dark:text-stone-400 mt-2 font-marathi">
+            <p className="text-sm text-stone-600 dark:text-stone-300 mt-2 font-marathi">
               {isMarathi
                 ? 'विद्यार्थी व नोकरदारांसाठी सोयीस्कर, पारदर्शक आणि परवडणारे प्लॅन्स.'
                 : 'Affordable, flexible and transparent meal plans for students and working professionals.'}
@@ -585,7 +585,7 @@ export const HomePage = () => {
                         </h3>
                       </div>
 
-                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-2 min-h-[32px] font-marathi">
+                      <p className="text-xs text-stone-600 dark:text-stone-300 mt-2 min-h-[32px] font-marathi">
                         {plan.description || (isMarathi ? 'नियमित घरगुती जेवण सेवा' : 'Regular homestyle meal service')}
                       </p>
 
@@ -594,7 +594,7 @@ export const HomePage = () => {
                           <span className="text-3xl sm:text-4xl font-black text-[#d6112b] dark:text-[#ffc933]">
                             ₹{Number(plan.price || 0).toLocaleString('en-IN')}
                           </span>
-                          <span className="text-xs font-bold text-stone-500 font-marathi">
+                          <span className="text-xs font-bold text-stone-600 font-marathi">
                             / {plan.durationDays} {isMarathi ? 'दिवस' : 'Days'}
                           </span>
                         </div>
@@ -602,7 +602,7 @@ export const HomePage = () => {
 
                       {/* Plan Inclusions */}
                       <div className="mt-5 space-y-3 font-marathi">
-                        <p className="text-[11px] font-black text-stone-400 uppercase tracking-wider">
+                        <p className="text-[11px] font-black text-stone-600 uppercase tracking-wider">
                           {isMarathi ? 'प्लॅनमध्ये काय समाविष्ट आहे:' : 'PLAN INCLUDES:'}
                         </p>
 
@@ -650,7 +650,7 @@ export const HomePage = () => {
               })
             ) : (
               <div className="md:col-span-3 text-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-3xl p-10">
-                <Utensils className="w-10 h-10 mx-auto text-stone-400" />
+                <Utensils className="w-10 h-10 mx-auto text-stone-600" />
                 <p className="font-bold text-stone-700 dark:text-stone-300 mt-3 font-marathi">
                   {isMarathi ? 'सध्या नवीन प्लॅन्स जोडण्याचे काम सुरू आहे. चौकशीसाठी व्हॉट्सअ‍ॅपवर संपर्क करा.' : 'Subscription plans are being updated. Inquire via WhatsApp.'}
                 </p>
@@ -673,7 +673,7 @@ export const HomePage = () => {
             <h2 className="text-2xl sm:text-4xl font-black mt-2 text-[#2B1208] dark:text-amber-100 font-marathi">
               {isMarathi ? 'आम्हालाच का निवडावे?' : 'Taste, Punctuality & Modern Convenience'}
             </h2>
-            <p className="text-sm text-stone-600 dark:text-stone-400 mt-2 font-marathi">
+            <p className="text-sm text-stone-600 dark:text-stone-300 mt-2 font-marathi">
               {isMarathi
                 ? 'पारंपरिक घरगुती चव आणि आधुनिक डिजिटल तंत्रज्ञानाचा सुंदर संगम.'
                 : 'Traditional Maharashtrian taste paired with smart digital mess management.'}

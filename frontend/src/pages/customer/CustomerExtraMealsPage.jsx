@@ -342,7 +342,7 @@ export const CustomerExtraMealsPage = () => {
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">अतिरिक्त जेवण नोंदी (Extra Meals)</h3>
-              <span className="text-xs text-slate-400 font-medium">{extraMeals.length} नोंदी</span>
+              <span className="text-xs text-slate-600 font-medium">{extraMeals.length} नोंदी</span>
             </div>
 
             {extraMeals.length > 0 ? (
@@ -377,7 +377,7 @@ export const CustomerExtraMealsPage = () => {
                 </table>
               </div>
             ) : (
-              <div className="py-10 text-center text-xs text-slate-400">कोणतीही अतिरिक्त जेवण नोंद नाही.</div>
+              <div className="py-10 text-center text-xs text-slate-600">कोणतीही अतिरिक्त जेवण नोंद नाही.</div>
             )}
           </div>
 
@@ -385,7 +385,7 @@ export const CustomerExtraMealsPage = () => {
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">जेवण बंद विनंत्या (Meal Skip Requests)</h3>
-              <span className="text-xs text-slate-400 font-medium">{mealRequests.length} विनंत्या</span>
+              <span className="text-xs text-slate-600 font-medium">{mealRequests.length} विनंत्या</span>
             </div>
 
             {mealRequests.length > 0 ? (
@@ -424,7 +424,7 @@ export const CustomerExtraMealsPage = () => {
                 </table>
               </div>
             ) : (
-              <div className="py-10 text-center text-xs text-slate-400">कोणतीही जेवण बंद विनंती नाही.</div>
+              <div className="py-10 text-center text-xs text-slate-600">कोणतीही जेवण बंद विनंती नाही.</div>
             )}
           </div>
         </div>

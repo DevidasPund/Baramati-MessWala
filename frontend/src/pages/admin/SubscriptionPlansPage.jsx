@@ -188,7 +188,7 @@ export const SubscriptionPlansPage = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">
                     समाविष्ट जेवणे ({p.includedMeals?.length || 1} वेळ / दिवस):
                   </span>
                   {p.includedMeals.map((meal) => (
@@ -223,7 +223,7 @@ export const SubscriptionPlansPage = () => {
               <h3 className="text-base font-bold text-slate-900">
                 {editingPlan ? 'योजना संपादित करा' : 'नवीन सबस्क्रिप्शन योजना'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -249,7 +249,7 @@ export const SubscriptionPlansPage = () => {
                     placeholder="उदा. M-BOTH"
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 disabled:opacity-50 font-mono"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 disabled:opacity-75 font-mono"
                   />
                 </div>
 
@@ -337,7 +337,7 @@ export const SubscriptionPlansPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
                   {submitting ? 'जतन होत आहे...' : 'योजना जतन करा'}
                 </button>

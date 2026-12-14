@@ -148,7 +148,7 @@ export const EditCustomerModal = ({ customer, open, onClose, onSaved, isMarathi 
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-50 cursor-pointer"
+              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-75 cursor-pointer"
             >
               {saving ? (isMarathi ? 'जतन होत आहे...' : 'Saving...') : (isMarathi ? 'बदल जतन करा' : 'Save Changes')}
             </button>
@@ -340,7 +340,7 @@ export const QuickCustomerPaymentModal = ({ customer, open, onClose, onSaved, is
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-75 cursor-pointer flex items-center justify-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{saving ? (isMarathi ? 'जमा होत आहे...' : 'Recording...') : (isMarathi ? 'पेमेंट जमा करा' : 'Confirm Payment')}</span>
@@ -469,7 +469,7 @@ export const RenewSubscriptionModal = ({ customer, plans, open, onClose, onSaved
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-50 cursor-pointer"
+              className="flex-1 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-extrabold disabled:opacity-75 cursor-pointer"
             >
               {saving ? (isMarathi ? 'प्रक्रिया सुरू...' : 'Renewing...') : (isMarathi ? 'नूतनीकरण पूर्ण करा' : 'Confirm Renewal')}
             </button>
@@ -514,7 +514,7 @@ export const DeactivateCustomerModal = ({ customer, open, onClose, onConfirm, lo
             type="button"
             disabled={loading}
             onClick={onConfirm}
-            className="flex-1 py-2.5 min-h-[42px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl disabled:opacity-50 cursor-pointer"
+            className="flex-1 py-2.5 min-h-[42px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl disabled:opacity-75 cursor-pointer"
           >
             {loading ? (isMarathi ? 'निष्क्रिय करत आहे...' : 'Deactivating...') : (isMarathi ? 'होय, निष्क्रिय करा' : 'Deactivate')}
           </button>

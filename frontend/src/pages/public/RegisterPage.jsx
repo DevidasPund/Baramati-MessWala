@@ -304,7 +304,7 @@ export const RegisterPage = () => {
                   <h2 className="text-lg font-extrabold text-[#24352D]">
                     {t('register.totalPayable')}: ₹{totalPayable.toLocaleString('en-IN')}
                   </h2>
-                  <p className="text-xs text-[#758179]">
+                  <p className="text-xs text-[#556159]">
                     {selectedPlan?.nameMarathi || selectedPlan?.name} • {submittedCustomer.customerCode}
                   </p>
                 </div>
@@ -383,7 +383,7 @@ export const RegisterPage = () => {
                   <span
                     className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold ${
                       paymentMode === 'AWAITING_VERIFICATION'
-                        ? 'bg-[#E8A33A]/15 text-[#9A630E] border border-[#E8A33A]/40'
+                        ? 'bg-[#E8A33A]/15 text-[#855206] border border-[#E8A33A]/40'
                         : 'bg-[#FAF6ED] text-[#205D48] border border-[#EAE3D2]'
                     }`}
                   >
@@ -396,7 +396,7 @@ export const RegisterPage = () => {
                   <h2 className="text-xl font-extrabold text-[#24352D]">
                     {isMarathi ? 'नोंदणी यशस्वी!' : 'Registration Submitted!'}
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#758179] max-w-sm mx-auto leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#556159] max-w-sm mx-auto leading-relaxed">
                     {paymentMode === 'AWAITING_VERIFICATION'
                       ? isMarathi
                         ? 'तुमची नोंदणी आणि पेमेंट तपशील प्राप्त झाले आहेत. व्यवस्थापकांकडून पडताळणी पूर्ण झाल्यावर तुमचे सबस्क्रिप्शन सुरू होईल.'
@@ -410,23 +410,23 @@ export const RegisterPage = () => {
                 {/* Summary Card */}
                 <div className="bg-[#FAF6ED] p-4 rounded-2xl border border-[#EAE3D2] text-left text-xs space-y-2 max-w-sm mx-auto">
                   <div className="flex justify-between items-center py-0.5 border-b border-[#EAE3D2]">
-                    <span className="text-[#758179]">{isMarathi ? 'नाव:' : 'Name:'}</span>
+                    <span className="text-[#556159]">{isMarathi ? 'नाव:' : 'Name:'}</span>
                     <span className="font-bold text-[#24352D]">{submittedCustomer.name}</span>
                   </div>
                   <div className="flex justify-between items-center py-0.5 border-b border-[#EAE3D2]">
-                    <span className="text-[#758179]">{isMarathi ? 'मोबाइल:' : 'Mobile:'}</span>
+                    <span className="text-[#556159]">{isMarathi ? 'मोबाइल:' : 'Mobile:'}</span>
                     <span className="font-bold text-[#24352D] font-mono">+91 {submittedCustomer.phone}</span>
                   </div>
                   {selectedPlan && (
                     <div className="flex justify-between items-center py-0.5 border-b border-[#EAE3D2]">
-                      <span className="text-[#758179]">{t('register.selectedPlan')}:</span>
+                      <span className="text-[#556159]">{t('register.selectedPlan')}:</span>
                       <span className="font-bold text-[#205D48]">
                         {selectedPlan.nameMarathi || selectedPlan.name} (₹{totalPayable})
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between items-center py-0.5">
-                    <span className="text-[#758179]">{isMarathi ? 'ग्राहक कोड:' : 'Customer Code:'}</span>
+                    <span className="text-[#556159]">{isMarathi ? 'ग्राहक कोड:' : 'Customer Code:'}</span>
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono font-extrabold text-[#123F30] bg-white px-2 py-0.5 rounded border border-[#EAE3D2]">
                         {submittedCustomer.customerCode || 'BMW-PENDING'}
@@ -439,7 +439,7 @@ export const RegisterPage = () => {
                           className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-white cursor-pointer"
                         >
                           {copiedCode ? (
-                            <Check className="w-3.5 h-3.5 text-[#21865B]" />
+                            <Check className="w-3.5 h-3.5 text-[#1A6B48]" />
                           ) : (
                             <Copy className="w-3.5 h-3.5 text-[#205D48]" />
                           )}
@@ -459,7 +459,7 @@ export const RegisterPage = () => {
                   </Link>
                   <Link
                     to="/"
-                    className="w-full min-h-[44px] flex items-center justify-center text-xs font-bold text-[#758179] hover:text-[#24352D]"
+                    className="w-full min-h-[44px] flex items-center justify-center text-xs font-bold text-[#556159] hover:text-[#24352D]"
                   >
                     {isMarathi ? 'मुख्यपृष्ठावर परत जा' : 'Return to Home'}
                   </Link>
@@ -472,7 +472,7 @@ export const RegisterPage = () => {
           <div className="p-4 sm:p-7 space-y-5">
             {apiError && (
               <div className="bg-red-50 border border-red-200 rounded-2xl p-3.5 text-xs text-red-900 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-[#D94A43] shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-[#B8322C] shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <span className="font-bold block">{isMarathi ? 'नोंदणी अयशस्वी' : 'Registration Failed'}</span>
                   <p className="mt-0.5 leading-relaxed">{apiError}</p>
@@ -497,7 +497,7 @@ export const RegisterPage = () => {
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
                     <span>{isMarathi ? 'मोबाइल नंबर *' : 'Mobile Number *'}</span>
-                    {fieldErrors.phone && <span className="text-[#D94A43] text-[11px]">{fieldErrors.phone}</span>}
+                    {fieldErrors.phone && <span className="text-[#B8322C] text-[11px]">{fieldErrors.phone}</span>}
                   </label>
                   <div className="flex items-center w-full min-h-[46px] bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl overflow-hidden focus-within:bg-white focus-within:border-[#205D48]">
                     <div className="flex items-center gap-1.5 pl-3 pr-2.5 py-2.5 bg-[#FAF6ED] border-r border-[#EAE3D2] shrink-0 select-none">
@@ -526,10 +526,10 @@ export const RegisterPage = () => {
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
                     <span>{isMarathi ? 'पासवर्ड *' : 'Password *'}</span>
-                    {fieldErrors.password && <span className="text-[#D94A43] text-[11px]">{fieldErrors.password}</span>}
+                    {fieldErrors.password && <span className="text-[#B8322C] text-[11px]">{fieldErrors.password}</span>}
                   </label>
                   <div className="relative">
-                    <KeyRound className="w-4 h-4 text-[#758179] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <KeyRound className="w-4 h-4 text-[#556159] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
@@ -546,7 +546,7 @@ export const RegisterPage = () => {
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#758179] hover:text-[#205D48] cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#556159] hover:text-[#205D48] cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -558,7 +558,7 @@ export const RegisterPage = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
                       <span>{isMarathi ? 'वय (वर्षे) *' : 'Age *'}</span>
-                      {fieldErrors.age && <span className="text-[#D94A43] text-[11px]">{fieldErrors.age}</span>}
+                      {fieldErrors.age && <span className="text-[#B8322C] text-[11px]">{fieldErrors.age}</span>}
                     </label>
                     <input
                       type="number"
@@ -580,7 +580,7 @@ export const RegisterPage = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-[#24352D] flex justify-between gap-2">
                       <span>{isMarathi ? 'लिंग *' : 'Gender *'}</span>
-                      {fieldErrors.gender && <span className="text-[#D94A43] text-[11px]">{fieldErrors.gender}</span>}
+                      {fieldErrors.gender && <span className="text-[#B8322C] text-[11px]">{fieldErrors.gender}</span>}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
@@ -618,7 +618,7 @@ export const RegisterPage = () => {
                     {isMarathi ? 'जेवणाचा प्रकार निवडा *' : 'Meal Type *'}
                   </h2>
                   {fieldErrors.mealType && (
-                    <span className="text-[#D94A43] text-[11px] font-bold">{fieldErrors.mealType}</span>
+                    <span className="text-[#B8322C] text-[11px] font-bold">{fieldErrors.mealType}</span>
                   )}
                 </div>
 
@@ -677,7 +677,7 @@ export const RegisterPage = () => {
                             {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
                         </div>
-                        <p className="text-[11px] font-semibold text-[#758179] mt-1">
+                        <p className="text-[11px] font-semibold text-[#556159] mt-1">
                           {isMarathi ? option.subMr : option.subEn}
                         </p>
                       </button>
@@ -695,13 +695,13 @@ export const RegisterPage = () => {
 
                   <div className="space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#758179]">{t('register.selectedPlan')}</span>
+                      <span className="text-[#556159]">{t('register.selectedPlan')}</span>
                       <span className="font-extrabold text-[#24352D] text-right">
                         {selectedPlan.nameMarathi || selectedPlan.name}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#758179]">{isMarathi ? 'कालावधी व जेवण' : 'Duration & Meals'}</span>
+                      <span className="text-[#556159]">{isMarathi ? 'कालावधी व जेवण' : 'Duration & Meals'}</span>
                       <span className="font-bold text-[#24352D]">
                         {selectedPlan.durationDays === 30
                           ? isMarathi
@@ -716,12 +716,12 @@ export const RegisterPage = () => {
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#758179]">{isMarathi ? 'प्लॅन किंमत' : 'Plan Price'}</span>
+                      <span className="text-[#556159]">{isMarathi ? 'प्लॅन किंमत' : 'Plan Price'}</span>
                       <span className="font-bold text-[#24352D]">₹{planPrice.toLocaleString('en-IN')}</span>
                     </div>
                     {depositAmount > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#758179]">{isMarathi ? 'डिपॉझिट' : 'Deposit'}</span>
+                        <span className="text-[#556159]">{isMarathi ? 'डिपॉझिट' : 'Deposit'}</span>
                         <span className="font-bold text-[#24352D]">₹{depositAmount.toLocaleString('en-IN')}</span>
                       </div>
                     )}

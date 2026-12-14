@@ -204,7 +204,7 @@ export const CustomerDashboardPage = () => {
                 <h1 className="text-base sm:text-lg font-extrabold text-[#24352D] truncate">
                   {t('customer.home.monthlyAttendance')}
                 </h1>
-                <p className="text-xs font-semibold text-[#758179]">
+                <p className="text-xs font-semibold text-[#556159]">
                   {data?.monthCalendar?.monthName || `${selectedMonth}/${selectedYear}`}
                 </p>
               </div>
@@ -233,16 +233,16 @@ export const CustomerDashboardPage = () => {
           {/* Monthly Summary Pills */}
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-[#21865B]/10 border border-[#21865B]/25 p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#21865B]">{presentCount}</div>
-              <div className="text-xs font-bold text-[#21865B]">{t('customer.calendar.present')}</div>
+              <div className="text-lg font-extrabold text-[#1A6B48]">{presentCount}</div>
+              <div className="text-xs font-bold text-[#1A6B48]">{t('customer.calendar.present')}</div>
             </div>
-            <div className="rounded-xl bg-[#D94A43]/10 border border-[#D94A43]/25 p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#D94A43]">{absentCount}</div>
-              <div className="text-xs font-bold text-[#D94A43]">{t('customer.calendar.absent')}</div>
+            <div className="rounded-xl bg-[#C2352E]/10 border border-[#C2352E]/25 p-2.5 text-center">
+              <div className="text-lg font-extrabold text-[#B8322C]">{absentCount}</div>
+              <div className="text-xs font-bold text-[#B8322C]">{t('customer.calendar.absent')}</div>
             </div>
             <div className="rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#758179]">{holidayCount}</div>
-              <div className="text-xs font-bold text-[#758179]">{t('customer.calendar.holiday')}</div>
+              <div className="text-lg font-extrabold text-[#556159]">{holidayCount}</div>
+              <div className="text-xs font-bold text-[#556159]">{t('customer.calendar.holiday')}</div>
             </div>
           </div>
 
@@ -265,11 +265,11 @@ export const CustomerDashboardPage = () => {
             {calendarDays.map((dayObj) => {
               const dayNum = dayObj.dayNumber || dayObj.day;
               const status = dayObj.status;
-              let tileClasses = 'bg-[#F4F6F1] text-[#758179] border-stone-200';
+              let tileClasses = 'bg-[#F4F6F1] text-[#556159] border-stone-200';
               if (status === 'ATE') {
-                tileClasses = 'bg-[#21865B]/15 text-[#21865B] border-[#21865B]/40 font-extrabold';
+                tileClasses = 'bg-[#21865B]/15 text-[#1A6B48] border-[#21865B]/40 font-extrabold';
               } else if (status === 'SKIPPED' || status === 'ABSENT') {
-                tileClasses = 'bg-[#D94A43]/15 text-[#D94A43] border-[#D94A43]/40 font-extrabold';
+                tileClasses = 'bg-[#C2352E]/15 text-[#B8322C] border-[#C2352E]/40 font-extrabold';
               } else if (status === 'HOLIDAY' || status === 'NO_MEAL') {
                 tileClasses = 'bg-stone-100 text-stone-500 border-stone-200';
               }
@@ -323,7 +323,7 @@ export const CustomerDashboardPage = () => {
               <div className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#205D48] shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#758179]">{t('customer.home.mobile')}</div>
+                  <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.mobile')}</div>
                   <div className="font-bold text-[#24352D] font-mono">+91 {customerPhone}</div>
                 </div>
               </div>
@@ -332,7 +332,7 @@ export const CustomerDashboardPage = () => {
             <div className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-center gap-2.5">
               <BadgeCheck className="w-4 h-4 text-[#205D48] shrink-0" />
               <div className="min-w-0">
-                <div className="text-[11px] font-bold text-[#758179]">{t('customer.home.plan')}</div>
+                <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.plan')}</div>
                 <div className="font-bold text-[#24352D] truncate">
                   {planName}
                   {planEndDate ? ` • ${planEndDate}` : ''}
@@ -345,7 +345,7 @@ export const CustomerDashboardPage = () => {
               <div className="sm:col-span-2 rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#205D48] shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#758179]">{t('customer.home.address')}</div>
+                  <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.address')}</div>
                   <div className="font-semibold text-[#24352D] break-words">{customerAddress}</div>
                 </div>
               </div>

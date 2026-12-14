@@ -95,7 +95,7 @@ export const MenuPage = () => {
                     <p className="text-xs text-slate-500 leading-relaxed mb-6">{m.description}</p>
 
                     <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                      <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Dishes Included:</div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Dishes Included:</div>
                       {Array.isArray(m.items) ? m.items.map((item, idx) => (
                         <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -109,7 +109,7 @@ export const MenuPage = () => {
 
                   <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                     <span className="flex items-center gap-1.5 font-medium">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <Clock className="w-3.5 h-3.5 text-slate-600" />
                       {m.mealType === 'BREAKFAST' ? '07:30 – 10:00 AM' : m.mealType === 'LUNCH' ? '12:00 – 03:00 PM' : '07:30 – 10:30 PM'}
                     </span>
                     <span className="font-bold text-emerald-600">Freshly Cooked</span>
@@ -118,7 +118,7 @@ export const MenuPage = () => {
               ))
             ) : (
               <div className="col-span-3 text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
-                <Utensils className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <Utensils className="w-8 h-8 text-slate-600 mx-auto mb-2" />
                 <p className="text-sm font-semibold text-slate-600">No menu items published for this filter today.</p>
               </div>
             )}

@@ -109,13 +109,13 @@ export const StaffDashboardPage = () => {
             label={isMarathi ? 'नाश्ता' : 'Breakfast'}
             value={stats?.todayAttendance?.breakfast || 0}
             icon={Coffee}
-            iconTone="bg-[#E8A33A]/15 text-[#9A630E]"
+            iconTone="bg-[#E8A33A]/15 text-[#855206]"
           />
           <StatTile
             label={isMarathi ? 'दुपारचे जेवण' : 'Lunch'}
             value={stats?.todayAttendance?.lunch || 0}
             icon={Utensils}
-            iconTone="bg-[#21865B]/15 text-[#21865B]"
+            iconTone="bg-[#21865B]/15 text-[#1A6B48]"
           />
           <StatTile
             label={isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
@@ -153,7 +153,7 @@ export const StaffDashboardPage = () => {
                   <div className="font-extrabold text-sm text-[#24352D] truncate">
                     {s.customer?.name}
                   </div>
-                  <div className="text-[11px] font-mono text-[#758179] mt-0.5">
+                  <div className="text-[11px] font-mono text-[#556159] mt-0.5">
                     {s.customer?.customerCode} • {s.mealType}
                   </div>
                 </div>

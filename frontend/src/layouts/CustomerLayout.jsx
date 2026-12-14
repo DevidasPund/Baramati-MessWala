@@ -82,7 +82,7 @@ export const CustomerLayout = () => {
               <div className="font-extrabold text-sm sm:text-base leading-tight truncate">
                 {t('brand.name')}
               </div>
-              <div className="text-[11px] font-medium text-[#FAF6ED]/80 truncate">
+              <div className="text-[11px] font-medium text-[#FAF6ED]/90 truncate">
                 {t('brand.customerSubtitle')}
               </div>
             </div>
@@ -106,7 +106,7 @@ export const CustomerLayout = () => {
             >
               <Bell className="w-4 h-4 text-[#FAF6ED]" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94A43] text-white text-[10px] font-extrabold flex items-center justify-center leading-none border border-[#205D48]">
+                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C2352E] text-white text-[10px] font-extrabold flex items-center justify-center leading-none border border-[#205D48]">
                   {badgeLabel}
                 </span>
               )}
@@ -127,7 +127,7 @@ export const CustomerLayout = () => {
               onClick={handleLogout}
               title={t('common.logout')}
               aria-label={t('common.logout')}
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#123F30]/60 hover:bg-[#D94A43] text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#123F30]/60 hover:bg-[#C2352E] text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -178,7 +178,7 @@ export const CustomerLayout = () => {
                 key={item.path}
                 to={item.path}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors ${
-                  isActive ? 'text-[#205D48]' : 'text-[#758179] hover:text-[#24352D]'
+                  isActive ? 'text-[#205D48]' : 'text-[#556159] hover:text-[#24352D]'
                 }`}
               >
                 {isActive && (

@@ -12,6 +12,18 @@
     overflow-x: hidden;
     min-height: 100vh;
   }
+  input::placeholder,
+  textarea::placeholder,
+  select::placeholder {
+    color: #556159;
+    opacity: 1;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder,
+  .dark select::placeholder {
+    color: #cbd5e1;
+    opacity: 1;
+  }
 }
 
 /* Safe area insets for mobile notched devices and gesture navigation */
@@ -114,11 +126,11 @@
   --mm-cream: #FAF6ED;
   --mm-bg: #F4F6F1;
   --mm-card: #FFFFFF;
-  --mm-success: #21865B;
-  --mm-warning: #E8A33A;
-  --mm-danger: #D94A43;
+  --mm-success: #1A6B48;
+  --mm-warning: #855206;
+  --mm-danger: #C2352E;
   --mm-text-primary: #24352D;
-  --mm-text-secondary: #758179;
+  --mm-text-secondary: #556159;
 }
 
 /* Custom scrollbars */

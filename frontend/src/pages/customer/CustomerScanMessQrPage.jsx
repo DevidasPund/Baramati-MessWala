@@ -179,7 +179,7 @@ export const CustomerScanMessQrPage = () => {
             <button
               onClick={() => submitMessScan(manualSessionToken)}
               disabled={loading || !manualSessionToken}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-all"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-75 text-white text-xs font-bold rounded-xl transition-all"
             >
               {loading ? 'नोंद होत आहे...' : 'सादर करा'}
             </button>

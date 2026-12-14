@@ -45,7 +45,7 @@ export const StaffLayout = () => {
               <div className="font-extrabold text-sm leading-tight truncate">
                 {t('brand.shortName')}
               </div>
-              <div className="text-[11px] text-[#FAF6ED]/80 font-bold truncate">
+              <div className="text-[11px] text-[#FAF6ED]/90 font-bold truncate">
                 {t('brand.staffSubtitle')}
               </div>
             </div>
@@ -76,7 +76,7 @@ export const StaffLayout = () => {
               }}
               title={t('common.logout')}
               aria-label={t('common.logout')}
-              className="min-h-[44px] min-w-[44px] p-2 text-white bg-[#123F30]/60 hover:bg-[#D94A43] rounded-xl transition-colors cursor-pointer flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] p-2 text-white bg-[#123F30]/60 hover:bg-[#C2352E] rounded-xl transition-colors cursor-pointer flex items-center justify-center"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -136,7 +136,7 @@ export const StaffLayout = () => {
               key={item.path}
               to={item.path}
               className={`relative min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-                isActive ? 'text-[#205D48] font-extrabold' : 'text-[#758179] font-semibold'
+                isActive ? 'text-[#205D48] font-extrabold' : 'text-[#556159] font-semibold'
               }`}
             >
               {isActive && (

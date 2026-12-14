@@ -63,7 +63,7 @@ export const StaffAttendancePage = () => {
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs text-slate-400">Loading today's scans...</div>
+          <div className="text-center py-20 text-xs text-slate-600">Loading today's scans...</div>
         ) : records.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -94,7 +94,7 @@ export const StaffAttendancePage = () => {
             </table>
           </div>
         ) : (
-          <p className="text-center py-16 text-xs text-slate-400">No attendance marked yet today.</p>
+          <p className="text-center py-16 text-xs text-slate-600">No attendance marked yet today.</p>
         )}
       </div>
     </div>

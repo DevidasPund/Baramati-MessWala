@@ -159,7 +159,7 @@ export const ReportsPage = () => {
               }}
               className="min-w-0 flex-1 sm:flex-none px-2 py-1.5 min-h-[36px] bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
             />
-            <span className="text-xs text-slate-400 font-semibold">ते</span>
+            <span className="text-xs text-slate-600 font-semibold">ते</span>
             <input
               type="date"
               value={endDate}
@@ -187,37 +187,37 @@ export const ReportsPage = () => {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 min-w-0 max-w-full">
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण जमा महसूल</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण जमा महसूल</span>
             <div className="text-xl sm:text-2xl font-black text-emerald-600 break-words">
               ₹{Number(report.summary.totalRevenue).toLocaleString('en-IN')}
             </div>
-            <p className="text-[10px] text-slate-400 font-medium">प्रत्यक्ष प्रमाणित रोख + UPI</p>
+            <p className="text-[10px] text-slate-600 font-medium">प्रत्यक्ष प्रमाणित रोख + UPI</p>
           </div>
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण हजेरी नोंदी</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण हजेरी नोंदी</span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
               {report.summary.totalAttendance}
             </div>
-            <p className="text-[10px] text-slate-400 font-medium break-words">
+            <p className="text-[10px] text-slate-600 font-medium break-words">
               नाश्ता: {report.summary.breakfastCount} | दुपार: {report.summary.lunchCount} | रात्र: {report.summary.dinnerCount}
             </p>
           </div>
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">मंजूर अतिरिक्त जेवणे</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">मंजूर अतिरिक्त जेवणे</span>
             <div className="text-xl sm:text-2xl font-black text-blue-700 font-mono">
               {report.summary.totalExtraMeals}
             </div>
-            <p className="text-[10px] text-slate-400 font-medium">बिलिंगमध्ये समाविष्ट केलेले</p>
+            <p className="text-[10px] text-slate-600 font-medium">बिलिंगमध्ये समाविष्ट केलेले</p>
           </div>
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block break-words">नवीन ग्राहक नोंदणी</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">नवीन ग्राहक नोंदणी</span>
             <div className="text-xl sm:text-2xl font-black text-indigo-600 font-mono">
               {report.summary.newCustomers}
             </div>
-            <p className="text-[10px] text-slate-400 font-medium">या कालावधीत जोडलेले सभासद</p>
+            <p className="text-[10px] text-slate-600 font-medium">या कालावधीत जोडलेले सभासद</p>
           </div>
         </div>
       )}
@@ -248,7 +248,7 @@ export const ReportsPage = () => {
               type="button"
               onClick={() => handleExport('excel')}
               disabled={Boolean(exporting)}
-              className="px-3 py-2 min-h-[40px] bg-[#205D48] hover:bg-[#194b3a] text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 min-h-[40px] bg-[#205D48] hover:bg-[#194b3a] text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-75"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Excel</span>
@@ -257,7 +257,7 @@ export const ReportsPage = () => {
               type="button"
               onClick={() => handleExport('csv')}
               disabled={Boolean(exporting)}
-              className="px-3 py-2 min-h-[40px] bg-[#FAF6ED] hover:bg-[#EAE3D2] text-[#205D48] border border-[#EAE3D2] font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 min-h-[40px] bg-[#FAF6ED] hover:bg-[#EAE3D2] text-[#205D48] border border-[#EAE3D2] font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-75"
             >
               <Download className="w-3.5 h-3.5" />
               <span>CSV</span>
@@ -266,7 +266,7 @@ export const ReportsPage = () => {
               type="button"
               onClick={() => handleExport('pdf')}
               disabled={Boolean(exporting)}
-              className="px-3 py-2 min-h-[40px] bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 min-h-[40px] bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-75"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>PDF</span>
@@ -322,7 +322,7 @@ export const ReportsPage = () => {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-75 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -330,7 +330,7 @@ export const ReportsPage = () => {
                 type="button"
                 disabled={page >= tableData.pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-75 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

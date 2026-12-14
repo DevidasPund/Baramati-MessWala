@@ -163,7 +163,7 @@ export const SubscriptionsPage = () => {
       {/* Filter Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+          <Filter className="w-4 h-4 text-slate-600 shrink-0" />
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setExpiringSoon(false); }}
@@ -278,7 +278,7 @@ export const SubscriptionsPage = () => {
           </div>
         ) : (
           <div className="text-center py-16 space-y-2">
-            <CalendarCheck className="w-8 h-8 text-slate-300 mx-auto" />
+            <CalendarCheck className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">कोणतेही सबस्क्रिप्शन आढळले नाही.</p>
           </div>
         )}
@@ -290,7 +290,7 @@ export const SubscriptionsPage = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">ग्राहकाला नवीन योजना जोडा</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
 
             <form onSubmit={handleAssign} className="space-y-4 text-xs">
@@ -371,7 +371,7 @@ export const SubscriptionsPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
                   {submitting ? 'सक्रिय होत आहे...' : 'योजना सक्रिय करा'}
                 </button>

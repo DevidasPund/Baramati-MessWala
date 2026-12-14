@@ -272,7 +272,7 @@ export const StaffManagementPage = () => {
                       <td className="py-3.5 px-5 font-bold font-mono text-blue-700">{s.staffCode}</td>
                       <td className="py-3.5 px-5">
                         <div className="font-bold text-slate-900">{s.name}</div>
-                        <div className="text-[11px] font-mono text-slate-400">{s.phone}</div>
+                        <div className="text-[11px] font-mono text-slate-600">{s.phone}</div>
                       </td>
                       <td className="py-3.5 px-5 text-slate-600 font-medium">{s.designation}</td>
                       <td className="py-3.5 px-5">
@@ -298,7 +298,7 @@ export const StaffManagementPage = () => {
                               </span>
                             ))
                           ) : (
-                            <span className="text-slate-400 text-[11px]">{isMarathi ? 'मानक' : 'Standard'}</span>
+                            <span className="text-slate-600 text-[11px]">{isMarathi ? 'मानक' : 'Standard'}</span>
                           )}
                         </div>
                       </td>
@@ -338,7 +338,7 @@ export const StaffManagementPage = () => {
           </>
         ) : (
           <div className="text-center py-16 space-y-2">
-            <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto" />
+            <ShieldCheck className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">
               {isMarathi ? 'कोणताही कर्मचारी नोंदवलेला नाही.' : 'No staff members registered yet.'}
             </p>
@@ -357,7 +357,7 @@ export const StaffManagementPage = () => {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="text-slate-600 hover:text-slate-600 cursor-pointer"
               >
                 ✕
               </button>
@@ -470,7 +470,7 @@ export const StaffManagementPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-bold shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-bold shadow-xs disabled:opacity-75 cursor-pointer"
                 >
                   {submitting
                     ? isMarathi

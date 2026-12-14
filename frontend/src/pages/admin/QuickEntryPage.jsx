@@ -324,7 +324,7 @@ export const QuickEntryPage = () => {
           {t('quickEntry.searchLabel')}
         </label>
         <div className="relative">
-          <Search className="w-4 h-4 text-[#758179] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#556159] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             id="quick-entry-search"
             type="text"
@@ -338,7 +338,7 @@ export const QuickEntryPage = () => {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[#758179] hover:text-[#24352D]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[#556159] hover:text-[#24352D]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -347,7 +347,7 @@ export const QuickEntryPage = () => {
 
         {/* Search States */}
         {searching && (
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#758179] py-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#556159] py-2">
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#205D48]" />
             <span>{isMarathi ? 'ग्राहक शोधत आहे...' : 'Searching customers...'}</span>
           </div>
@@ -361,7 +361,7 @@ export const QuickEntryPage = () => {
         )}
 
         {!searching && !searchError && hasSearched && searchResults.length === 0 && (
-          <div className="p-4 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] text-center text-xs font-bold text-[#758179]">
+          <div className="p-4 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] text-center text-xs font-bold text-[#556159]">
             {t('quickEntry.searchEmpty')}
           </div>
         )}
@@ -383,7 +383,7 @@ export const QuickEntryPage = () => {
                 >
                   <div className="min-w-0">
                     <div className="font-extrabold text-sm truncate">{item.name}</div>
-                    <div className={`text-[11px] font-mono truncate ${isSelected ? 'text-emerald-100' : 'text-[#758179]'}`}>
+                    <div className={`text-[11px] font-mono truncate ${isSelected ? 'text-emerald-100' : 'text-[#556159]'}`}>
                       {item.customerCode} • {item.maskedPhone || item.phone}
                     </div>
                   </div>
@@ -412,7 +412,7 @@ export const QuickEntryPage = () => {
 
       {/* Prompt to Select Customer */}
       {!selectedId && (
-        <div className="bg-white rounded-3xl p-10 border border-dashed border-[#EAE3D2] text-center space-y-2 text-[#758179]">
+        <div className="bg-white rounded-3xl p-10 border border-dashed border-[#EAE3D2] text-center space-y-2 text-[#556159]">
           <User className="w-10 h-10 mx-auto text-[#205D48]/50" />
           <p className="text-sm font-bold text-[#24352D]">{t('quickEntry.selectPrompt')}</p>
         </div>
@@ -420,7 +420,7 @@ export const QuickEntryPage = () => {
 
       {/* Loading Selected Summary */}
       {selectedId && loadingSummary && !summary && (
-        <div className="bg-white rounded-3xl p-8 border border-[#EAE3D2] text-center text-xs font-bold text-[#758179] flex items-center justify-center gap-2">
+        <div className="bg-white rounded-3xl p-8 border border-[#EAE3D2] text-center text-xs font-bold text-[#556159] flex items-center justify-center gap-2">
           <RefreshCw className="w-4 h-4 animate-spin text-[#205D48]" />
           <span>{t('common.loading')}</span>
         </div>
@@ -445,7 +445,7 @@ export const QuickEntryPage = () => {
                       {customer.status}
                     </span>
                   </div>
-                  <p className="text-xs font-mono font-bold text-[#758179] mt-0.5">
+                  <p className="text-xs font-mono font-bold text-[#556159] mt-0.5">
                     {customer.customerCode} • {customer.maskedPhone}
                   </p>
                 </div>
@@ -469,28 +469,28 @@ export const QuickEntryPage = () => {
             {/* Balance & Today's Attendance Summary Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2]">
-                <div className="text-[11px] font-bold text-[#758179]">{t('quickEntry.outstandingDue')}</div>
-                <div className={`text-lg sm:text-xl font-black mt-0.5 ${Number(balance?.remainingBalance || 0) > 0 ? 'text-[#D94A43]' : 'text-[#21865B]'}`}>
+                <div className="text-[11px] font-bold text-[#556159]">{t('quickEntry.outstandingDue')}</div>
+                <div className={`text-lg sm:text-xl font-black mt-0.5 ${Number(balance?.remainingBalance || 0) > 0 ? 'text-[#B8322C]' : 'text-[#1A6B48]'}`}>
                   {formatINR(balance?.remainingBalance || 0)}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2]">
-                <div className="text-[11px] font-bold text-[#758179]">{t('quickEntry.advanceBalance')}</div>
+                <div className="text-[11px] font-bold text-[#556159]">{t('quickEntry.advanceBalance')}</div>
                 <div className="text-lg sm:text-xl font-black text-[#205D48] mt-0.5">
                   {formatINR(balance?.advanceBalance || 0)}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2]">
-                <div className="text-[11px] font-bold text-[#758179]">{t('quickEntry.paidThisMonth')}</div>
+                <div className="text-[11px] font-bold text-[#556159]">{t('quickEntry.paidThisMonth')}</div>
                 <div className="text-lg sm:text-xl font-black text-[#24352D] mt-0.5">
                   {formatINR(balance?.paidThisMonth || 0)}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2]">
-                <div className="text-[11px] font-bold text-[#758179]">{t('quickEntry.todayAttendance')}</div>
+                <div className="text-[11px] font-bold text-[#556159]">{t('quickEntry.todayAttendance')}</div>
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {['BREAKFAST', 'LUNCH', 'DINNER'].map((meal) => {
                     const marked = Boolean(todayAtt?.meals?.[meal]);
@@ -501,7 +501,7 @@ export const QuickEntryPage = () => {
                         className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${
                           marked
                             ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : 'bg-white text-slate-400 border-slate-200'
+                            : 'bg-white text-slate-600 border-slate-200'
                         }`}
                       >
                         {marked ? `✔ ${shortLabel}` : shortLabel}
@@ -524,7 +524,7 @@ export const QuickEntryPage = () => {
                   </div>
                   <div>
                     <h3 className="font-black text-base text-[#24352D]">{t('quickEntry.addAttendance')}</h3>
-                    <p className="text-[11px] font-semibold text-[#758179]">{customer.name}</p>
+                    <p className="text-[11px] font-semibold text-[#556159]">{customer.name}</p>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FAF6ED] text-[#205D48] border border-[#EAE3D2]">
@@ -618,7 +618,7 @@ export const QuickEntryPage = () => {
                     type="button"
                     disabled={submittingAtt}
                     onClick={() => setConfirmAttOpen(true)}
-                    className="w-full py-3 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-sm min-h-[48px] transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full py-3 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-sm min-h-[48px] transition-colors cursor-pointer disabled:opacity-75"
                   >
                     {t('quickEntry.addAttendance')}
                   </button>
@@ -634,7 +634,7 @@ export const QuickEntryPage = () => {
                         type="button"
                         disabled={submittingAtt}
                         onClick={handleConfirmAttendance}
-                        className="flex-1 py-2.5 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-xs min-h-[44px] cursor-pointer disabled:opacity-50"
+                        className="flex-1 py-2.5 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-xs min-h-[44px] cursor-pointer disabled:opacity-75"
                       >
                         {submittingAtt ? '...' : t('quickEntry.confirmAttendanceBtn')}
                       </button>
@@ -661,7 +661,7 @@ export const QuickEntryPage = () => {
                   </div>
                   <div>
                     <h3 className="font-black text-base text-[#24352D]">{t('quickEntry.addPayment')}</h3>
-                    <p className="text-[11px] font-semibold text-[#758179]">{customer.name}</p>
+                    <p className="text-[11px] font-semibold text-[#556159]">{customer.name}</p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
@@ -852,7 +852,7 @@ export const QuickEntryPage = () => {
                     type="button"
                     disabled={submittingPay || !payAmount || Number(payAmount) <= 0}
                     onClick={() => setConfirmPayOpen(true)}
-                    className="w-full py-3 rounded-xl bg-[#FFC94A] hover:bg-[#f2bb38] text-[#123F30] font-extrabold text-sm min-h-[48px] transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full py-3 rounded-xl bg-[#FFC94A] hover:bg-[#f2bb38] text-[#123F30] font-extrabold text-sm min-h-[48px] transition-colors cursor-pointer disabled:opacity-75"
                   >
                     {t('quickEntry.addPayment')}
                   </button>
@@ -868,7 +868,7 @@ export const QuickEntryPage = () => {
                         type="button"
                         disabled={submittingPay}
                         onClick={handleConfirmPayment}
-                        className="flex-1 py-2.5 rounded-xl bg-[#123F30] hover:bg-[#205D48] text-white font-extrabold text-xs min-h-[44px] cursor-pointer disabled:opacity-50"
+                        className="flex-1 py-2.5 rounded-xl bg-[#123F30] hover:bg-[#205D48] text-white font-extrabold text-xs min-h-[44px] cursor-pointer disabled:opacity-75"
                       >
                         {submittingPay ? '...' : t('quickEntry.confirmPaymentBtn')}
                       </button>
@@ -900,7 +900,7 @@ export const QuickEntryPage = () => {
                     <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
                       <div>
                         <span className="font-extrabold text-[#24352D]">{a.mealType}</span>
-                        <span className="text-[#758179] ml-2 font-mono">{a.date}</span>
+                        <span className="text-[#556159] ml-2 font-mono">{a.date}</span>
                       </div>
                       <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                         {new Date(a.scanTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -909,7 +909,7 @@ export const QuickEntryPage = () => {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#758179]">{isMarathi ? 'अद्याप हजेरी नोंद नाही.' : 'No attendance recorded yet.'}</p>
+                <p className="text-xs text-[#556159]">{isMarathi ? 'अद्याप हजेरी नोंद नाही.' : 'No attendance recorded yet.'}</p>
               )}
             </section>
 
@@ -926,7 +926,7 @@ export const QuickEntryPage = () => {
                         <div className="font-extrabold text-[#24352D] truncate">
                           {formatINR(p.amount)} • {p.displayMethod || p.paymentMethod}
                         </div>
-                        <div className="text-[11px] font-mono text-[#758179] truncate">
+                        <div className="text-[11px] font-mono text-[#556159] truncate">
                           {p.paymentNumber} {p.transactionRef ? `• ${p.transactionRef}` : ''}
                         </div>
                       </div>
@@ -945,7 +945,7 @@ export const QuickEntryPage = () => {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#758179]">{isMarathi ? 'अद्याप कोणतेही पेमेंट नाही.' : 'No payment records yet.'}</p>
+                <p className="text-xs text-[#556159]">{isMarathi ? 'अद्याप कोणतेही पेमेंट नाही.' : 'No payment records yet.'}</p>
               )}
             </section>
           </div>

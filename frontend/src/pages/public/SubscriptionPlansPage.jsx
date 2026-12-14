@@ -64,7 +64,7 @@ export const SubscriptionPlansPage = () => {
                       <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">
                         {p.planType} Plan
                       </span>
-                      <span className="text-xs font-semibold text-slate-400">{p.durationDays} Days</span>
+                      <span className="text-xs font-semibold text-slate-600">{p.durationDays} Days</span>
                     </div>
 
                     <h3 className="text-xl font-bold text-slate-900 mt-2">{p.name}</h3>
@@ -76,7 +76,7 @@ export const SubscriptionPlansPage = () => {
                     </div>
 
                     <div className="space-y-3">
-                      <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Included Meals:</div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-600">Included Meals:</div>
                       {p.includedMeals.map((meal) => (
                         <div key={meal} className="flex items-center gap-2.5 text-sm text-slate-700">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />

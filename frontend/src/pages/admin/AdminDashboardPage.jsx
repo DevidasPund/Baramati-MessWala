@@ -404,7 +404,7 @@ export const AdminDashboardPage = () => {
           ? `दुपार: ${Number(kpis.todayLunch || 0)} • रात्र: ${Number(kpis.todayDinner || 0)}`
           : `Lunch: ${Number(kpis.todayLunch || 0)} • Dinner: ${Number(kpis.todayDinner || 0)}`
         : null,
-      contextTone: 'text-[#758179]',
+      contextTone: 'text-[#556159]',
       icon: UtensilsCrossed,
       tone: 'bg-[#205D48] text-white',
       to: `/admin/attendance?date=${todayStr}`,
@@ -419,7 +419,7 @@ export const AdminDashboardPage = () => {
             : `of ${totalCustomersCount} total`
           : null,
       subContext: null,
-      contextTone: 'text-[#758179]',
+      contextTone: 'text-[#556159]',
       icon: Users,
       tone: 'bg-[#FAF6ED] text-[#205D48]',
       to: '/admin/customers',
@@ -436,9 +436,9 @@ export const AdminDashboardPage = () => {
           ? 'थकबाकी नाही'
           : 'No pending dues',
       subContext: null,
-      contextTone: pendingCustomersCount > 0 ? 'text-[#D94A43]' : 'text-[#21865B]',
+      contextTone: pendingCustomersCount > 0 ? 'text-[#B8322C]' : 'text-[#1A6B48]',
       icon: Wallet,
-      tone: totalPendingAmount > 0 ? 'bg-[#D94A43]/12 text-[#D94A43]' : 'bg-[#21865B]/12 text-[#21865B]',
+      tone: totalPendingAmount > 0 ? 'bg-[#C2352E]/12 text-[#B8322C]' : 'bg-[#21865B]/12 text-[#1A6B48]',
       to: '/admin/customers?paymentStatus=UNPAID',
     },
     {
@@ -446,9 +446,9 @@ export const AdminDashboardPage = () => {
       value: String(Number(kpis.expiringSubscriptions || 0)),
       context: isMarathi ? 'पुढील ७ दिवसांत' : 'within 7 days',
       subContext: null,
-      contextTone: Number(kpis.expiringSubscriptions || 0) > 0 ? 'text-[#9A630E]' : 'text-[#758179]',
+      contextTone: Number(kpis.expiringSubscriptions || 0) > 0 ? 'text-[#855206]' : 'text-[#556159]',
       icon: CalendarClock,
-      tone: 'bg-[#E8A33A]/15 text-[#9A630E]',
+      tone: 'bg-[#E8A33A]/15 text-[#855206]',
       to: '/admin/subscriptions?expiringSoon=true',
     },
   ];
@@ -536,7 +536,7 @@ export const AdminDashboardPage = () => {
               <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
                 {isMarathi ? 'हजेरी स्कॅन' : 'Scan Attendance'}
               </p>
-              <p className="text-[11px] text-[#758179] truncate">
+              <p className="text-[11px] text-[#556159] truncate">
                 {isMarathi ? 'दुपार / रात्र जेवण' : 'Lunch / Dinner'}
               </p>
             </div>
@@ -553,7 +553,7 @@ export const AdminDashboardPage = () => {
               <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
                 {isMarathi ? 'पेमेंट तपासा' : 'Verify Payments'}
               </p>
-              <p className="text-[11px] text-[#758179] truncate">
+              <p className="text-[11px] text-[#556159] truncate">
                 {pendingVerificationsCount > 0
                   ? isMarathi
                     ? `${pendingVerificationsCount} प्रलंबित`
@@ -576,7 +576,7 @@ export const AdminDashboardPage = () => {
               <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
                 {isMarathi ? 'ग्राहक मंजुरी' : 'Approve Users'}
               </p>
-              <p className="text-[11px] text-[#758179] truncate">
+              <p className="text-[11px] text-[#556159] truncate">
                 {pendingApprovalsCount > 0
                   ? isMarathi
                     ? `${pendingApprovalsCount} नवीन अर्ज`
@@ -592,14 +592,14 @@ export const AdminDashboardPage = () => {
             to="/admin/menu"
             className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group"
           >
-            <span className="w-10 h-10 rounded-xl bg-[#FAF6ED] text-[#9A630E] border border-[#EAE3D2] flex items-center justify-center shrink-0 group-hover:bg-[#E8A33A] group-hover:text-white transition-colors">
+            <span className="w-10 h-10 rounded-xl bg-[#FAF6ED] text-[#855206] border border-[#EAE3D2] flex items-center justify-center shrink-0 group-hover:bg-[#E8A33A] group-hover:text-white transition-colors">
               <UtensilsCrossed className="w-5 h-5" />
             </span>
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
                 {isMarathi ? 'आजचा मेनू' : "Today's Menu"}
               </p>
-              <p className="text-[11px] text-[#758179] truncate">
+              <p className="text-[11px] text-[#556159] truncate">
                 {expectedToday !== null
                   ? isMarathi
                     ? `अपेक्षित: ${expectedToday} जेवणे`
@@ -627,7 +627,7 @@ export const AdminDashboardPage = () => {
                 className="rounded-2xl bg-white border border-stone-200/80 p-3.5 sm:p-4 min-h-[104px] shadow-xs hover:border-[#205D48]/60 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#205D48] transition-all flex flex-col justify-between gap-2 group"
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[11px] sm:text-xs font-bold text-[#758179] leading-tight line-clamp-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-[#556159] leading-tight line-clamp-1">
                     {card.label}
                   </span>
                   <span
@@ -640,7 +640,7 @@ export const AdminDashboardPage = () => {
                   <span className="text-2xl sm:text-3xl font-extrabold text-[#24352D] tracking-tight leading-none">
                     {card.value}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#205D48] shrink-0 transition-colors" />
+                  <ChevronRight className="w-4 h-4 text-stone-600 group-hover:text-[#205D48] shrink-0 transition-colors" />
                 </div>
                 {(card.context || card.subContext) && (
                   <div className="space-y-0.5 pt-0.5">
@@ -650,7 +650,7 @@ export const AdminDashboardPage = () => {
                       </p>
                     )}
                     {card.subContext && (
-                      <p className="text-[11px] font-medium text-[#758179] leading-tight truncate">
+                      <p className="text-[11px] font-medium text-[#556159] leading-tight truncate">
                         {card.subContext}
                       </p>
                     )}
@@ -668,7 +668,7 @@ export const AdminDashboardPage = () => {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-extrabold text-[#24352D]">{t('admin.priorities.title')}</h2>
-                <p className="text-xs text-[#758179]">{t('admin.priorities.subtitle')}</p>
+                <p className="text-xs text-[#556159]">{t('admin.priorities.subtitle')}</p>
               </div>
               <Link
                 to="/admin/notifications"
@@ -691,15 +691,15 @@ export const AdminDashboardPage = () => {
                       <span
                         className={`mt-0.5 w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                           item.severity === 'urgent'
-                            ? 'bg-[#D94A43]/15 text-[#D94A43]'
-                            : 'bg-[#E8A33A]/20 text-[#9A630E]'
+                            ? 'bg-[#C2352E]/15 text-[#B8322C]'
+                            : 'bg-[#E8A33A]/20 text-[#855206]'
                         }`}
                       >
                         <AlertCircle className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-extrabold text-[#24352D] truncate">{item.title}</p>
-                        <p className="text-xs text-[#758179] mt-0.5 line-clamp-1">{item.subtitle}</p>
+                        <p className="text-xs text-[#556159] mt-0.5 line-clamp-1">{item.subtitle}</p>
                       </div>
                     </div>
                     <span className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#205D48] text-white text-xs font-bold shrink-0 inline-flex items-center gap-1">
@@ -783,7 +783,7 @@ export const AdminDashboardPage = () => {
           {/* Sticky Search + Filter Bar */}
           <div className="sticky top-16 z-20 bg-white pt-1 pb-2 space-y-2.5 border-b border-stone-100">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#758179] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#556159] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={customerSearch}
@@ -846,12 +846,12 @@ export const AdminDashboardPage = () => {
                             {cust.customerCode}
                           </span>
                           {expiringCustomerIds.has(cust.id) && (
-                            <span className="px-2 py-0.5 rounded-lg bg-[#E8A33A]/15 text-[#9A630E] text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-lg bg-[#E8A33A]/15 text-[#855206] text-[10px] font-bold">
                               {t('admin.customers.filterExpiring')}
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#758179]">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#556159]">
                           {cust.phone && (
                             <a
                               href={`tel:${cust.phone}`}
@@ -864,8 +864,8 @@ export const AdminDashboardPage = () => {
                           <span
                             className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                               due > 0
-                                ? 'bg-[#D94A43]/10 text-[#D94A43]'
-                                : 'bg-emerald-50 text-[#21865B]'
+                                ? 'bg-[#C2352E]/10 text-[#B8322C]'
+                                : 'bg-emerald-50 text-[#1A6B48]'
                             }`}
                           >
                             {due > 0
@@ -928,7 +928,7 @@ export const AdminDashboardPage = () => {
                   <h3 className="text-base font-extrabold text-[#24352D]">
                     {t('admin.customers.recordPayment')}
                   </h3>
-                  <p className="text-xs text-[#758179]">{selectedCustomer.name}</p>
+                  <p className="text-xs text-[#556159]">{selectedCustomer.name}</p>
                 </div>
                 <button
                   type="button"

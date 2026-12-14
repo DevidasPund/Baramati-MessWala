@@ -18,7 +18,7 @@ export const formatLastUpdatedIST = (date, lang = 'mr') => {
 export const LastUpdatedBar = ({ lastUpdated, onRefresh, refreshing = false, className = '' }) => {
   const { lang, t } = useLanguage();
   return (
-    <div className={`flex items-center justify-between gap-2 text-xs text-[#758179] ${className}`}>
+    <div className={`flex items-center justify-between gap-2 text-xs text-[#556159] ${className}`}>
       <span className="inline-flex items-center gap-1.5 font-medium">
         <Clock className="w-3.5 h-3.5 text-[#205D48]" />
         <span>

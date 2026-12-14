@@ -193,7 +193,7 @@ export const EmptyState = ({
       </div>
       <div className="space-y-1 max-w-sm">
         <p className="text-sm font-extrabold text-[#24352D]">{title || t('common.noData')}</p>
-        {description && <p className="text-xs font-medium text-[#758179] leading-relaxed">{description}</p>}
+        {description && <p className="text-xs font-medium text-[#556159] leading-relaxed">{description}</p>}
       </div>
       {actionLabel && onAction && (
         <button
@@ -222,16 +222,16 @@ export const ErrorState = ({
   return (
     <div
       role="alert"
-      className={`rounded-2xl bg-white border border-[#D94A43]/25 p-5 sm:p-6 text-center flex flex-col items-center justify-center gap-3 shadow-xs ${className}`}
+      className={`rounded-2xl bg-white border border-[#C2352E]/25 p-5 sm:p-6 text-center flex flex-col items-center justify-center gap-3 shadow-xs ${className}`}
     >
-      <div className="w-12 h-12 rounded-2xl bg-[#D94A43]/10 text-[#D94A43] flex items-center justify-center">
+      <div className="w-12 h-12 rounded-2xl bg-[#C2352E]/10 text-[#B8322C] flex items-center justify-center">
         <AlertCircle className="w-6 h-6" />
       </div>
       <div className="space-y-1 max-w-md">
         <h3 className="text-base font-extrabold text-[#24352D]">
           {title || t('common.errorTitle')}
         </h3>
-        <p className="text-xs sm:text-sm font-medium text-[#758179]">
+        <p className="text-xs sm:text-sm font-medium text-[#556159]">
           {description || t('common.errorDesc')}
         </p>
       </div>
@@ -278,14 +278,14 @@ export const ColdStartBanner = ({ onManualRetry }) => {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#E8A33A]/15 text-[#9A630E] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#E8A33A]/15 text-[#855206] flex items-center justify-center shrink-0">
             <ServerCrash className="w-5 h-5 animate-pulse" />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-extrabold text-[#24352D]">
               {t('common.coldStartTitle')}
             </p>
-            <p className="text-xs font-medium text-[#758179] mt-0.5">
+            <p className="text-xs font-medium text-[#556159] mt-0.5">
               {coldStart.attempt > 0
                 ? t('common.coldStartAttempt', { count: coldStart.attempt })
                 : t('common.coldStartDesc')}

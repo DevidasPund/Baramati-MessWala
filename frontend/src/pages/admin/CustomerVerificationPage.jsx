@@ -203,7 +203,7 @@ export const CustomerVerificationPage = () => {
       return <div className="h-7 w-10 rounded-lg bg-stone-200/80 animate-pulse mt-1" />;
     }
     if (fetchError && !hasLoaded) {
-      return <div className="text-lg sm:text-2xl font-black text-stone-400 mt-0.5 sm:mt-1">—</div>;
+      return <div className="text-lg sm:text-2xl font-black text-stone-600 mt-0.5 sm:mt-1">—</div>;
     }
     return <div className={`text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 ${colorClass}`}>{count}</div>;
   };
@@ -312,7 +312,7 @@ export const CustomerVerificationPage = () => {
       {/* Filter and Search Bar */}
       <div className="bg-white p-3 rounded-2xl border border-[#EAE3D2] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-xs">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
@@ -366,11 +366,11 @@ export const CustomerVerificationPage = () => {
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
-          <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto" />
+          <ShieldCheck className="w-10 h-10 text-slate-500 mx-auto" />
           <div className="font-bold text-slate-700 text-sm">
             {isMarathi ? 'कोणतेही ग्राहक आढळले नाहीत.' : 'No matching customers found.'}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             {isMarathi
               ? 'निवडलेल्या फिल्टरनुसार सध्या कोणतीही नोंदणी नाही.'
               : 'There are no customer records under the selected filter.'}
@@ -441,7 +441,7 @@ export const CustomerVerificationPage = () => {
                 <div className="space-y-1 text-xs text-slate-600 bg-slate-50/70 p-2.5 rounded-xl border border-slate-100">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 font-medium">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      <Phone className="w-3.5 h-3.5 text-slate-600" />
                       <span>{cust.phone}</span>
                     </span>
                     {cust.phoneVerified ? (
@@ -462,7 +462,7 @@ export const CustomerVerificationPage = () => {
 
                   {cust.address && (
                     <div className="flex items-start gap-1.5 pt-0.5">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-600 shrink-0 mt-0.5" />
                       <span className="truncate">{cust.address}</span>
                     </div>
                   )}

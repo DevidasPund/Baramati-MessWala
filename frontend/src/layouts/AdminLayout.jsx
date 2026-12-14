@@ -353,7 +353,7 @@ export const AdminLayout = () => {
           {navGroups.map((group) => (
             <div key={group.headingEn} className="space-y-1">
               {!sidebarCollapsed ? (
-                <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200/60">
+                <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200/90">
                   {isMarathi ? group.headingMr : group.headingEn}
                 </div>
               ) : (
@@ -378,7 +378,7 @@ export const AdminLayout = () => {
                   >
                     <Icon
                       className={`w-[17px] h-[17px] shrink-0 ${
-                        active ? 'text-[#205D48]' : 'text-emerald-200/75'
+                        active ? 'text-[#205D48]' : 'text-emerald-200/90'
                       }`}
                     />
                     {!sidebarCollapsed && <span className="truncate">{label}</span>}
@@ -400,7 +400,7 @@ export const AdminLayout = () => {
                 <div className="text-xs font-bold text-white truncate">
                   {user?.name || (isMarathi ? 'ॲडमिन' : 'Admin')}
                 </div>
-                <div className="text-[10px] text-emerald-200/75 font-medium truncate">
+                <div className="text-[10px] text-emerald-200/90 font-medium truncate">
                   {isMarathi ? 'मुख्य व्यवस्थापक' : 'Owner / Admin'}
                 </div>
               </div>
@@ -440,7 +440,7 @@ export const AdminLayout = () => {
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
               {navGroups.map((group) => (
                 <div key={group.headingEn} className="space-y-1">
-                  <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200/60">
+                  <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200/90">
                     {isMarathi ? group.headingMr : group.headingEn}
                   </div>
                   {group.items.map((item) => {
@@ -483,7 +483,7 @@ export const AdminLayout = () => {
                   handleLogout();
                 }}
                 aria-label={isMarathi ? 'लॉगआउट' : 'Logout'}
-                className="flex items-center gap-1.5 text-xs font-extrabold text-white bg-[#D94A43] hover:bg-[#b73933] px-3.5 py-2 rounded-xl min-h-[44px] cursor-pointer transition-colors"
+                className="flex items-center gap-1.5 text-xs font-extrabold text-white bg-[#C2352E] hover:bg-[#A62822] px-3.5 py-2 rounded-xl min-h-[44px] cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>{isMarathi ? 'लॉगआउट' : 'Logout'}</span>
@@ -590,7 +590,7 @@ export const AdminLayout = () => {
             >
               <Bell className="w-[18px] h-[18px]" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94A43] text-white text-[10px] font-black flex items-center justify-center leading-none shadow-xs">
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C2352E] text-white text-[10px] font-black flex items-center justify-center leading-none shadow-xs">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -657,7 +657,7 @@ export const AdminLayout = () => {
                 className={`relative min-h-[48px] w-full flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-colors ${
                   active
                     ? 'bg-[#F0F6F2] text-[#205D48] font-black'
-                    : 'text-stone-500 hover:text-[#205D48] font-semibold'
+                    : 'text-stone-600 hover:text-[#205D48] font-semibold'
                 }`}
               >
                 {active && (

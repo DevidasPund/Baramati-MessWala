@@ -263,7 +263,7 @@ export const CustomersPage = () => {
             type="button"
             disabled={exporting}
             onClick={handleExportCustomers}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-75"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>{exporting ? '...' : isMarathi ? 'Export Customers' : 'Export Excel'}</span>
@@ -307,7 +307,7 @@ export const CustomersPage = () => {
                 {loading && summary === null ? (
                   <div className="h-7 w-14 rounded-lg bg-stone-200/80 animate-pulse" />
                 ) : fetchError && summary === null ? (
-                  <div className="text-2xl font-black tracking-tight text-stone-400">—</div>
+                  <div className="text-2xl font-black tracking-tight text-stone-600">—</div>
                 ) : (
                   <div className="text-2xl font-black tracking-tight">{kpi.value ?? 0}</div>
                 )}
@@ -322,7 +322,7 @@ export const CustomersPage = () => {
       <div className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-4 shadow-xs space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
           <div className="md:col-span-4 relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-stone-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -390,7 +390,7 @@ export const CustomersPage = () => {
           </div>
 
           <div className="md:col-span-2 relative">
-            <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-stone-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
               value={sortBy}
               onChange={(e) => {
@@ -417,14 +417,14 @@ export const CustomersPage = () => {
                 ? 'डेटाबेसमध्ये is_test फील्ड उपलब्ध नसल्याने हा पर्याय सध्या बंद आहे.'
                 : 'Unavailable until backend customer API exposes an explicit is_test flag.'
             }
-            className="inline-flex items-center gap-2 text-xs font-bold text-stone-400 cursor-not-allowed select-none"
+            className="inline-flex items-center gap-2 text-xs font-bold text-stone-600 cursor-not-allowed select-none"
           >
             <input
               type="checkbox"
               checked={false}
               disabled
               aria-label={isMarathi ? 'चाचणी ग्राहक दाखवा' : 'Show test customers'}
-              className="w-4 h-4 rounded border-stone-300 accent-[#205D48] disabled:opacity-50"
+              className="w-4 h-4 rounded border-stone-300 accent-[#205D48] disabled:opacity-75"
             />
             <span>{isMarathi ? 'चाचणी ग्राहक दाखवा' : 'Show test customers'}</span>
             <span className="px-2 py-0.5 rounded-full bg-stone-100 text-[10px] font-bold text-stone-500">
@@ -517,7 +517,7 @@ export const CustomersPage = () => {
 
                     <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2] text-xs">
                       <div>
-                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Plan'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Plan'}</div>
                         <div className="font-extrabold text-[#123F30] truncate">{sub?.plan?.name ? getLocalizedPlanName(sub.plan.name, isMarathi) : (isMarathi ? 'प्लॅन नाही' : 'No plan')}</div>
                         {sub?.endDate && (
                           <div className="text-[10px] text-stone-500">
@@ -526,7 +526,7 @@ export const CustomersPage = () => {
                         )}
                       </div>
                       <div className="text-right">
-                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी रक्कम' : 'Balance Due'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'बाकी रक्कम' : 'Balance Due'}</div>
                         <div className={`font-black font-mono text-sm ${due > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
                           {formatCurrencyIN(due)}
                         </div>
@@ -641,7 +641,7 @@ export const CustomersPage = () => {
                             <div>
                               <div className="font-extrabold group-hover:text-[#205D48]">{c.name}</div>
                               {c.deliveryRoute && (
-                                <div className="text-[10px] text-stone-400 font-medium">{c.deliveryRoute}</div>
+                                <div className="text-[10px] text-stone-600 font-medium">{c.deliveryRoute}</div>
                               )}
                             </div>
                           </Link>
@@ -652,12 +652,12 @@ export const CustomersPage = () => {
                           {sub ? (
                             <div>
                               <div className="font-bold">{getLocalizedPlanName(sub.plan?.name, isMarathi)}</div>
-                              <div className="text-[10px] text-stone-400">
+                              <div className="text-[10px] text-stone-600">
                                 {isMarathi ? 'वैध:' : 'Ends:'} {formatDateIST(sub.endDate, isMarathi)}
                               </div>
                             </div>
                           ) : (
-                            <span className="text-stone-400 italic">{isMarathi ? 'प्लॅन नाही' : 'No plan'}</span>
+                            <span className="text-stone-600 italic">{isMarathi ? 'प्लॅन नाही' : 'No plan'}</span>
                           )}
                         </td>
                         <td className="py-3.5 px-4">
@@ -774,7 +774,7 @@ export const CustomersPage = () => {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-40 cursor-pointer"
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-75 cursor-pointer"
               >
                 {isMarathi ? 'मागे' : 'Prev'}
               </button>
@@ -782,7 +782,7 @@ export const CustomersPage = () => {
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(page + 1)}
-                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-40 cursor-pointer"
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-75 cursor-pointer"
               >
                 {isMarathi ? 'पुढे' : 'Next'}
               </button>

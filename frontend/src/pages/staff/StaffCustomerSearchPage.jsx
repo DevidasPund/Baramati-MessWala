@@ -36,7 +36,7 @@ export const StaffCustomerSearchPage = () => {
 
       <form onSubmit={handleSearch} className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-3" />
           <input
             type="text"
             required
@@ -58,7 +58,7 @@ export const StaffCustomerSearchPage = () => {
       {/* Results */}
       <div className="space-y-3">
         {loading ? (
-          <div className="p-8 text-center text-xs text-slate-400">Searching directory...</div>
+          <div className="p-8 text-center text-xs text-slate-600">Searching directory...</div>
         ) : results.length > 0 ? (
           results.map((c) => {
             const activeSub = c.subscriptions?.[0];
@@ -95,14 +95,14 @@ export const StaffCustomerSearchPage = () => {
                       </div>
                     </>
                   ) : (
-                    <div className="text-slate-400 italic">No active subscription found. Cannot dine.</div>
+                    <div className="text-slate-600 italic">No active subscription found. Cannot dine.</div>
                   )}
                 </div>
               </div>
             );
           })
         ) : hasSearched ? (
-          <div className="p-10 text-center text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">
+          <div className="p-10 text-center text-xs text-slate-600 bg-white rounded-2xl border border-slate-200">
             No matching customers found for "{query}".
           </div>
         ) : null}

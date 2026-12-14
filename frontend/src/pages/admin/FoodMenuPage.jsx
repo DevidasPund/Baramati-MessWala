@@ -325,7 +325,7 @@ export const FoodMenuPage = () => {
                       <p className="text-xs text-slate-500 font-medium">{menu.description || 'घरगुती सात्त्विक अन्न'}</p>
 
                       <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block mb-1">
                           समाविष्ट पदार्थ:
                         </span>
                         {Array.isArray(menu.items) ? (
@@ -347,8 +347,8 @@ export const FoodMenuPage = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="py-12 text-center text-slate-400 space-y-2">
-                      <UtensilsCrossed className="w-8 h-8 mx-auto text-slate-300" />
+                    <div className="py-12 text-center text-slate-600 space-y-2">
+                      <UtensilsCrossed className="w-8 h-8 mx-auto text-slate-500" />
                       <p className="text-xs font-medium">या तारखेला {meal.label} मेनू जोडलेला नाही.</p>
                       <button
                         onClick={() => {
@@ -385,7 +385,7 @@ export const FoodMenuPage = () => {
 
                     <button
                       onClick={() => handleDeleteMenu(menu.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -403,7 +403,7 @@ export const FoodMenuPage = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">मेनू तयार करा / शेड्यूल करा</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
             </div>
 
             <form onSubmit={handleSaveMenu} className="space-y-4 text-xs">
@@ -507,7 +507,7 @@ export const FoodMenuPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
                   {submitting ? 'जतन होत आहे...' : 'मेनू प्रसिद्ध करा'}
                 </button>

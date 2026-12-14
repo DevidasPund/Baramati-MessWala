@@ -65,7 +65,7 @@ export const FeedbackComplaintsPage = () => {
           <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
           <div>
             <div className="text-xs font-bold text-slate-900 font-mono">{avgRating} / ५.० रेटिंग</div>
-            <div className="text-[10px] text-slate-400 font-medium">एकूण {feedbacks.length} पुनरावलोकने</div>
+            <div className="text-[10px] text-slate-600 font-medium">एकूण {feedbacks.length} पुनरावलोकने</div>
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export const FeedbackComplaintsPage = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between pt-2 text-[11px] text-slate-600">
                     <span>नोंदणी दिनांक: {new Date(c.createdAt).toLocaleString('mr-IN')}</span>
                     {c.status === 'OPEN' && (
                       <button
@@ -176,7 +176,7 @@ export const FeedbackComplaintsPage = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="font-bold text-slate-900 text-xs">{f.customer?.name}</span>
-                      <span className="text-[10px] text-slate-400 ml-2">({f.mealType || 'जेवण अभिप्राय'} • {f.mealDate || 'नुकताच'})</span>
+                      <span className="text-[10px] text-slate-600 ml-2">({f.mealType || 'जेवण अभिप्राय'} • {f.mealDate || 'नुकताच'})</span>
                     </div>
                     <div className="flex items-center gap-1 text-amber-400 text-sm">
                       {'★'.repeat(f.rating)}
@@ -188,14 +188,14 @@ export const FeedbackComplaintsPage = () => {
                     <p className="text-xs text-slate-600 italic">"{f.comments}"</p>
                   )}
 
-                  <div className="text-[10px] text-slate-400 pt-1">
+                  <div className="text-[10px] text-slate-600 pt-1">
                     दिनांक: {new Date(f.createdAt).toLocaleDateString('mr-IN')}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-center py-16 text-slate-400 text-xs font-medium">अद्याप कोणताही अभिप्राय प्राप्त नाही.</div>
+            <div className="text-center py-16 text-slate-600 text-xs font-medium">अद्याप कोणताही अभिप्राय प्राप्त नाही.</div>
           )}
         </div>
       )}

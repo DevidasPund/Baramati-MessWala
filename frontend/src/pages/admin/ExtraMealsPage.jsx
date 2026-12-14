@@ -97,7 +97,7 @@ export const ExtraMealsPage = () => {
         </div>
 
         <div className="flex items-center gap-2 self-stretch sm:self-auto">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+          <Filter className="w-4 h-4 text-slate-600 shrink-0" />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -151,7 +151,7 @@ export const ExtraMealsPage = () => {
                       <div className="font-bold text-sm text-slate-900 truncate">
                         {em.customer?.name || (isMarathi ? 'ग्राहक' : 'Customer')}
                       </div>
-                      <div className="text-xs font-mono text-slate-400">
+                      <div className="text-xs font-mono text-slate-600">
                         {em.customer?.customerCode} • {formatDateDDMMYYYY(em.date)}
                       </div>
                     </div>
@@ -171,9 +171,9 @@ export const ExtraMealsPage = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl p-2.5">
                     <div className="space-x-2">
                       <span className="font-bold text-[#205D48]">{getMealTypeLabel(em.mealType)}</span>
-                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-600">•</span>
                       <span className="font-semibold text-slate-700">{getCategoryLabel(em.mealCategory)}</span>
-                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-600">•</span>
                       <span className="font-bold font-mono">
                         {em.count} {isMarathi ? 'थाळी' : 'plate(s)'}
                       </span>
@@ -224,7 +224,7 @@ export const ExtraMealsPage = () => {
                     <tr key={em.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-5">
                         <div className="font-bold text-slate-900">{em.customer?.name}</div>
-                        <div className="text-[11px] font-mono text-slate-400">{em.customer?.customerCode}</div>
+                        <div className="text-[11px] font-mono text-slate-600">{em.customer?.customerCode}</div>
                       </td>
                       <td className="py-3.5 px-5">
                         <span className="font-bold text-slate-900 font-mono">{formatDateDDMMYYYY(em.date)}</span>
@@ -277,7 +277,7 @@ export const ExtraMealsPage = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-[11px] font-medium">
+                          <span className="text-slate-600 text-[11px] font-medium">
                             {isMarathi ? 'प्रक्रिया पूर्ण' : 'Completed'}
                           </span>
                         )}
@@ -290,7 +290,7 @@ export const ExtraMealsPage = () => {
           </>
         ) : (
           <div className="text-center py-16 space-y-2">
-            <Utensils className="w-8 h-8 text-slate-300 mx-auto" />
+            <Utensils className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">
               {isMarathi ? 'कोणतीही अतिरिक्त जेवण नोंद आढळली नाही.' : 'No extra meal requests found.'}
             </p>

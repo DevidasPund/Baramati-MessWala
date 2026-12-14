@@ -221,7 +221,7 @@ export const CustomerQrCodePage = () => {
               includeMargin={true}
             />
           ) : (
-            <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400 font-medium">
+            <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-600 font-medium">
               QR कोड लोड होत आहे...
             </div>
           )}
@@ -241,7 +241,7 @@ export const CustomerQrCodePage = () => {
             type="button"
             onClick={() => fetchDynamicQrPass(false)}
             disabled={loadingPass}
-            className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-bold disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-bold disabled:opacity-75"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingPass ? 'animate-spin' : ''}`} />
             <span>रिफ्रेश</span>

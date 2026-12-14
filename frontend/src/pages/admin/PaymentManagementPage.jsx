@@ -289,7 +289,7 @@ export const PaymentManagementPage = () => {
             type="button"
             disabled={exporting}
             onClick={handleExportPayments}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] bg-[#FAF6ED] hover:bg-[#F5EFE6] text-[#123F30] border border-[#EAE3D2] text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-75"
           >
             <Download className="w-4 h-4" />
             <span>{exporting ? '...' : isMarathi ? 'Export Excel' : 'Export'}</span>
@@ -368,7 +368,7 @@ export const PaymentManagementPage = () => {
       <div className="bg-white rounded-2xl border border-[#EAE3D2] p-3.5 sm:p-4 shadow-xs space-y-2.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-stone-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
@@ -426,7 +426,7 @@ export const PaymentManagementPage = () => {
               onChange={(e) => setCustomStart(e.target.value)}
               className="px-3 py-1.5 min-h-[36px] rounded-xl border border-[#EAE3D2] bg-[#FAF6ED] font-semibold"
             />
-            <span className="text-stone-400 font-bold">–</span>
+            <span className="text-stone-600 font-bold">–</span>
             <input
               type="date"
               value={customEnd}
@@ -475,13 +475,13 @@ export const PaymentManagementPage = () => {
 
                       <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
                         <div>
-                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'रक्कम व पद्धत' : 'Amount & Method'}</div>
+                          <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'रक्कम व पद्धत' : 'Amount & Method'}</div>
                           <div className="font-black text-sm text-[#205D48]">
                             {formatCurrencyIN(p.amount)} <span className="text-[11px] text-stone-500">({p.paymentMethod})</span>
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'इनव्हॉइस / तारीख' : 'Invoice / Date'}</div>
+                          <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'इनव्हॉइस / तारीख' : 'Invoice / Date'}</div>
                           <div className="font-bold text-[#123F30]">{p.invoice?.invoiceNumber || (isMarathi ? 'अगाऊ जमा' : 'Advance')}</div>
                           <div className="text-[10px] text-stone-500">{formatDateIST(p.createdAt, isMarathi)}</div>
                         </div>
@@ -564,7 +564,7 @@ export const PaymentManagementPage = () => {
                             <Link to={`/admin/customers/${p.customerId}`} className="font-extrabold text-[#123F30] hover:text-[#205D48]">
                               {p.customer?.name}
                             </Link>
-                            <div className="text-[10px] font-mono text-stone-400">{p.customer?.customerCode}</div>
+                            <div className="text-[10px] font-mono text-stone-600">{p.customer?.customerCode}</div>
                           </td>
                           <td className="py-3 px-4 font-mono text-stone-600">
                             {p.invoice?.invoiceNumber || (isMarathi ? 'अगाऊ जमा' : 'Advance')}
@@ -664,15 +664,15 @@ export const PaymentManagementPage = () => {
                       </div>
                       <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
                         <div>
-                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
+                          <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
                           <div className="font-bold">{formatCurrencyIN(inv.totalAmount)}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
+                          <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
                           <div className="font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</div>
                         </div>
                         <div className="text-right">
-                          <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी' : 'Due'}</div>
+                          <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'बाकी' : 'Due'}</div>
                           <div className="font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</div>
                         </div>
                       </div>
@@ -732,7 +732,7 @@ export const PaymentManagementPage = () => {
                             <Link to={`/admin/customers/${inv.customerId}`} className="font-extrabold text-[#123F30] hover:text-[#205D48]">
                               {inv.customer?.name}
                             </Link>
-                            <div className="text-[10px] font-mono text-stone-400">{inv.customer?.customerCode}</div>
+                            <div className="text-[10px] font-mono text-stone-600">{inv.customer?.customerCode}</div>
                           </td>
                           <td className="py-3 px-4 font-mono font-bold">{inv.invoiceNumber}</td>
                           <td className="py-3 px-4 font-semibold">{formatCurrencyIN(inv.totalAmount)}</td>
@@ -819,15 +819,15 @@ export const PaymentManagementPage = () => {
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2]">
                       <div>
-                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'एकूण' : 'Total'}</div>
                         <div className="font-bold">{formatCurrencyIN(inv.totalAmount)}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'जमा' : 'Paid'}</div>
                         <div className="font-bold text-[#205D48]">{formatCurrencyIN(inv.paidAmount)}</div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'बाकी' : 'Balance'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'बाकी' : 'Balance'}</div>
                         <div className="font-black text-[#9A3412]">{formatCurrencyIN(inv.balanceDue)}</div>
                       </div>
                     </div>

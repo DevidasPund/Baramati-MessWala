@@ -181,7 +181,7 @@ export const CustomerFeedbackPage = () => {
           <button
             type="submit"
             disabled={submittingRating}
-            className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 disabled:opacity-50"
+            className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 disabled:opacity-75"
           >
             <Send className="w-4 h-4" />
             <span>{submittingRating ? 'पाठवत आहे...' : 'अभिप्राय पाठवा'}</span>
@@ -240,7 +240,7 @@ export const CustomerFeedbackPage = () => {
             <button
               type="submit"
               disabled={submittingComplaint}
-              className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-rose-600/20 disabled:opacity-50"
+              className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-rose-600/20 disabled:opacity-75"
             >
               <AlertCircle className="w-4 h-4" />
               <span>{submittingComplaint ? 'नोंद होत आहे...' : 'तक्रार दाखल करा'}</span>
@@ -271,7 +271,7 @@ export const CustomerFeedbackPage = () => {
                 </div>
               ))
             ) : (
-              <p className="text-xs text-slate-400 font-medium">कोणतीही प्रलंबित तक्रार नाही.</p>
+              <p className="text-xs text-slate-600 font-medium">कोणतीही प्रलंबित तक्रार नाही.</p>
             )}
           </div>
         </div>

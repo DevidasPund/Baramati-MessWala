@@ -373,21 +373,21 @@ export const CustomerDetailsPage = () => {
             <div className="flex items-center gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
               <Phone className="w-4 h-4 text-[#205D48]" />
               <div>
-                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'मोबाईल' : 'Mobile'}</span>
+                <span className="text-[10px] font-bold text-stone-600 block">{isMarathi ? 'मोबाईल' : 'Mobile'}</span>
                 <span className="font-bold font-mono text-[#123F30]">{customer.phone}</span>
               </div>
             </div>
             <div className="flex items-center gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
               <Mail className="w-4 h-4 text-[#205D48]" />
               <div className="min-w-0">
-                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'ईमेल' : 'Email'}</span>
+                <span className="text-[10px] font-bold text-stone-600 block">{isMarathi ? 'ईमेल' : 'Email'}</span>
                 <span className="font-bold font-mono text-[#123F30] truncate block">{customer.email || '-'}</span>
               </div>
             </div>
             <div className="sm:col-span-2 flex items-start gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">
               <MapPin className="w-4 h-4 text-[#205D48] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[10px] font-bold text-stone-400 block">{isMarathi ? 'पत्ता व डबा रूट' : 'Address & Delivery Route'}</span>
+                <span className="text-[10px] font-bold text-stone-600 block">{isMarathi ? 'पत्ता व डबा रूट' : 'Address & Delivery Route'}</span>
                 <span className="font-bold text-[#123F30]">
                   {customer.address || '-'} {customer.deliveryRoute ? `• ${customer.deliveryRoute}` : ''}
                 </span>
@@ -614,7 +614,7 @@ export const CustomerDetailsPage = () => {
                                   <span>{isMarathi ? 'पावती PDF' : 'Receipt'}</span>
                                 </button>
                               ) : (
-                                <span className="text-[10px] text-stone-400">—</span>
+                                <span className="text-[10px] text-stone-600">—</span>
                               )}
                             </td>
                           </tr>
@@ -698,7 +698,7 @@ export const CustomerDetailsPage = () => {
                       <div className="font-extrabold text-[#123F30]">{ev.title}</div>
                       <div className="text-[11px] text-stone-500">{ev.detail}</div>
                     </div>
-                    <div className="text-[11px] text-stone-400 font-semibold shrink-0">
+                    <div className="text-[11px] text-stone-600 font-semibold shrink-0">
                       {formatTimeIST(ev.ts, isMarathi)}
                     </div>
                   </div>
@@ -719,7 +719,7 @@ export const CustomerDetailsPage = () => {
                       <div className="font-extrabold text-[#123F30]">{n.title}</div>
                       <div className="text-[11px] text-stone-600 mt-0.5">{n.message}</div>
                     </div>
-                    <span className="text-[10px] text-stone-400 shrink-0">{formatTimeIST(n.createdAt, isMarathi)}</span>
+                    <span className="text-[10px] text-stone-600 shrink-0">{formatTimeIST(n.createdAt, isMarathi)}</span>
                   </div>
                 ))}
               </div>

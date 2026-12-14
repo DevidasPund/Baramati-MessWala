@@ -81,27 +81,27 @@ export const CustomerAttendancePage = () => {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">एकूण हजेरी</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">एकूण हजेरी</span>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{records.length}</div>
-          <div className="text-[10px] text-slate-400">एकूण जेवणे</div>
+          <div className="text-[10px] text-slate-600">एकूण जेवणे</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
           <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 block">सकाळचा नाश्ता</span>
           <div className="text-xl sm:text-2xl font-extrabold text-orange-600 mt-0.5 sm:mt-1">{breakfastCount}</div>
-          <div className="text-[10px] text-slate-400">वेळा नाश्ता</div>
+          <div className="text-[10px] text-slate-600">वेळा नाश्ता</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
           <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">दुपारचे जेवण</span>
           <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1">{lunchCount}</div>
-          <div className="text-[10px] text-slate-400">वेळा दुपारचे</div>
+          <div className="text-[10px] text-slate-600">वेळा दुपारचे</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
           <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">रात्रीचे जेवण</span>
           <div className="text-xl sm:text-2xl font-extrabold text-blue-600 mt-0.5 sm:mt-1">{dinnerCount}</div>
-          <div className="text-[10px] text-slate-400">वेळा रात्रीचे</div>
+          <div className="text-[10px] text-slate-600">वेळा रात्रीचे</div>
         </div>
       </div>
 
@@ -214,8 +214,8 @@ export const CustomerAttendancePage = () => {
             </div>
           </>
         ) : (
-          <div className="py-16 text-center text-xs text-slate-400 space-y-2">
-            <AlertCircle className="w-8 h-8 text-slate-300 mx-auto" />
+          <div className="py-16 text-center text-xs text-slate-600 space-y-2">
+            <AlertCircle className="w-8 h-8 text-slate-500 mx-auto" />
             <p>कोणतीही हजेरी नोंद आढळली नाही.</p>
           </div>
         )}

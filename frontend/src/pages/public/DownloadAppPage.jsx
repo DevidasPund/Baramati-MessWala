@@ -109,7 +109,7 @@ export const DownloadAppPage = () => {
               </div>
 
               {!canInstall && !isInstalled && !isNative && (
-                <p className="text-xs text-stone-500 leading-relaxed">
+                <p className="text-xs text-stone-600 leading-relaxed">
                   {isMarathi
                     ? 'टीप: तुमचा ब्राउझर थेट Install पॉप-अप दाखवत नसल्यास, खालील पायऱ्यांनुसार स्वतः होम स्क्रीनवर जोडू शकता.'
                     : 'Note: If your browser does not show the automatic install button, follow the quick manual steps for your device below.'}
@@ -131,7 +131,7 @@ export const DownloadAppPage = () => {
                   ? 'फोनवर उघडण्यासाठी स्कॅन करा'
                   : 'Scan to Open on Phone'}
               </p>
-              <p className="text-[11px] text-stone-500">
+              <p className="text-[11px] text-stone-600">
                 {isVerifiedHttpsApk
                   ? `v${apkVersion}${apkSize ? ` • ${apkSize}` : ''}`
                   : isMarathi

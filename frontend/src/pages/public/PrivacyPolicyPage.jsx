@@ -24,7 +24,7 @@ export const PrivacyPolicyPage = () => {
               {isMarathi ? 'गोपनीयता धोरण (Privacy Policy)' : 'Privacy Policy'}
             </h1>
           </div>
-          <p className="text-xs text-stone-500 font-semibold">
+          <p className="text-xs text-stone-600 font-semibold">
             MessMate – Smart Mess &amp; Tiffin Management System (Baramati Messwala)
           </p>
 

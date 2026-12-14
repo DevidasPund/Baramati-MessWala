@@ -134,19 +134,19 @@ export const CustomerBillsPage = () => {
       {/* Summary KPI Cards (Compact 2-col on mobile, 3-col on tablet/desktop) */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 min-w-0 max-w-full">
         <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण बाकी रक्कम</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण बाकी रक्कम</span>
           <div className={`text-lg sm:text-2xl font-extrabold mt-0.5 sm:mt-1 break-words ${totalOutstanding > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
             ₹{totalOutstanding.toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
             {totalOutstanding > 0 ? 'कृपया लवकरात लवकर भरा' : 'सर्व बिले पूर्ण भरली'}
           </div>
         </div>
 
         <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block break-words">एकूण बिले</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण बिले</span>
           <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">मासिक स्टेटमेंट्स</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">मासिक स्टेटमेंट्स</div>
         </div>
 
         <div className="min-w-0 max-w-full col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
@@ -154,7 +154,7 @@ export const CustomerBillsPage = () => {
           <div className="text-lg sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1 break-words">
             ₹{payments.filter(p => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">यशस्वी जमा व्यवहार</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">यशस्वी जमा व्यवहार</div>
         </div>
       </div>
 
@@ -165,7 +165,7 @@ export const CustomerBillsPage = () => {
             <Receipt className="w-5 h-5 text-[#205D48]" />
             <h3 className="text-sm font-bold text-[#24352D]">मासिक बिल स्टेटमेंट यादी</h3>
           </div>
-          <span className="text-xs text-slate-400 font-medium">एकूण: {invoices.length} बिले</span>
+          <span className="text-xs text-slate-600 font-medium">एकूण: {invoices.length} बिले</span>
         </div>
 
         {loading ? (
@@ -181,7 +181,7 @@ export const CustomerBillsPage = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="font-bold text-slate-900 font-mono">{inv.invoiceNumber}</span>
-                      <span className="text-slate-400 ml-2">महिना: {inv.billingMonth}</span>
+                      <span className="text-slate-600 ml-2">महिना: {inv.billingMonth}</span>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       inv.status === 'PAID'
@@ -194,9 +194,9 @@ export const CustomerBillsPage = () => {
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-xl text-[11px]">
-                    <div><span className="text-slate-400 block">एकूण</span><span className="font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
-                    <div><span className="text-slate-400 block">जमा</span><span className="font-bold text-emerald-600">₹{Number(inv.paidAmount).toLocaleString('en-IN')}</span></div>
-                    <div><span className="text-slate-400 block">बाकी</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-500'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">एकूण</span><span className="font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">जमा</span><span className="font-bold text-emerald-600">₹{Number(inv.paidAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">बाकी</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-500'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -251,7 +251,7 @@ export const CustomerBillsPage = () => {
                       ₹{Number(inv.paidAmount).toLocaleString('en-IN')}
                     </td>
                     <td className="py-3.5 px-5 text-right font-mono font-extrabold text-slate-900">
-                      <span className={Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-400'}>
+                      <span className={Number(inv.balanceDue) > 0 ? 'text-rose-600' : 'text-slate-600'}>
                         ₹{Number(inv.balanceDue).toLocaleString('en-IN')}
                       </span>
                     </td>
@@ -297,8 +297,8 @@ export const CustomerBillsPage = () => {
             </div>
           </>
         ) : (
-          <div className="py-16 text-center text-xs text-slate-400 space-y-2">
-            <Receipt className="w-8 h-8 text-slate-300 mx-auto" />
+          <div className="py-16 text-center text-xs text-slate-600 space-y-2">
+            <Receipt className="w-8 h-8 text-slate-500 mx-auto" />
             <p>कोणतेही मासिक बिल स्टेटमेंट उपलब्ध नाही.</p>
           </div>
         )}
@@ -311,7 +311,7 @@ export const CustomerBillsPage = () => {
             <CreditCard className="w-5 h-5 text-emerald-600" />
             <h3 className="text-sm font-bold text-slate-900">पेमेंट व जमा इतिहास (Payment Records)</h3>
           </div>
-          <span className="text-xs text-slate-400 font-medium">एकूण: {payments.length} नोंदी</span>
+          <span className="text-xs text-slate-600 font-medium">एकूण: {payments.length} नोंदी</span>
         </div>
 
         {payments.length > 0 ? (
@@ -358,7 +358,7 @@ export const CustomerBillsPage = () => {
             </table>
           </div>
         ) : (
-          <div className="py-12 text-center text-xs text-slate-400">अद्याप कोणतीही पेमेंट नोंद नाही.</div>
+          <div className="py-12 text-center text-xs text-slate-600">अद्याप कोणतीही पेमेंट नोंद नाही.</div>
         )}
       </div>
 
@@ -371,7 +371,7 @@ export const CustomerBillsPage = () => {
               <button
                 type="button"
                 onClick={() => setPayModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+                className="text-slate-600 hover:text-slate-600 text-lg font-bold"
               >
                 ✕
               </button>
@@ -476,7 +476,7 @@ export const CustomerBillsPage = () => {
                 <button
                   type="submit"
                   disabled={submittingPayment}
-                  className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50"
+                  className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-75"
                 >
                   {submittingPayment ? (
                     <>

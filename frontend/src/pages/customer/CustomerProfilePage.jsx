@@ -164,7 +164,7 @@ export const CustomerProfilePage = () => {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50 min-h-[44px] cursor-pointer"
+            className="w-full py-3 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-75 min-h-[44px] cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'अद्यतनित होत आहे...' : 'प्रोफाइल सेव्ह करा'}</span>
@@ -206,7 +206,7 @@ export const CustomerProfilePage = () => {
             <h2 className="text-base font-extrabold text-[#24352D]">
               सुरक्षितता आणि पासवर्ड
             </h2>
-            <p className="text-xs text-[#758179] mt-0.5">
+            <p className="text-xs text-[#556159] mt-0.5">
               पासवर्ड बदलण्यासाठी व खात्याच्या सुरक्षिततेसाठी येथे क्लिक करा
             </p>
           </div>

@@ -523,7 +523,7 @@ export const AdminQrScannerPage = () => {
           <button
             onClick={handleManualSync}
             disabled={syncingOffline || !isOnline}
-            className="w-full sm:w-auto px-4 py-2 bg-[#d6112b] hover:bg-[#b50e24] text-white font-bold rounded-xl shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px]"
+            className="w-full sm:w-auto px-4 py-2 bg-[#d6112b] hover:bg-[#b50e24] text-white font-bold rounded-xl shadow-xs disabled:opacity-75 flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingOffline ? 'animate-spin' : ''}`} />
             <span>{syncingOffline ? 'सिंक होत आहे...' : 'आताच सिंक करा'}</span>
@@ -589,7 +589,7 @@ export const AdminQrScannerPage = () => {
         {/* Rapid Continuous Scan Toggle */}
         {mode === 'SCAN_CUSTOMER' && (
           <div className="flex items-center gap-2 bg-[#FAF6ED] px-3 py-1.5 rounded-xl border border-[#EAE3D2]">
-            <Zap className={`w-4 h-4 ${rapidMode ? 'text-amber-500 fill-amber-500' : 'text-stone-400'}`} />
+            <Zap className={`w-4 h-4 ${rapidMode ? 'text-amber-500 fill-amber-500' : 'text-stone-600'}`} />
             <span className="text-xs font-bold text-stone-700">फास्ट स्कॅन मोड:</span>
             <button
               type="button"
@@ -641,7 +641,7 @@ export const AdminQrScannerPage = () => {
             </div>
 
             {/* Video Viewport with HUD Overlay */}
-            <div className="w-full h-64 sm:h-72 bg-slate-900 rounded-2xl overflow-hidden relative flex items-center justify-center text-slate-400">
+            <div className="w-full h-64 sm:h-72 bg-slate-900 rounded-2xl overflow-hidden relative flex items-center justify-center text-slate-300">
               <div id="qr-reader-container" className="w-full h-full"></div>
 
               {/* Floating Live HUD Notification during Rapid Mode */}
@@ -659,7 +659,7 @@ export const AdminQrScannerPage = () => {
 
               {!scanning && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
-                  <Camera className="w-10 h-10 text-slate-500" />
+                  <Camera className="w-10 h-10 text-slate-300" />
                   <p className="text-xs font-semibold text-slate-300">
                     कॅमेरा स्टँडबाय आहे. ग्राहकाचा QR पास स्कॅन करण्यासाठी खाली क्लिक करा.
                   </p>
@@ -712,7 +712,7 @@ export const AdminQrScannerPage = () => {
                     type="button"
                     onClick={() => handleProcessScan(undefined, false)}
                     disabled={loading}
-                    className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-50 min-h-[44px] cursor-pointer"
+                    className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-75 min-h-[44px] cursor-pointer"
                   >
                     {loading ? '...' : 'तपासा'}
                   </button>
@@ -724,7 +724,7 @@ export const AdminQrScannerPage = () => {
                   कॅमेरा अडचण? नाव / कोड / मोबाईलने हजेरी नोंदवा:
                 </label>
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="नाव, BMW कोड किंवा 10-अंकी मोबाईल नंबर..."
@@ -734,7 +734,7 @@ export const AdminQrScannerPage = () => {
                   />
                 </div>
                 {searchingLookup && (
-                  <p className="text-[11px] text-slate-400 font-semibold">ग्राहक शोधत आहे...</p>
+                  <p className="text-[11px] text-slate-600 font-semibold">ग्राहक शोधत आहे...</p>
                 )}
                 {!searchingLookup && lookupResults.length > 0 && (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -758,7 +758,7 @@ export const AdminQrScannerPage = () => {
                             type="button"
                             disabled={loading}
                             onClick={() => handleProcessScan(null, false, cust.id)}
-                            className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-50"
+                            className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-75"
                           >
                             हजेरी नोंदवा
                           </button>
@@ -786,7 +786,7 @@ export const AdminQrScannerPage = () => {
                   {recentScans.length} स्कॅन झाले
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-semibold">
+              <p className="text-xs text-slate-600 font-semibold">
                 {rapidMode ? 'प्रत्येक स्कॅन नंतर रीफ्रेश न करता अखंड हजेरी नोंदवली जाईल.' : 'रिअल-टाइम हजेरी पडताळणी'}
               </p>
             </div>
@@ -799,7 +799,7 @@ export const AdminQrScannerPage = () => {
                 )}
                 <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
                   {recentScans.length === 0 ? (
-                    <div className="p-8 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 space-y-2">
+                    <div className="p-8 border border-dashed border-slate-200 rounded-2xl text-center text-slate-600 space-y-2">
                       <Zap className="w-8 h-8 mx-auto text-amber-500 opacity-60" />
                       <p className="text-xs font-semibold">फास्ट मोड सज्ज आहे. समोर QR धरताच सेकंदात नोंद होईल.</p>
                     </div>
@@ -837,7 +837,7 @@ export const AdminQrScannerPage = () => {
             ) : scanResult ? (
               <QrScanResultCard result={scanResult} onDismiss={clearScanResult} />
             ) : (
-              <div className="p-10 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 space-y-2">
+              <div className="p-10 border border-dashed border-slate-200 rounded-2xl text-center text-slate-600 space-y-2">
                 <QrCode className="w-10 h-10 mx-auto text-slate-300" />
                 <p className="text-xs font-semibold">ग्राहकाचा QR कोड स्कॅन करण्यासाठी सज्ज.</p>
               </div>
@@ -876,7 +876,7 @@ export const AdminQrScannerPage = () => {
                 includeMargin={true}
               />
             ) : (
-              <div className="w-64 h-64 flex items-center justify-center text-slate-400 text-xs">सेशन लोड होत आहे...</div>
+              <div className="w-64 h-64 flex items-center justify-center text-slate-600 text-xs">सेशन लोड होत आहे...</div>
             )}
           </div>
 
@@ -885,7 +885,7 @@ export const AdminQrScannerPage = () => {
               <RefreshCw className="w-4 h-4 text-[#205D48] animate-spin" />
               <span>पुढील रिफ्रेश: <strong className="text-slate-900 font-mono">{countdown} सेकंद</strong></span>
             </div>
-            <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+            <p className="text-[11px] text-slate-600 max-w-sm mx-auto">
               डायनॅमिक टोकनमुळे स्क्रीनशॉट शेअर करून परस्पर हजेरी नोंदवणे अशक्य आहे. केवळ प्रत्यक्ष मेसमध्ये उपस्थित राहूनच स्कॅन करता येते.
             </p>
           </div>

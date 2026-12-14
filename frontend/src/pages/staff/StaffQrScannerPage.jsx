@@ -321,7 +321,7 @@ export const StaffQrScannerPage = () => {
             <div id="staff-qr-reader" className="w-full h-full" />
             {!scanning && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
-                <Camera className="w-10 h-10 text-slate-500" />
+                <Camera className="w-10 h-10 text-slate-300" />
                 <p className="text-xs font-semibold text-slate-300">स्कॅन करण्यासाठी कॅमेरा सुरू करा</p>
               </div>
             )}
@@ -370,7 +370,7 @@ export const StaffQrScannerPage = () => {
                 type="button"
                 onClick={() => handleProcessScan(undefined, null)}
                 disabled={loading}
-                className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-50 min-h-[44px] cursor-pointer"
+                className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-75 min-h-[44px] cursor-pointer"
               >
                 {loading ? '...' : 'तपासा'}
               </button>
@@ -383,7 +383,7 @@ export const StaffQrScannerPage = () => {
               कॅमेरा नसल्यास ग्राहक शोधा (नाव / कोड / मोबाईल):
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="नाव, BMW कोड किंवा 10-अंकी नंबर..."
@@ -393,7 +393,7 @@ export const StaffQrScannerPage = () => {
               />
             </div>
             {searchingLookup && (
-              <p className="text-[11px] text-slate-400 font-semibold">ग्राहक शोधत आहे...</p>
+              <p className="text-[11px] text-slate-600 font-semibold">ग्राहक शोधत आहे...</p>
             )}
             {!searchingLookup && lookupResults.length > 0 && (
               <div className="space-y-1.5 max-h-44 overflow-y-auto">
@@ -406,7 +406,7 @@ export const StaffQrScannerPage = () => {
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 truncate flex items-center gap-1">
-                          <User className="w-3 h-3 text-slate-400 shrink-0" />
+                          <User className="w-3 h-3 text-slate-600 shrink-0" />
                           <span className="truncate">{cust.name}</span>
                         </p>
                         <p className="text-[11px] font-mono text-slate-500 truncate">
@@ -420,7 +420,7 @@ export const StaffQrScannerPage = () => {
                         type="button"
                         disabled={loading}
                         onClick={() => handleProcessScan(null, cust.id)}
-                        className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-50"
+                        className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-75"
                       >
                         हजेरी नोंदवा
                       </button>
@@ -436,11 +436,11 @@ export const StaffQrScannerPage = () => {
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xs space-y-5 flex flex-col justify-between">
           <div>
             <h3 className="font-bold text-slate-900 text-sm">पडताळणी निकाल (Verification Status)</h3>
-            <p className="text-xs text-slate-400 font-semibold mt-0.5">रिअल-टाइम हजेरी पडताळणी</p>
+            <p className="text-xs text-slate-600 font-semibold mt-0.5">रिअल-टाइम हजेरी पडताळणी</p>
           </div>
 
           {!scanResult ? (
-            <div className="p-6 border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 text-xs">
+            <div className="p-6 border border-dashed border-slate-200 rounded-2xl text-center text-slate-600 text-xs">
               ग्राहकाचा QR कोड स्कॅन करा किंवा वर ग्राहक शोधून हजेरी नोंदवा.
             </div>
           ) : (
@@ -455,7 +455,7 @@ export const StaffQrScannerPage = () => {
             </div>
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               {recentScans.length === 0 ? (
-                <p className="text-[11px] text-slate-400 text-center py-3">अद्याप कोणतेही स्कॅन नाहीत.</p>
+                <p className="text-[11px] text-slate-600 text-center py-3">अद्याप कोणतेही स्कॅन नाहीत.</p>
               ) : (
                 recentScans.map((s) => (
                   <div

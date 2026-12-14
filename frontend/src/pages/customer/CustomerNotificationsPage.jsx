@@ -103,7 +103,7 @@ export const CustomerNotificationsPage = () => {
         </div>
       ) : notifications.length === 0 ? (
         <div className="bg-white p-10 rounded-3xl border border-slate-200 text-center space-y-2">
-          <Bell className="w-8 h-8 text-slate-300 mx-auto" />
+          <Bell className="w-8 h-8 text-slate-500 mx-auto" />
           <p className="text-sm font-bold text-slate-700">सध्या कोणतीही नवीन सूचना नाही.</p>
           <p className="text-xs text-slate-500">पेमेंट, सबस्क्रिप्शन आणि बिलासंबंधी सर्व अपडेट्स येथे दिसतील.</p>
         </div>
@@ -130,7 +130,7 @@ export const CustomerNotificationsPage = () => {
                     <h3 className="text-sm font-bold text-slate-900">
                       {notif.title || notif.type || 'सूचना'}
                     </h3>
-                    <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                    <span className="text-[10px] font-semibold text-slate-600 shrink-0">
                       {notif.createdAt
                         ? formatDateDDMMYYYY(notif.createdAt)
                         : notif.date

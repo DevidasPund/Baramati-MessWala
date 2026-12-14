@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * Shared MessMate Design System Primitives
- * Palette: Primary #205D48, Deep #123F30, Cream #FAF6ED, Canvas #F4F6F1, Text #24352D / #758179
+ * Palette: Primary #205D48, Deep #123F30, Cream #FAF6ED, Canvas #F4F6F1, Text #24352D / #556159
  */
 
 export const SurfaceCard = ({ children, className = '', padding = 'p-4 sm:p-5' }) => (
@@ -34,7 +34,7 @@ export const StatTile = ({
     className={`rounded-2xl bg-white border border-[#EAE3D2] p-3.5 sm:p-4 shadow-xs min-w-0 max-w-full flex flex-col justify-between gap-2 ${className}`}
   >
     <div className="flex items-start justify-between gap-2 min-w-0">
-      <span className="text-[11px] sm:text-xs font-bold text-[#758179] leading-snug break-words min-w-0">
+      <span className="text-[11px] sm:text-xs font-bold text-[#556159] leading-snug break-words min-w-0">
         {label}
       </span>
       {Icon && (
@@ -47,7 +47,7 @@ export const StatTile = ({
       <div className={`text-xl sm:text-2xl font-extrabold tracking-tight leading-tight break-words ${valueTone}`}>
         {value}
       </div>
-      {sublabel && <p className="text-[10px] sm:text-[11px] font-medium text-[#758179] mt-0.5 truncate">{sublabel}</p>}
+      {sublabel && <p className="text-[10px] sm:text-[11px] font-medium text-[#556159] mt-0.5 truncate">{sublabel}</p>}
     </div>
   </div>
 );
@@ -56,7 +56,7 @@ const BUTTON_VARIANTS = {
   primary: 'bg-[#205D48] hover:bg-[#123F30] text-white shadow-xs',
   secondary: 'bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#205D48] border border-[#EAE3D2]',
   accent: 'bg-[#FFC94A] hover:bg-[#f5bc38] text-[#123F30] shadow-xs',
-  danger: 'bg-[#D94A43] hover:bg-[#b73933] text-white shadow-xs',
+  danger: 'bg-[#C2352E] hover:bg-[#A62822] text-white shadow-xs',
   ghost: 'bg-transparent hover:bg-[#F4F6F1] text-[#24352D]',
 };
 
@@ -69,7 +69,7 @@ export const ActionButton = ({
 }) => (
   <button
     type={type}
-    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 ${
+    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed ${
       BUTTON_VARIANTS[variant] || BUTTON_VARIANTS.primary
     } ${className}`}
     {...props}
@@ -79,9 +79,9 @@ export const ActionButton = ({
 );
 
 const BADGE_VARIANTS = {
-  success: 'bg-[#21865B]/12 text-[#21865B] border-[#21865B]/30',
-  warning: 'bg-[#E8A33A]/15 text-[#9A630E] border-[#E8A33A]/35',
-  danger: 'bg-[#D94A43]/12 text-[#D94A43] border-[#D94A43]/30',
+  success: 'bg-[#21865B]/12 text-[#1A6B48] border-[#1A6B48]/30',
+  warning: 'bg-[#E8A33A]/15 text-[#855206] border-[#855206]/35',
+  danger: 'bg-[#C2352E]/12 text-[#B8322C] border-[#B8322C]/30',
   neutral: 'bg-[#FAF6ED] text-[#205D48] border-[#EAE3D2]',
 };
 

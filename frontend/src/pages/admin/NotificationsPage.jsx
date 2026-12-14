@@ -112,7 +112,7 @@ export const NotificationsPage = () => {
             <button
               type="submit"
               disabled={broadcasting}
-              className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-75"
             >
               <Send className="w-4 h-4" />
               <span>{broadcasting ? 'ब्रॉडकास्ट होत आहे...' : 'सर्व सदस्यांना पाठवा'}</span>
@@ -124,12 +124,12 @@ export const NotificationsPage = () => {
         <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
           <div className="p-5 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">पाठवलेल्या सूचनांचा इतिहास (Logs)</h3>
-            <span className="text-[10px] font-bold text-slate-400">एकूण {notifications.length} नोंदी</span>
+            <span className="text-[10px] font-bold text-slate-600">एकूण {notifications.length} नोंदी</span>
           </div>
 
           <div className="flex-1 overflow-y-auto max-h-[500px] divide-y divide-slate-100 p-2">
             {loading ? (
-              <div className="p-8 text-center text-xs text-slate-400 font-medium">लॉग लोड होत आहेत...</div>
+              <div className="p-8 text-center text-xs text-slate-600 font-medium">लॉग लोड होत आहेत...</div>
             ) : notifications.length > 0 ? (
               notifications.map((n) => (
                 <div key={n.id} className="p-4 hover:bg-slate-50/70 rounded-2xl transition-colors space-y-1.5">
@@ -144,14 +144,14 @@ export const NotificationsPage = () => {
                   <p className="text-xs text-slate-600 whitespace-pre-line bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-medium">
                     {n.message}
                   </p>
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+                  <div className="flex items-center justify-between text-[10px] text-slate-600 pt-1">
                     <span>प्राप्तकर्ता: <strong>{n.customer?.name}</strong> ({n.customer?.phone})</span>
                     <span>{new Date(n.createdAt).toLocaleString('mr-IN')}</span>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="p-8 text-center text-xs text-slate-400">अद्याप कोणताही संदेश पाठवला नाही.</div>
+              <div className="p-8 text-center text-xs text-slate-600">अद्याप कोणताही संदेश पाठवला नाही.</div>
             )}
           </div>
         </div>

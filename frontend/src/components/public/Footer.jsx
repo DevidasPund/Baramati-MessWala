@@ -148,7 +148,7 @@ export const Footer = () => {
           <p className="font-marathi">
             © {new Date().getFullYear()} बारामतीचा डबेवाला (शाखा नं. १९). सर्व हक्क राखीव.
           </p>
-          <p className="text-[11px] text-stone-500 font-marathi">
+          <p className="text-[11px] text-stone-300 font-marathi">
             "मोजकेच पण, चांगलं जेवण..." • बारामती मेस व्यवस्थापन प्रणाली
           </p>
         </div>
