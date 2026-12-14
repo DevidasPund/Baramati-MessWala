@@ -67,7 +67,7 @@
 - **Live Read-Only Validation (`node scripts/migratePostgresToFirestore.js --validate` with `messmate-staging`):**
   - Referential Integrity: `0` missing FK links across all 9 checked relations (including `dailyDabbasMissingCustomer: 0`).
   - Records Validated (`1,328` total across all `19` pipelines covering all `20` Prisma tables, `0` duplicates, `0` failed, all `VALIDATE_ONLY_VALID`): `users` (46), `customers` (44), `staff` (1), `subscriptionPlans` (8), `subscriptions` (33), `attendance` (60), `mealBookings` (25 = `ExtraMeal` + `MealRequest`), `invoices` (61), `invoiceItems` (41), `payments` (51), `notifications` (320), `feedback` (1), `complaints` (1), `businessSettings` (1), `auditLogs` (596), `passwordResets` (10), `foodMenu` (21), `dailyDabbas` (6), `messQrSessions` (1).
-  - Read-Only Confirmation: Confirmed `--validate` sets `targetDb = null`, creates zero Firestore documents, modifies zero PostgreSQL rows, and writes no checkpoint file (`backups/.migration_pg_checkpoint.json` absent).
+  - Read-Only Confirmation: Confirmed `--validate` sets `targetDb = null`, creates zero Firestore documents, modifies zero PostgreSQL rows, and skips `saveCheckpoint()` (`if (!isDryRun && !isValidate)` guard verified).
 - Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`56/56` rows migrated across 19 collections + `test_new_migration_pipelines_emulator.mjs` idempotency check) also passed.
 
 ---
