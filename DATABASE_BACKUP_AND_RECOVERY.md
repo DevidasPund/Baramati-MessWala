@@ -100,3 +100,39 @@ Confirm:
 
 ### Step 4: Resume Production Services
 Re-enable Render Web Service and verify `https://baramati-messwala.onrender.com/api/health`.
+
+---
+
+## 5. Automated Backup Retention, Validation & Owner Alerting
+
+- **Schedule:** Automated backup runs daily at **02:00 Asia/Kolkata** via `performDatabaseBackup('NIGHTLY_CRON_0200_IST')`.
+- **Retention Limit:** The newest **14 valid local backups** (`BACKUP_DIR`, default `backend/backups/`) and newest **14 remote backups** in Supabase Storage (`database-backups/nightly/`) are retained automatically.
+- **Validation-Before-Prune Guarantee:**
+  1. Newly created `.json` backups are verified for existence, non-zero byte size, valid JSON parsing, and required `data`/`counts` keys **before** any older backup is deleted.
+  2. Binary PostgreSQL custom `.dump` archives checked by `validateBackupFile()` verify file existence, non-zero size, and the `PGDMP` magic archive signature (never `JSON.parse`).
+  3. If creation or validation fails, older valid backups remain completely untouched and the owner is alerted via WhatsApp (`OWNER_PHONE` when `WHATSAPP_ENABLED=true`), transactional Email (`OWNER_EMAIL`), and `AuditLog` (`DATABASE_BACKUP_FAILURE`).
+
+---
+
+## 6. Safe Staging Restore Procedure (Never Restore Into Production)
+
+Always verify disaster recovery against an **isolated local or staging database** (`messmate_staging` on port `5433`):
+
+1. **Confirm Target Is Staging:**
+   Verify `DATABASE_URL` points to `127.0.0.1:5433/messmate_staging` (never `db.kaiimhojwfgefbkiwzkm.supabase.co`).
+2. **Validate Archive Before Restore:**
+   - For `.dump` archives: `pg_restore --list backups/your_backup.dump`
+   - For `.json` backups: inspect via `node backend/scripts/restoreDatabase.js <path/to/backup.json>` (strictly aborts if production host is detected without `ALLOW_PROD_RESTORE=true`).
+3. **Restore to Staging:**
+   ```bash
+   # JSON backup restore to staging
+   DATABASE_URL="postgresql://postgres@127.0.0.1:5433/messmate_staging?sslmode=disable" \
+     node backend/scripts/restoreDatabase.js backend/backups/backup-YYYY-MM-DD_HH-mm-ss.json
+
+   # OR PostgreSQL custom .dump restore to staging
+   pg_restore --clean --if-exists --no-owner --no-privileges \
+     -d "postgresql://postgres@127.0.0.1:5433/messmate_staging?sslmode=disable" \
+     backups/messmate_local_backup_20261114.dump
+   ```
+4. **Verify Staging Integrity:**
+   Run `GET /api/admin/backup-status` and `npm run test` against `messmate_staging` to confirm row counts and API health.

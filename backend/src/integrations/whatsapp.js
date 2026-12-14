@@ -40,6 +40,7 @@ this.isEnabled =
         return `📄 *Monthly Bill Generated* - ${messName}\n\nDear ${data.customerName}, your bill for ${data.monthYear} has been generated.\n\nInvoice No: *${data.invoiceNumber}*\nSubscription: ₹${data.subscriptionAmount}\nExtra Meals: ₹${data.extraMealAmount || 0}\nTotal Payable: *₹${data.totalAmount}*\nDue Date: ${data.dueDate}\n\nPlease pay via UPI or Cash.`;
 
       case 'PAYMENT_REMINDER':
+        if (data.message) return data.message;
         return `🔔 *Payment Reminder* - ${messName}\n\nDear ${data.customerName}, you have an outstanding balance of *₹${data.balanceDue}* for Invoice *${data.invoiceNumber}*.\nPlease clear your dues at the earliest.`;
 
       case 'PAYMENT_CONFIRMATION':
@@ -177,6 +178,67 @@ this.isEnabled =
       console.error('Error saving notification record:', err);
       return null;
     }
+  }
+
+  /**
+   * Send a direct WhatsApp message to an owner/staff number without writing a Customer Notification row.
+   * Respects test/disabled guards and never throws when WhatsApp is disabled.
+   */
+  async sendDirectText({ phone, message, label = 'OWNER_DIRECT' }) {
+    const cleanText = String(message || '').trim();
+    if (!cleanText) {
+      return { status: 'SKIPPED', reason: 'Empty message' };
+    }
+
+    const isTestEnv =
+      process.env.NODE_ENV === 'test' ||
+      process.env.QA_TEST_MODE === 'true' ||
+      process.env.npm_lifecycle_event === 'test';
+    const canSendLive =
+      !isTestEnv &&
+      this.isEnabled &&
+      process.env.WHATSAPP_ENABLED === 'true' &&
+      Boolean(this.accessToken) &&
+      Boolean(this.phoneNumberId);
+
+    const digits = String(phone || '').replace(/\D/g, '');
+    const formattedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+    if (canSendLive && formattedPhone.length >= 10) {
+      try {
+        const url = `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`;
+        const res = await axios.post(
+          url,
+          {
+            messaging_product: 'whatsapp',
+            to: formattedPhone,
+            type: 'text',
+            text: { preview_url: false, body: cleanText },
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${this.accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            timeout: 10000,
+          }
+        );
+
+        const messageId = res.data?.messages?.[0]?.id || null;
+        return {
+          status: messageId ? 'SENT' : 'FAILED',
+          whatsappMessageId: messageId,
+          recipient: formattedPhone,
+        };
+      } catch (error) {
+        console.error(`[WhatsApp Direct Error - ${label}]:`, error.response?.data || error.message);
+        return { status: 'FAILED', error: error.message };
+      }
+    }
+
+    console.log(`[MOCK WhatsApp Direct - ${label}] Recipient: ${formattedPhone ? '***' + formattedPhone.slice(-4) : 'Unset'}`);
+    console.log(`[MOCK Message Body]:\n${cleanText}\n----------------------------------`);
+    return { status: 'MOCKED', recipient: formattedPhone || null };
   }
 }
 

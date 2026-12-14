@@ -82,20 +82,25 @@ export const PaymentManagementPage = () => {
   const [receiptPayment, setReceiptPayment] = useState(null);
   const [invoicePreview, setInvoicePreview] = useState(null);
   const [proofPreviewUrl, setProofPreviewUrl] = useState(null);
+  const [overdueOverview, setOverdueOverview] = useState(null);
+  const [bulkReminderModalOpen, setBulkReminderModalOpen] = useState(false);
+  const [sendingReminders, setSendingReminders] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [statsRes, payRes, invRes, custRes] = await Promise.all([
+      const [statsRes, payRes, invRes, custRes, overdueRes] = await Promise.all([
         api.get('/payments/stats'),
         api.get('/payments', { params: { page: 1, limit: 150 } }),
         api.get('/invoices', { params: { page: 1, limit: 150 } }),
         api.get('/customers', { params: { page: 1, limit: 150 } }),
+        api.get('/admin/reminders/overdue').catch(() => null),
       ]);
       if (statsRes?.data) setStats(statsRes.data);
       setPayments(payRes?.data?.payments || []);
       setInvoices(invRes?.data?.invoices || []);
       setCustomers(custRes?.data?.customers || []);
+      if (overdueRes?.data) setOverdueOverview(overdueRes.data);
     } catch {
       toast.error(isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
     } finally {
@@ -198,14 +203,70 @@ export const PaymentManagementPage = () => {
     }
   };
 
-  const handleSendWhatsAppReminder = (inv) => {
-    const text = `नमस्कार ${inv.customer?.name || 'सभासद'} जी,\n\nबारामती मेसवाला तर्फे आपले बाकी मेस बिल स्मरणपत्र:\n👤 ग्राहक कोड: ${inv.customer?.customerCode || ''}\n📄 इनव्हॉइस: ${inv.invoiceNumber}\n⚠️ बाकी रक्कम: ${formatCurrencyIN(inv.balanceDue)}\n\nकृपया आपले मेस बिल लवकरात लवकर UPI किंवा काऊंटरवर जमा करावे.\nधन्यवाद!\n- बारामती मेसवाला`;
-    const waUrl = buildWhatsAppUrl(inv.customer?.phone || '', text);
+  const reminderByInvoiceId = useMemo(() => {
+    const map = new Map();
+    (overdueOverview?.reminders || []).forEach((r) => {
+      map.set(r.invoiceId, r);
+    });
+    return map;
+  }, [overdueOverview]);
+
+  const handleSendWhatsAppReminder = async (inv) => {
+    const reminderMeta = reminderByInvoiceId.get(inv.id);
+    const text =
+      reminderMeta?.message ||
+      `नमस्कार ${inv.customer?.name || 'सभासद'} जी,\n\nबारामती मेसवाला तर्फे आपले बाकी मेस बिल स्मरणपत्र:\n👤 ग्राहक कोड: ${inv.customer?.customerCode || ''}\n📄 इनव्हॉइस: ${inv.invoiceNumber}\n⚠️ बाकी रक्कम: ${formatCurrencyIN(inv.balanceDue)}\n\nकृपया आपले मेस बिल लवकरात लवकर UPI किंवा काऊंटरवर जमा करावे.\nधन्यवाद!\n- बारामती मेसवाला`;
+    const waUrl = reminderMeta?.waMeUrl || buildWhatsAppUrl(inv.customer?.phone || '', text);
+
     if (!waUrl || waUrl === '#') {
       toast.error(isMarathi ? 'वैध मोबाईल क्रमांक उपलब्ध नाही.' : 'Valid phone unavailable.');
       return;
     }
-    window.open(waUrl, '_blank');
+
+    if (!reminderMeta?.remindedToday) {
+      try {
+        await api.post('/admin/reminders/overdue/send', { invoiceIds: [inv.id] });
+        setOverdueOverview((prev) => {
+          if (!prev?.reminders) return prev;
+          return {
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.invoiceId === inv.id ? { ...r, remindedToday: true } : r
+            ),
+          };
+        });
+      } catch {
+        // Non-blocking fallback: still allow manual wa.me open
+      }
+    }
+
+    if (!overdueOverview?.whatsappAutoDeliveryEnabled) {
+      window.open(waUrl, '_blank');
+    } else {
+      toast.success(isMarathi ? 'स्मरणपत्र पाठवले गेले!' : 'Reminder sent!');
+    }
+  };
+
+  const handleSendAllOverdueReminders = async () => {
+    setSendingReminders(true);
+    try {
+      const pendingIds = (overdueOverview?.reminders || [])
+        .filter((r) => !r.remindedToday && r.sanitizedPhone)
+        .map((r) => r.invoiceId);
+      const res = await api.post('/admin/reminders/overdue/send', { invoiceIds: pendingIds });
+      const data = res?.data;
+      toast.success(
+        isMarathi
+          ? `${data?.sentCount || 0} स्मरणपत्रे नोंदवली (${data?.skippedCount || 0} आधीच पाठवले).`
+          : `Processed ${data?.sentCount || 0} reminders (${data?.skippedCount || 0} skipped as sent today).`
+      );
+      const fresh = await api.get('/admin/reminders/overdue').catch(() => null);
+      if (fresh?.data) setOverdueOverview(fresh.data);
+    } catch (err) {
+      toast.error(err?.message || (isMarathi ? 'स्मरणपत्र पाठवताना त्रुटी आली.' : 'Failed to send bulk reminders.'));
+    } finally {
+      setSendingReminders(false);
+    }
   };
 
   const kpiCards = [
@@ -635,6 +696,23 @@ export const PaymentManagementPage = () => {
       {/* TAB 5: OUTSTANDING DUES (Section 13) */}
       {activeTab === 'dues' && (
         <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
+          {filteredDues.length > 0 && (
+            <div className="p-3 sm:px-4 bg-[#FAF6ED] border-b border-[#EAE3D2] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[#123F30]">
+                {isMarathi
+                  ? `${filteredDues.length} थकबाकीदार इनव्हॉइस • एकूण ${formatCurrencyIN(filteredDues.reduce((s, i) => s + Number(i.balanceDue || 0), 0))}`
+                  : `${filteredDues.length} unpaid invoices`}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBulkReminderModalOpen(true)}
+                className="min-h-[40px] px-3.5 py-2 bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{isMarathi ? 'थकबाकीदार सर्व ग्राहकांना स्मरण पाठवा' : 'Send Reminder to All Overdue'}</span>
+              </button>
+            </div>
+          )}
           {filteredDues.length === 0 ? (
             <div className="py-14 text-center space-y-2">
               <CheckCircle2 className="w-10 h-10 text-[#205D48] mx-auto" />
@@ -683,7 +761,11 @@ export const PaymentManagementPage = () => {
                           className="py-2 px-3 min-h-[44px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span>{isMarathi ? 'स्मरण पाठवा' : 'Remind'}</span>
+                          <span>
+                            {reminderByInvoiceId.get(inv.id)?.remindedToday
+                              ? (isMarathi ? 'आज पाठवले ✓' : 'Reminded Today')
+                              : (isMarathi ? 'स्मरण पाठवा' : 'Remind')}
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -759,9 +841,15 @@ export const PaymentManagementPage = () => {
                               <button
                                 type="button"
                                 onClick={() => handleSendWhatsAppReminder(inv)}
-                                className="px-2.5 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold rounded-lg text-[11px] cursor-pointer"
+                                className={`px-2.5 py-1.5 border font-extrabold rounded-lg text-[11px] cursor-pointer ${
+                                  reminderByInvoiceId.get(inv.id)?.remindedToday
+                                    ? 'bg-stone-100 text-stone-700 border-stone-200'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}
                               >
-                                {isMarathi ? 'स्मरण' : 'Remind'}
+                                {reminderByInvoiceId.get(inv.id)?.remindedToday
+                                  ? (isMarathi ? 'आज पाठवले ✓' : 'Reminded Today')
+                                  : (isMarathi ? 'स्मरण' : 'Remind')}
                               </button>
                               <button
                                 type="button"
@@ -983,6 +1071,93 @@ export const PaymentManagementPage = () => {
         }
         isMarathi={isMarathi}
       />
+
+      {/* Bulk Overdue Reminder Confirmation Preview Modal */}
+      {bulkReminderModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setBulkReminderModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[#123F30]">
+                  {isMarathi ? 'सर्व थकबाकी स्मरणपत्र पूर्वावलोकन' : 'Send Reminder to All Overdue'}
+                </h3>
+                <p className="text-xs text-stone-500 font-semibold">
+                  {overdueOverview?.whatsappAutoDeliveryEnabled
+                    ? (isMarathi ? 'स्वयंचलित WhatsApp पाठवले जाईल' : 'Live WhatsApp delivery enabled')
+                    : (isMarathi ? 'WhatsApp स्वयंचलित बंद आहे — प्रत्येक ग्राहकासाठी wa.me लिंक वापरा' : 'Manual mode: use individual wa.me links')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBulkReminderModalOpen(false)}
+                className="px-2.5 py-1.5 rounded-xl bg-stone-100 text-xs font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-2 pr-1 flex-1 text-xs">
+              {(overdueOverview?.reminders || []).map((r) => (
+                <div
+                  key={r.invoiceId}
+                  className="p-3 rounded-2xl border border-[#EAE3D2] bg-[#FAF6ED]/60 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-[#123F30] truncate">{r.customerName}</div>
+                    <div className="font-mono text-[11px] text-stone-500">
+                      {r.invoiceNumber} • {formatCurrencyIN(r.balanceDue)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {r.remindedToday ? (
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                        {isMarathi ? 'आज पाठवले ✓' : 'Reminder sent today'}
+                      </span>
+                    ) : r.waMeUrl ? (
+                      <a
+                        href={r.waMeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                      >
+                        wa.me
+                      </a>
+                    ) : (
+                      <span className="text-[10px] font-bold text-rose-600">No phone</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={handleSendAllOverdueReminders}
+                disabled={sendingReminders}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 min-h-[44px]"
+              >
+                {sendingReminders
+                  ? '...'
+                  : (isMarathi ? 'स्मरण नोंदवा / पाठवा' : 'Confirm & Send Reminders')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkReminderModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-xs font-bold cursor-pointer min-h-[44px]"
+              >
+                {isMarathi ? 'बंद करा' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Uploaded Proof Viewer Modal (Note: Screenshot is informational only, not auto-verified) */}
       {proofPreviewUrl && (

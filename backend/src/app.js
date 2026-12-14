@@ -181,6 +181,11 @@ app.use('/uploads', (req, res, next) => {
 const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
 app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'deny' }));
 
+// Lightweight Uptime Monitoring Ping (No Database Query)
+app.get('/api/ping', (req, res) => {
+  return res.status(200).json({ ok: true });
+});
+
 // Production Health Check with Live Database Connectivity Test
 app.get('/api/health', async (req, res) => {
   const start = Date.now();

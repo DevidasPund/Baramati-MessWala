@@ -3,8 +3,13 @@ import bcrypt from 'bcryptjs';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
-import { performDatabaseBackup } from '../utils/backupService.js';
+import { performDatabaseBackup, getBackupStatusReport } from '../utils/backupService.js';
 import { logAudit } from '../middleware/auditLogger.js';
+import {
+  generateDailyOwnerSummary,
+  getOverduePaymentReminders,
+  sendOverduePaymentReminders,
+} from '../services/ownerAutomation.service.js';
 
 export const getDashboardStats = async (req, res, next) => {
   try {
@@ -741,6 +746,55 @@ export const adminResetCustomerPin = async (req, res, next) => {
       customerPhone: customer.phone,
       mustChangePassword: true,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin-only Daily Operations Summary (served vs expected, collections, dues, tomorrow forecast)
+export const getDailySummary = async (req, res, next) => {
+  try {
+    const requestedDate = req.query.date ? String(req.query.date).trim() : getTodayIST();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
+      return errorResponse(res, 'Invalid date parameter. Expected YYYY-MM-DD.', 400);
+    }
+    const summary = await generateDailyOwnerSummary(requestedDate);
+    return successResponse(res, 'Daily owner summary fetched', summary);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin-only Backup Monitoring Status (latest 14 backups & health)
+export const getBackupStatus = async (req, res, next) => {
+  try {
+    const status = await getBackupStatusReport();
+    return successResponse(res, 'Backup status fetched', status);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin-only Overdue Payment Reminders Preview (Marathi message, UPI link & wa.me link)
+export const getOverdueReminders = async (req, res, next) => {
+  try {
+    const overview = await getOverduePaymentReminders();
+    return successResponse(res, 'Overdue payment reminders fetched', overview);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin-only Overdue Payment Reminder Send / Record (Same-day deduplication per customer+invoice)
+export const sendOverdueReminders = async (req, res, next) => {
+  try {
+    const { invoiceIds } = req.body || {};
+    const result = await sendOverduePaymentReminders({
+      invoiceIds: Array.isArray(invoiceIds) ? invoiceIds : null,
+      actorId: req.user?.id || null,
+      req,
+    });
+    return successResponse(res, 'Overdue reminder processing completed', result);
   } catch (error) {
     next(error);
   }

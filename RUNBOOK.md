@@ -237,3 +237,35 @@ Meta WhatsApp Cloud API **strictly prohibits** sending free-form text (`type: 't
 8. **Submit for Review**: Meta typically auto-approves utility templates within 5 to 60 minutes.
 9. **Production Activation**:
    Once approved by Meta, set `WHATSAPP_ENABLED=true` in Render environment variables. The codebase already implements the template call (`type: 'template'`, name: `messmate_password_reset`, parameters: name, duration, button URL token).
+
+---
+
+## 9. Owner Operations Cron Schedules (Asia/Kolkata)
+
+All background jobs run in `Asia/Kolkata` timezone protected by PostgreSQL advisory locks and database-backed deduplication so multiple instances never emit duplicate notifications:
+
+| Job | Schedule (IST) | Function | Lock / Dedup |
+|---|---|---|---|
+| Auto-Expire Subscriptions | `00:05 IST` (`5 0 * * *`) | `runAutoExpireJob()` | Advisory lock `800002` + idempotent `updateMany` |
+| Nightly Database Backup | `02:00 IST` (`0 2 * * *`) | `runNightlyBackupJob()` | Advisory lock `800003` + validates archive before retaining newest 14 backups |
+| Subscription Expiry Reminders | `08:00 IST` (`0 8 * * *`) | `runExpiryRemindersJob()` | Advisory lock `800001` + `Notification` (`subscriptionId` + `thresholdDays` `3`/`1`, retries failed attempts) |
+| Nightly Owner Operations Summary | `21:30 IST` (`30 21 * * *`) | `runNightlySummaryJob()` | Advisory lock `800004` + `AuditLog` (`NIGHTLY_OWNER_SUMMARY_SENT` per IST day) |
+
+Set `ENABLE_CRON_JOBS=false` to disable background scheduling in test or ephemeral scripts.
+
+---
+
+## 10. Uptime Monitoring Setup (UptimeRobot)
+
+Configure an external HTTP uptime monitor so Render cold starts and downtime alerts are detected immediately:
+
+- **Monitor Type:** `HTTP(s)`
+- **Friendly Name:** `MessMate Backend API Ping`
+- **URL:** `https://baramati-messwala.onrender.com/api/ping`
+  - Uses lightweight `GET /api/ping` returning `{ "ok": true }` (HTTP `200`) with zero database queries so PostgreSQL connection pools are never awakened or exhausted by monitoring polls.
+  - Keep `GET /api/health` reserved for live database + Firebase diagnostics.
+- **Monitoring Interval:** Every **5 minutes**
+- **Alert Contacts:** Configure Owner Email (`OWNER_EMAIL`) and SMS/WhatsApp/App push notifications on downtime events.
+- **Admin Monitoring Endpoints (Requires `ADMIN` / `SUPER_ADMIN` JWT):**
+  - `GET /api/admin/daily-summary` — Today's served vs expected meals, collections split by Cash/UPI/Bank Transfer, dues, 3-day expiries, registrations, and tomorrow's ration estimate.
+  - `GET /api/admin/backup-status` — Latest backup timestamp, file size, format validation status, and retained backup count (`14` max).

@@ -18,6 +18,8 @@ import {
   UserPlus,
   ShieldCheck,
   Sparkles,
+  Database,
+  Utensils,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -51,6 +53,8 @@ export const AdminDashboardPage = () => {
   const [paymentsList, setPaymentsList] = useState([]);
   const [mealRequestsList, setMealRequestsList] = useState([]);
   const [todayAttendanceIds, setTodayAttendanceIds] = useState(new Set());
+  const [dailySummary, setDailySummary] = useState(null);
+  const [backupStatus, setBackupStatus] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -82,7 +86,7 @@ export const AdminDashboardPage = () => {
 
       try {
         const todayStr = getTodayISTStr();
-        const [statsRes, rationRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
+        const [statsRes, rationRes, custRes, subRes, payRes, mealReqRes, attRes, summaryRes, backupRes] = await Promise.all([
           api.get('/admin/dashboard-stats', { params: { attendanceRange: '7d' } }),
           api.get('/admin/ration-planner').catch(() => null),
           api.get('/customers', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { customers: [] } })),
@@ -90,6 +94,8 @@ export const AdminDashboardPage = () => {
           api.get('/payments', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
           api.get('/extra-meals/requests', { params: { page: 1, limit: 20 } }).catch(() => ({ data: { requests: [] } })),
           api.get('/attendance', { params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
+          api.get('/admin/daily-summary').catch(() => null),
+          api.get('/admin/backup-status').catch(() => null),
         ]);
 
         if (statsRes?.data) {
@@ -97,6 +103,8 @@ export const AdminDashboardPage = () => {
           hasStatsRef.current = true;
         }
         if (rationRes?.data) setRationData(rationRes.data);
+        if (summaryRes?.data) setDailySummary(summaryRes.data);
+        if (backupRes?.data) setBackupStatus(backupRes.data);
         setCustomersList(custRes?.data?.customers || []);
         setSubscriptionsList(subRes?.data?.subscriptions || []);
         setPaymentsList(payRes?.data?.payments || []);
@@ -766,6 +774,90 @@ export const AdminDashboardPage = () => {
             </div>
           </section>
         </div>
+
+        {/* Today's Operations Summary & Backup Health */}
+        {dailySummary && (
+          <section className="rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-100">
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-[#205D48]/10 text-[#205D48] flex items-center justify-center">
+                  <Utensils className="w-4 h-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#24352D]">
+                    {isMarathi ? "आजचा दैनंदिन सारांश (Today's Summary)" : "Today's Summary"}
+                  </h2>
+                  <p className="text-[11px] text-[#758179] font-semibold">
+                    {dailySummary.date} • {isMarathi ? 'रात्री ९:३० वाजता मालक सारांश' : 'Nightly 21:30 IST Digest'}
+                  </p>
+                </div>
+              </div>
+
+              {backupStatus && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] text-[11px] font-bold text-[#24352D]">
+                  <Database className="w-3.5 h-3.5 text-[#205D48]" />
+                  <span>
+                    {isMarathi ? 'बॅकअप:' : 'Backup:'}{' '}
+                    <strong className={backupStatus.lastResult === 'FAILED' ? 'text-rose-700' : 'text-emerald-700'}>
+                      {backupStatus.lastResult}
+                    </strong>
+                    {backupStatus.lastSizeBytes > 0 && ` (${Math.max(1, Math.round(backupStatus.lastSizeBytes / 1024))} KB)`}
+                    {` • ${backupStatus.validLocalFiles || 0}/${backupStatus.retentionLimit || 14}`}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+                <div className="text-[11px] font-bold text-[#758179]">{isMarathi ? 'दुपार / रात्र जेवण' : 'Lunch / Dinner'}</div>
+                <div className="font-black text-sm text-[#24352D] mt-0.5">
+                  L: {dailySummary.mealsToday?.lunch?.served}/{dailySummary.mealsToday?.lunch?.expected} • D: {dailySummary.mealsToday?.dinner?.served}/{dailySummary.mealsToday?.dinner?.expected}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+                <div className="text-[11px] font-bold text-[#758179]">{isMarathi ? 'आजची जमा (रोख / UPI)' : "Today's Collection"}</div>
+                <div className="font-black text-sm text-[#205D48] mt-0.5">
+                  {formatCurrencyIN(dailySummary.collectionsToday?.total || 0)}
+                </div>
+                <div className="text-[10px] text-[#758179] font-semibold">
+                  Cash {formatCurrencyIN(dailySummary.collectionsToday?.cash || 0)} • UPI {formatCurrencyIN((dailySummary.collectionsToday?.upi || 0) + (dailySummary.collectionsToday?.bankTransferOrOnline || 0))}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+                <div className="text-[11px] font-bold text-[#758179]">{isMarathi ? 'थकबाकीदार' : 'Outstanding Dues'}</div>
+                <div className="font-black text-sm text-[#D94A43] mt-0.5">
+                  {formatCurrencyIN(dailySummary.dues?.totalOutstanding || 0)}
+                </div>
+                <div className="text-[10px] text-[#758179] font-semibold">
+                  {dailySummary.dues?.overdueCustomersCount || 0} {isMarathi ? 'थकबाकीदार ग्राहक' : 'overdue customers'}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+                <div className="text-[11px] font-bold text-[#758179]">{isMarathi ? '३ दिवसांत संपणारे / नवीन' : 'Expiring ≤3d / New'}</div>
+                <div className="font-black text-sm text-[#24352D] mt-0.5">
+                  {dailySummary.subscriptions?.expiringWithin3Days || 0} {isMarathi ? 'संपणारे' : 'expiring'}
+                </div>
+                <div className="text-[10px] text-[#758179] font-semibold">
+                  {dailySummary.registrations?.newToday || 0} {isMarathi ? 'नवीन' : 'new'} • {dailySummary.registrations?.pendingApprovalTotal || 0} {isMarathi ? 'मंजुरी बाकी' : 'pending'}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#FAF6ED] border border-[#EAE3D2]">
+                <div className="text-[11px] font-bold text-[#758179]">{isMarathi ? 'उद्याचा अंदाज (स्वयंपाक)' : 'Tomorrow Cook Est.'}</div>
+                <div className="font-black text-sm text-[#205D48] mt-0.5">
+                  L: {dailySummary.tomorrowCooking?.lunchEstimated || 0} • D: {dailySummary.tomorrowCooking?.dinnerEstimated || 0}
+                </div>
+                <div className="text-[10px] text-[#758179] font-semibold">
+                  Atta {dailySummary.tomorrowCooking?.ingredients?.attaKg || 0}kg • Rice {dailySummary.tomorrowCooking?.ingredients?.riceKg || 0}kg
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* 3. Redesigned Customer List Section */}
         <section className="rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-4">

@@ -168,6 +168,46 @@ class StorageService {
 
     return null;
   }
+
+  /**
+   * List stored objects inside a Supabase bucket folder cleanly.
+   */
+  async listFiles(bucket, prefix = '') {
+    if (!this.isConfigured || !this.client) return [];
+    try {
+      const { data, error } = await this.client.storage
+        .from(bucket)
+        .list(prefix, { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+      if (error) {
+        console.warn('[Storage Service] Failed to list files:', error.message);
+        return [];
+      }
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.warn('[Storage Service] listFiles exception:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Remove old objects from a Supabase bucket cleanly.
+   */
+  async removeFiles(bucket, paths = []) {
+    if (!this.isConfigured || !this.client || !Array.isArray(paths) || paths.length === 0) {
+      return { removed: 0 };
+    }
+    try {
+      const { error } = await this.client.storage.from(bucket).remove(paths);
+      if (error) {
+        console.warn('[Storage Service] Failed to remove files:', error.message);
+        return { removed: 0, error: error.message };
+      }
+      return { removed: paths.length };
+    } catch (err) {
+      console.warn('[Storage Service] removeFiles exception:', err.message);
+      return { removed: 0, error: err.message };
+    }
+  }
 }
 
 export const storageService = new StorageService();
