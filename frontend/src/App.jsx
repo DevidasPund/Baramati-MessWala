@@ -12,6 +12,7 @@ import { CustomerLayout } from './layouts/CustomerLayout';
 import { StaffLayout } from './layouts/StaffLayout';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { SessionExpiredModal } from './components/common/SessionExpiredModal';
+import { PwaUpdateBanner } from './components/common/PwaUpdateBanner';
 import { useAuth } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
 
@@ -139,6 +140,7 @@ function App() {
         }}
       />
       <SessionExpiredModal />
+      <PwaUpdateBanner />
       <ChunkErrorBoundary>
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>

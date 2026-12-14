@@ -2,7 +2,7 @@
 <html lang="mr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23205D48'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z'/></svg>" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
     <title>बारामतीचा डबेवाला – शाखा नं. १९ | मोजकेच पण, चांगलं जेवण...</title>
     
@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="बारामतीचा डबेवाला" />
-    <link rel="apple-touch-icon" href="/baramaticha-dabewala-qr.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
 
     <!-- Google Web Fonts: Mukta & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,19 +24,5 @@
   <body class="bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans antialiased selection:bg-[#d6112b] selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-    <script>
-      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then((reg) => {
-            console.log('[PWA] Service Worker registered with scope:', reg.scope);
-            if (reg.update) {
-              reg.update();
-            }
-          }).catch((err) => {
-            console.warn('[PWA] Service Worker registration failed:', err);
-          });
-        });
-      }
-    </script>
   </body>
 </html>

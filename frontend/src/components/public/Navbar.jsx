@@ -4,6 +4,7 @@ import { Utensils, Menu, X, PhoneCall, User, LogOut, Instagram, Globe } from 'lu
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { InstallAppButton } from '../common/InstallAppButton';
 
 export const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -17,21 +18,19 @@ export const Navbar = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  const hasVerifiedApk = (import.meta.env.VITE_APK_DOWNLOAD_URL || '').trim().startsWith('https://');
-
   const navLinks = isMarathi ? [
     { name: 'मुख्यपृष्ठ', path: '/' },
     { name: 'आमच्याबद्दल', path: '/about' },
     { name: 'आमचा मेनू', path: '/#menu' },
     { name: 'सभासद योजना', path: '/#plans' },
-    ...(hasVerifiedApk ? [{ name: 'ॲप डाउनलोड', path: '/download' }] : []),
+    { name: 'ॲप इन्स्टॉल', path: '/download' },
     { name: 'संपर्क', path: '/#contact' },
   ] : [
     { name: 'Home', path: '/' },
     { name: 'About Us', path: '/about' },
     { name: 'Our Menu', path: '/#menu' },
     { name: 'Subscription Plans', path: '/#plans' },
-    ...(hasVerifiedApk ? [{ name: 'Download App', path: '/download' }] : []),
+    { name: 'Install App', path: '/download' },
     { name: 'Contact', path: '/#contact' },
   ];
 
@@ -150,6 +149,7 @@ export const Navbar = () => {
 
           {/* Action CTAs & Language Switch (Desktop: lg+) */}
           <div className="hidden lg:flex items-center gap-3">
+            <InstallAppButton compact />
             {/* Marathi / English Language Toggle */}
             <button
               onClick={toggleLang}
@@ -290,6 +290,10 @@ export const Navbar = () => {
           })}
 
           <div className="pt-3 flex flex-col gap-2.5">
+            <InstallAppButton
+              onInstalled={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-2 w-full py-3 text-sm font-extrabold text-[#123F30] bg-[#FFC94A] hover:bg-[#f5be35] rounded-xl font-marathi min-h-[44px] shadow-xs transition-colors"
+            />
             <a
               href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
               target="_blank"
