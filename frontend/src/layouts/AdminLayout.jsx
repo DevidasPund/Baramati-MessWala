@@ -25,6 +25,7 @@ import {
   ChevronRight,
   Globe,
   ClipboardList,
+  Zap,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -139,6 +140,13 @@ export const AdminLayout = () => {
             path: '/admin/dashboard',
             icon: LayoutDashboard,
             isActive: (p) => p === '/admin' || p === '/admin/dashboard',
+          },
+          {
+            nameMr: 'जलद नोंद',
+            nameEn: 'Quick Entry',
+            path: '/admin/quick-entry',
+            icon: Zap,
+            isActive: (p) => p.startsWith('/admin/quick-entry'),
           },
           {
             nameMr: 'QR स्कॅन',

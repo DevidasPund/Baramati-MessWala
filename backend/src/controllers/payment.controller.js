@@ -57,7 +57,7 @@ const generateUniquePaymentNumber = async (tx) => {
 /**
  * Reconciles invoice paidAmount/balanceDue and credits any unallocated amount or overpayment to advanceBalance.
  */
-const applyVerifiedPaymentToLedger = async (tx, { invoice, customerId, amount }) => {
+export const applyVerifiedPaymentToLedger = async (tx, { invoice, customerId, amount }) => {
   const payAmt = Number(amount);
   if (invoice) {
     const freshInvoice = await tx.invoice.findUnique({ where: { id: invoice.id } });

@@ -8,6 +8,7 @@ import {
   LogOut,
   ShieldCheck,
   Globe,
+  Zap,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ export const StaffLayout = () => {
 
   const navLinks = [
     { name: t('staff.dashboard'), path: '/staff/dashboard', icon: LayoutDashboard },
+    { name: t('staff.quickEntry'), path: '/admin/quick-entry', icon: Zap },
     { name: t('staff.qrScanner'), path: '/staff/qr-scanner', icon: Scan },
     { name: t('staff.todayScans'), path: '/staff/attendance', icon: CalendarCheck },
     { name: t('staff.customerSearch'), path: '/staff/search', icon: Search },
@@ -116,7 +118,7 @@ export const StaffLayout = () => {
       {/* Mobile Bottom Bar */}
       <nav
         aria-label="Staff bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EAE3D2] shadow-lg px-1 py-1 pb-safe grid grid-cols-4 items-stretch h-16"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EAE3D2] shadow-lg px-1 py-1 pb-safe grid grid-cols-5 items-stretch h-16"
       >
         {navLinks.map((item) => {
           const isActive = location.pathname === item.path;

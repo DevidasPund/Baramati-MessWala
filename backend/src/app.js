@@ -26,6 +26,7 @@ import reportRoutes from './routes/report.routes.js';
 import feedbackRoutes from './routes/feedback.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
 import staffRoutes from './routes/staff.routes.js';
+import quickEntryRoutes from './routes/quickEntry.routes.js';
 
 const app = express();
 
@@ -233,6 +234,7 @@ app.use('/api/extra-meals', extraMealRoutes);
 app.use('/api/invoices', billingRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/dabba', dabbaRoutes);
+app.use('/api/quick-entry', quickEntryRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/feedback', feedbackRoutes);

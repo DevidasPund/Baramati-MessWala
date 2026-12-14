@@ -140,6 +140,9 @@ export const AdminDashboardPage = () => {
       }
       loadDashboardData(false);
     }, [loadDashboardData]),
+    onPaymentEvent: useCallback(() => {
+      loadDashboardData(false);
+    }, [loadDashboardData]),
     onReconnect: useCallback(() => {
       loadDashboardData(false);
     }, [loadDashboardData]),

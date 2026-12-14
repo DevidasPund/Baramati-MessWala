@@ -12,6 +12,12 @@ import { CustomerLayout } from './layouts/CustomerLayout';
 import { StaffLayout } from './layouts/StaffLayout';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { SessionExpiredModal } from './components/common/SessionExpiredModal';
+import { useAuth } from './context/AuthContext';
+
+const QuickEntryLayoutWrapper = () => {
+  const { user } = useAuth();
+  return user?.role === 'STAFF' ? <StaffLayout /> : <AdminLayout />;
+};
 
 // Public Pages (Lazy)
 const HomePage = lazy(() => import('./pages/public/HomePage').then((m) => ({ default: m.HomePage })));
@@ -37,6 +43,7 @@ const AdminPlansPage = lazy(() => import('./pages/admin/SubscriptionPlansPage').
 const SubscriptionsPage = lazy(() => import('./pages/admin/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })));
 const AttendancePage = lazy(() => import('./pages/admin/AttendancePage').then((m) => ({ default: m.AttendancePage })));
 const AdminQrScannerPage = lazy(() => import('./pages/admin/AdminQrScannerPage').then((m) => ({ default: m.AdminQrScannerPage })));
+const QuickEntryPage = lazy(() => import('./pages/admin/QuickEntryPage').then((m) => ({ default: m.QuickEntryPage })));
 const FoodMenuPage = lazy(() => import('./pages/admin/FoodMenuPage').then((m) => ({ default: m.FoodMenuPage })));
 const ExtraMealsPage = lazy(() => import('./pages/admin/ExtraMealsPage').then((m) => ({ default: m.ExtraMealsPage })));
 const BillingInvoicesPage = lazy(() => import('./pages/admin/BillingInvoicesPage').then((m) => ({ default: m.BillingInvoicesPage })));
@@ -110,6 +117,18 @@ function App() {
           <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
           <Route path="/reset-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
 
+          {/* Quick Entry (Accessible to SUPER_ADMIN, ADMIN, STAFF with role-appropriate shell) */}
+          <Route
+            path="/admin/quick-entry"
+            element={
+              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'STAFF']}>
+                <QuickEntryLayoutWrapper />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<QuickEntryPage />} />
+          </Route>
+
           {/* Admin Dashboard */}
           <Route
             path="/admin"
@@ -153,6 +172,7 @@ function App() {
             <Route index element={<Navigate to="/staff/dashboard" replace />} />
             <Route path="dashboard" element={<StaffDashboardPage />} />
             <Route path="qr-scanner" element={<StaffQrScannerPage />} />
+            <Route path="quick-entry" element={<QuickEntryPage />} />
             <Route path="attendance" element={<StaffAttendancePage />} />
             <Route path="search" element={<StaffCustomerSearchPage />} />
           </Route>

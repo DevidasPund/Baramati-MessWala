@@ -70,10 +70,10 @@ export const subscribeAttendanceStream = (req, res) => {
 };
 
 /**
- * Broadcast an attendance state change ONLY after PostgreSQL commit succeeds.
+ * Broadcast an attendance or payment state change ONLY after PostgreSQL commit succeeds.
  * Customer clients only receive events belonging to their own customerId.
  */
-export const publishAttendanceEvent = (eventType, payload = {}) => {
+export const publishRealtimeEvent = (eventType, payload = {}) => {
   sequenceCounter += 1;
   const envelope = {
     seq: sequenceCounter,
@@ -95,6 +95,12 @@ export const publishAttendanceEvent = (eventType, payload = {}) => {
 
   return envelope;
 };
+
+export const publishAttendanceEvent = (eventType, payload = {}) =>
+  publishRealtimeEvent(eventType, payload);
+
+export const publishPaymentEvent = (eventType = 'PAYMENT_RECORDED', payload = {}) =>
+  publishRealtimeEvent(eventType, payload);
 
 export const getAttendanceStreamStats = () => ({
   connectedClients: clients.size,
