@@ -27,8 +27,8 @@
 ---
 
 ## 3. Pending Work — **BLOCKED / REQUIRES APPROVAL**
-- **BLOCKED:** Live `messmate-staging` Firebase Admin BCRYPT sign-in test (requires staging Admin SDK credentials in `backend/.env.staging`).
-- **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) backup export & production migration (`backend/.env` has placeholder Supabase DB credentials and empty `SUPABASE_SERVICE_ROLE_KEY`).
+- **BLOCKED:** Live `messmate-staging` Firebase Admin BCRYPT sign-in test (`FIREBASE_SERVICE_ACCOUNT_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_TOKEN` all absent; `firebase projects:list` unauthenticated; no local service-account `.json` found).
+- **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) backup export & production migration (`node scripts/migratePostgresToFirestore.js --validate` against `backend/.env` returned `Authentication failed against database server`; `SUPABASE_SERVICE_ROLE_KEY` is unset; local `pg_dump (PostgreSQL) 17.10` binary is ready once valid credentials are supplied).
 - **BLOCKED:** Android Debug/Release APK build & device testing (Android Studio / Android SDK / `adb` / `ANDROID_HOME` missing on build machine).
 - **REQUIRES APPROVAL:** `git push`, Render backend deploy, Vercel frontend deploy, Firebase rules/functions deploy, and live production migration.
 
@@ -59,7 +59,8 @@
 
 ## 7. Migration Verification — **PASS (STAGING/EMULATOR) / BLOCKED (PRODUCTION)**
 - Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`47/47` rows migrated, `0` failed, `0` duplicates) passed.
-- Production Supabase export & migration remains **BLOCKED** pending valid Supabase credentials and explicit owner approval.
+- Production Supabase export & migration remains **BLOCKED** (`node scripts/migratePostgresToFirestore.js --validate` failed with `Authentication failed against database server` using current `backend/.env`). Valid Supabase credentials and explicit owner approval are required.
+- Backup tooling verified locally: `pg_dump (PostgreSQL) 17.10` is available (`C:\Program Files\PostgreSQL\17\bin\pg_dump.exe`) alongside [BACKUP_AND_RECOVERY_GUIDE.md](file:///c:/Users/devid/Downloads/Baramati_MessWala/docs/BACKUP_AND_RECOVERY_GUIDE.md).
 
 ---
 
