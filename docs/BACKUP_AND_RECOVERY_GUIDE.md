@@ -32,7 +32,8 @@ The project maintains redundant, timestamped backups across multiple formats:
 - **Source Identity:** `db.kaiimhojwfgefbkiwzkm.supabase.co:5432` (`postgres`, PostgreSQL `17.11`, `TLSv1.2`)
 - **Size:** `154,623` bytes (`151.00 KB`)
 - **SHA-256:** `8cf3025639dcc5bf7f22096c2314e12c128bbe9c6003ab3e5afac81955563a16`
-- **Integrity Check (`pg_restore --list`):** **PASS** (`188` TOC entries, `20` `TABLE DATA` entries; all `19` Firestore migration pipelines / `20` tables validated read-only at `1,328` rows with `0` orphans/duplicates)
+- **Integrity Check (`pg_restore --list`):** **PASS** (`188` TOC entries, `20` `TABLE DATA` entries; all `19` Firestore migration pipelines / `20` tables validated read-only at `1,327` rows with `0` orphans/duplicates)
+- **Isolated Temporary Restore (`messmate_restore_test`, 2026-12-14):** **PASS** (`DROP SCHEMA IF EXISTS public CASCADE;` then `pg_restore.exe --no-owner --no-acl`; `20/20` tables restored with exact `1,327/1,327` record parity, temporary DB dropped afterward). Note: because the backup is scoped `-n public`, always run `DROP SCHEMA IF EXISTS public CASCADE;` on a fresh target DB or pass `--clean --if-exists` to `pg_restore`.
 
 ```powershell
 # Use a temporary PGPASSFILE (format: hostname:port:database:username:password) with -w;

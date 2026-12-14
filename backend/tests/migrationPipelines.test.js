@@ -247,3 +247,56 @@ test('Idempotent reruns skip already-checkpointed records and keep accurate coun
   assert.equal(secondRun.summary[0].migratedCount, 1);
   assert.equal(written.size, 1);
 });
+
+test('Resume clears stale failedRecords once source fixes issue and guards oversized Firestore docs', async () => {
+  const now = new Date('2026-12-14T06:00:00.000Z');
+  const foodPipeline = getPipeline('foodMenu');
+
+  // Oversized doc (> 900 KB) must fail cleanly instead of crashing a batch commit
+  const hugeTitle = 'X'.repeat(950 * 1024);
+  const { failedRecords: sizeFail } = processPipelineRows(foodPipeline, [
+    {
+      id: 'fm-huge',
+      date: '2026-12-14',
+      mealType: 'LUNCH',
+      title: hugeTitle,
+      items: ['Dal'],
+      createdAt: now,
+      updatedAt: now,
+    },
+  ]);
+  assert.equal(sizeFail.length, 1);
+  assert.match(sizeFail[0].error, /exceeds safe Firestore size budget/);
+
+  // Stale failedRecords from an earlier partial failure must not poison a clean --resume run
+  const cleanResume = await migrateCollectionPipelines({
+    pipelines: [
+      {
+        name: 'foodMenu',
+        fetch: async () => [
+          {
+            id: 'fm-fixed-1',
+            date: '2026-12-14',
+            mealType: 'LUNCH',
+            title: 'Fixed Menu',
+            items: ['Dal'],
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        transform: foodPipeline.transform,
+      },
+    ],
+    readOnly: false,
+    targetDb: {
+      collection: () => ({ doc: () => ({}) }),
+      batch: () => ({ set: () => {}, commit: async () => {} }),
+    },
+    checkpoint: {
+      completedCollections: {},
+      failedRecords: [{ collection: 'foodMenu', rowId: 'fm-fixed-1', error: 'Prior transient failure' }],
+    },
+  });
+  assert.equal(cleanResume.failedRecords.length, 0);
+  assert.equal(cleanResume.summary[0].validationStatus, 'MIGRATED');
+});

@@ -39,7 +39,9 @@ const backupPath = getArgValue('--backup');
 const checkpointPath = getArgValue('--checkpoint') || path.resolve(__dirname, '../../backups/.migration_pg_checkpoint.json');
 
 const prisma = new PrismaClient();
-const BATCH_LIMIT = 450;
+const BATCH_LIMIT = 450; // Safely below Firestore 500 writes/batch limit
+const MAX_DOC_BYTES = 900 * 1024; // Safety margin under Firestore 1 MiB document limit
+const MAX_BATCH_BYTES = 8 * 1024 * 1024; // Safety margin under Firestore 10 MiB batch payload limit
 
 const toIso = (d) => {
   if (!d) return null;
@@ -578,13 +580,17 @@ export function processPipelineRows(pipeline, rows) {
       if ('passwordHash' in doc.data || 'password' in doc.data || 'tokenHash' in doc.data) {
         throw new Error('Security violation: secret hash present in Firestore document payload');
       }
+      const byteSize = Buffer.byteLength(JSON.stringify(doc.data), 'utf8');
+      if (byteSize > MAX_DOC_BYTES) {
+        throw new Error(`Document exceeds safe Firestore size budget (${byteSize} bytes > ${MAX_DOC_BYTES})`);
+      }
       if (seenIds.has(doc.docId) || (doc.uniqueKey && seenUniqueKeys.has(doc.uniqueKey))) {
         duplicateCount += 1;
         continue;
       }
       seenIds.add(doc.docId);
       if (doc.uniqueKey) seenUniqueKeys.add(doc.uniqueKey);
-      transformed.push(doc);
+      transformed.push({ ...doc, byteSize });
     } catch (err) {
       failedRecords.push({ collection: pipeline.name, rowId: row?.id || 'unknown', error: err.message });
       console.error(`[${pipeline.name}] Transform failed for row ${row?.id}:`, err.message);
@@ -603,7 +609,7 @@ export async function migrateCollectionPipelines({
   persistCheckpoint = null,
 } = {}) {
   const summary = [];
-  const failedRecords = [...(checkpoint.failedRecords || [])];
+  const failedRecords = [];
 
   for (const pipeline of pipelines) {
     const rows = await pipeline.fetch();
@@ -624,15 +630,23 @@ export async function migrateCollectionPipelines({
       const pending = transformed.filter((item) => !doneIds.has(String(item.docId)));
       migratedCount = doneIds.size;
 
-      for (let i = 0; i < pending.length; i += BATCH_LIMIT) {
-        const chunk = pending.slice(i, i + BATCH_LIMIT);
+      let idx = 0;
+      while (idx < pending.length) {
         const batch = targetDb.batch();
-        for (const item of chunk) {
+        const chunk = [];
+        let batchBytes = 0;
+        while (idx < pending.length && chunk.length < BATCH_LIMIT) {
+          const item = pending[idx];
+          const itemBytes = item.byteSize || Buffer.byteLength(JSON.stringify(item.data), 'utf8');
+          if (chunk.length > 0 && batchBytes + itemBytes > MAX_BATCH_BYTES) break;
           const ref = targetDb.collection(pipeline.name).doc(String(item.docId));
           batch.set(ref, item.data, { merge: true });
-          doneIds.add(String(item.docId));
+          chunk.push(item);
+          batchBytes += itemBytes;
+          idx += 1;
         }
         await batch.commit();
+        for (const item of chunk) doneIds.add(String(item.docId));
         migratedCount += chunk.length;
         checkpoint.completedCollections[pipeline.name] = Array.from(doneIds);
         if (persistCheckpoint) persistCheckpoint(checkpoint);
@@ -684,6 +698,17 @@ async function run() {
     }
     if (!isFirebaseInitialized || !configuredFirestoreDb) {
       throw new Error('BLOCKER: Firebase Admin SDK is not initialized. Set Firebase credentials before live migration.');
+    }
+    const adminApp = getApps()[0];
+    const resolvedProjectId =
+      adminApp?.options?.projectId ||
+      adminApp?.options?.credential?.projectId ||
+      configuredFirestoreDb?.projectId ||
+      null;
+    if (resolvedProjectId && resolvedProjectId !== targetProjectId) {
+      throw new Error(
+        `SAFETY ABORT: Initialized Firebase Admin project "${resolvedProjectId}" does not match --project="${targetProjectId}".`
+      );
     }
     targetDb = configuredFirestoreDb;
   }
