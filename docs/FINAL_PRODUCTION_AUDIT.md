@@ -30,7 +30,7 @@
 
 ## 3. Pending Work — **BLOCKED / REQUIRES APPROVAL**
 - **COMPLETE (PASS):** Live `messmate-staging` Firebase Admin SDK initialization (`GOOGLE_APPLICATION_CREDENTIALS`), `auth.listUsers()` (`0` existing users), invalid token rejection, and live `testStagingBcryptAuth.js --staging-project=messmate-staging` (`signInWithPassword` + BCRYPT + UUID + Custom Claims + cleanup) all passed.
-- **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) backup export & production migration (`node scripts/migratePostgresToFirestore.js --validate` against `backend/.env` returned `Authentication failed against database server`; `SUPABASE_SERVICE_ROLE_KEY` is unset; local `pg_dump (PostgreSQL) 17.10` binary is ready once valid credentials are supplied).
+- **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) connection, backup & migration validation (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, user `postgres` returned `Authentication failed against database server`; note `backend/.env` updated 2026-12-14 12:10 IST has mismatched password lengths between `DATABASE_URL` (16 chars) and `DIRECT_URL` (15 chars); verify URL-encoding of any special characters; local `C:` has `2.95 GB` free and `pg_dump (PostgreSQL) 17.10` ready).
 - **BLOCKED:** Android Debug/Release APK build & device testing (Android Studio / Android SDK / `adb` / `ANDROID_HOME` missing on build machine).
 - **REQUIRES APPROVAL:** `git push`, Render backend deploy, Vercel frontend deploy, Firebase rules/functions deploy, and live production migration.
 
@@ -60,9 +60,10 @@
 ---
 
 ## 7. Migration Verification — **PASS (STAGING/EMULATOR) / BLOCKED (PRODUCTION)**
+- Inspected `backend/scripts/migratePostgresToFirestore.js`: confirmed `--validate` is strictly read-only (`targetDb = null`, `migratedCount = transformed.length`, and `saveCheckpoint()` is skipped when `isValidate` is true).
 - Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`47/47` rows migrated, `0` failed, `0` duplicates) passed.
-- Production Supabase export & migration remains **BLOCKED** (`node scripts/migratePostgresToFirestore.js --validate` failed with `Authentication failed against database server` using current `backend/.env`). Valid Supabase credentials and explicit owner approval are required.
-- Backup tooling verified locally: `pg_dump (PostgreSQL) 17.10` is available (`C:\Program Files\PostgreSQL\17\bin\pg_dump.exe`) alongside [BACKUP_AND_RECOVERY_GUIDE.md](file:///c:/Users/devid/Downloads/Baramati_MessWala/docs/BACKUP_AND_RECOVERY_GUIDE.md).
+- Production Supabase (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`) connection, `pg_dump` backup, and live `--validate` remain **BLOCKED** (`Authentication failed against database server` for `postgres`; verify `DATABASE_URL` and `DIRECT_URL` match and percent-encode any special characters).
+- Backup tooling verified locally: `pg_dump (PostgreSQL) 17.10` is available (`C:\Program Files\PostgreSQL\17\bin\pg_dump.exe`) with `2.95 GB` free on `C:\` alongside [BACKUP_AND_RECOVERY_GUIDE.md](file:///c:/Users/devid/Downloads/Baramati_MessWala/docs/BACKUP_AND_RECOVERY_GUIDE.md).
 
 ---
 

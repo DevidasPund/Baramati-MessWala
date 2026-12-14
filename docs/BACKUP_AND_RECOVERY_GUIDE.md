@@ -28,10 +28,13 @@ The project maintains redundant, timestamped backups across multiple formats:
 ## 2. Generating On-Demand Database Backups
 
 ### Creating a Fresh Supabase / PostgreSQL SQL Dump (Secure `PGPASSFILE` Method):
+> **Note (2026-12-14):** `pg_dump (PostgreSQL) 17.10` and `2.95 GB` free disk space are verified locally. Live Supabase backup execution is currently **BLOCKED** because `DATABASE_URL`/`DIRECT_URL` in `backend/.env` failed `postgres` authentication (`Authentication failed against database server`; password lengths differ `16` vs `15`).
+
 ```powershell
-# Use PGPASSFILE or secure prompt; never pass passwords on the CLI or commit backups
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres -F c -f backups/messmate_prod_backup_YYYYMMDD_HHMMSS.dump
-& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" --list backups/messmate_prod_backup_YYYYMMDD_HHMMSS.dump
+# Use a temporary PGPASSFILE (format: hostname:port:database:username:password) with -w;
+# never pass passwords on the CLI or commit backups
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -w -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres -F c -f ..\messmate_backups\messmate_backup_YYYYMMDD_HHMMSS.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" --list ..\messmate_backups\messmate_backup_YYYYMMDD_HHMMSS.dump
 ```
 
 ### Exporting All 19 Relational Entities to JSON:
