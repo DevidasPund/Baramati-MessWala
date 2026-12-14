@@ -38,6 +38,9 @@ rules_version = '2';
 //   - notifications/{notifId}: Admin or owning user read; no client create/delete;
 //       owning user may only mark as read (['isRead', 'readAt']).
 //   - auditLogs/{logId}: Admin read-only; no client write.
+//   - dashboardSummaries/{summaryId}: Pre-aggregated dashboard summaries
+//       ('admin' readable by staff; 'customer_{customerId}' readable by staff
+//       or owning customer); server-side Admin SDK writes only.
 //   - passwordResets/{resetId}: Server-only; no client read or write.
 //
 // =============================================================================
@@ -243,6 +246,17 @@ service cloud.firestore {
 
     match /auditLogs/{logId} {
       allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /dashboardSummaries/{summaryId} {
+      allow read: if (summaryId == 'admin' && isStaff()) ||
+        (summaryId.matches('^customer_.*') && (
+          isStaff() ||
+          (isAuthenticated() &&
+           request.auth.token.customerId != null &&
+           summaryId == ('customer_' + request.auth.token.customerId))
+        ));
       allow write: if false;
     }
 
