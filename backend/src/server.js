@@ -5,6 +5,7 @@ import { validateEnv } from './config/envValidation.js';
 validateEnv();
 
 import app from './app.js';
+import prisma from './config/db.js';
 import { initCronJobs } from './jobs/cronJobs.js';
 import { storageService } from './integrations/storage.js';
 import { ensureCanonicalTwoPlans } from './controllers/subscription.controller.js';
@@ -43,5 +44,23 @@ const server = app.listen(PORT, () => {
 
 // Handle unhandled rejections
 process.on('unhandledRejection', (err) => {
-  console.error('Unhandled Promise Rejection:', err);
+  console.error('Unhandled Promise Rejection:', err?.message || err);
 });
+
+const gracefulShutdown = (signal) => {
+  console.log(`[MessMate Server] Received ${signal}. Shutting down gracefully...`);
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+    } catch {
+      // Ignore disconnect errors during shutdown
+    }
+    process.exit(0);
+  });
+  setTimeout(() => {
+    process.exit(1);
+  }, 10000).unref();
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

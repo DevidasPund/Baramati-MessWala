@@ -86,6 +86,15 @@ export const validateEnv = () => {
     }
   }
 
+  // Prevent staging and production Firebase project IDs from being mixed
+  const fbProject = (envData.FIREBASE_PROJECT_ID || '').trim().toLowerCase();
+  if (isStaging && (fbProject === 'baramati-messwala' || fbProject === '303461128503')) {
+    throw new Error('FATAL SECURITY GUARD: Staging environment cannot use production Firebase project baramati-messwala.');
+  }
+  if (envData.NODE_ENV === 'production' && (fbProject === 'messmate-staging' || fbProject === 'demo-messmate-local' || fbProject === 'messmate-local')) {
+    throw new Error(`FATAL SECURITY GUARD: Production environment cannot use staging/local Firebase project "${fbProject}".`);
+  }
+
   return envData;
 };
 
