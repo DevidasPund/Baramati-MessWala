@@ -14,6 +14,7 @@ export const login = async (req, res, next) => {
   try {
     const identifier = String(req.body?.emailOrPhone || req.body?.email || req.body?.phone || req.body?.mobileNumber || req.body?.username || '').trim();
     const { password } = req.body || {};
+    const loginMode = String(req.body?.loginMode || req.body?.role || '').trim().toUpperCase();
     if (!identifier || typeof password !== 'string' || !password) {
       return errorResponse(res, 'Email/Mobile number and password are required.', 400);
     }
@@ -72,71 +73,116 @@ export const login = async (req, res, next) => {
         });
       }
 
-      const cust = await prisma.customer.findFirst({
-        where: {
-          OR: [
-            { phone: normalizedPhone },
-            { phone: `+91${normalizedPhone}` },
-            { phone: `91${normalizedPhone}` },
-            { phone: `0${normalizedPhone}` },
-            { phone: { endsWith: normalizedPhone } },
-          ],
-        },
-        include: {
-          user: {
-            include: {
-              customer: {
-                include: {
-                  subscriptions: {
-                    where: { status: 'ACTIVE' },
-                    include: { plan: true },
-                    orderBy: { createdAt: 'desc' },
-                    take: 1,
-                  },
-                },
+      const settings = await prisma.businessSettings.findFirst();
+      const allowedOwnerPhones = [
+        process.env.OWNER_PHONE,
+        process.env.SECONDARY_OWNER_PHONE,
+        settings?.phone,
+      ].filter(Boolean).map((p) => p.replace(/[^0-9]/g, '').slice(-10));
+
+      const isOwnerPhone = allowedOwnerPhones.some((p) => normalizedPhone === p);
+
+      const findMatchingOwnerAdmin = async () => {
+        const admins = await prisma.user.findMany({
+          where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+          include: { customer: true, staff: true },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (admins.length === 0) return null;
+        for (const candidate of admins) {
+          if (
+            typeof candidate.passwordHash === 'string' &&
+            candidate.passwordHash.trim() &&
+            (await bcrypt.compare(password, candidate.passwordHash))
+          ) {
+            return candidate;
+          }
+        }
+        return admins[0];
+      };
+
+      const findStaffByPhone = () =>
+        prisma.staff.findFirst({
+          where: {
+            OR: [
+              { phone: normalizedPhone },
+              { phone: `+91${normalizedPhone}` },
+              { phone: `91${normalizedPhone}` },
+              { phone: `0${normalizedPhone}` },
+              { phone: { endsWith: normalizedPhone } },
+            ],
+          },
+          include: {
+            user: {
+              include: {
+                customer: true,
+                staff: true,
               },
-              staff: true,
             },
           },
-        },
-      });
-      if (cust?.user) {
-        user = cust.user;
-      } else {
-        // Support Owner login via Owner Mobile Number
-        const settings = await prisma.businessSettings.findFirst();
-        const allowedOwnerPhones = [
-          process.env.OWNER_PHONE,
-          process.env.SECONDARY_OWNER_PHONE,
-          settings?.phone,
-        ].filter(Boolean).map((p) => p.replace(/[^0-9]/g, '').slice(-10));
+        });
 
-        if (allowedOwnerPhones.some((p) => normalizedPhone === p)) {
-          user = await prisma.user.findFirst({
-            where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
-            include: { customer: true, staff: true },
-          });
-        } else {
-          // Support Staff login via Staff Mobile Number
-          const staffRecord = await prisma.staff.findFirst({
-            where: {
-              OR: [
-                { phone: normalizedPhone },
-                { phone: `+91${normalizedPhone}` },
-                { phone: `91${normalizedPhone}` },
-                { phone: `0${normalizedPhone}` },
-                { phone: { endsWith: normalizedPhone } },
-              ],
-            },
-            include: {
-              user: {
-                include: {
-                  customer: true,
-                  staff: true,
+      const findCustomerByPhone = () =>
+        prisma.customer.findFirst({
+          where: {
+            OR: [
+              { phone: normalizedPhone },
+              { phone: `+91${normalizedPhone}` },
+              { phone: `91${normalizedPhone}` },
+              { phone: `0${normalizedPhone}` },
+              { phone: { endsWith: normalizedPhone } },
+            ],
+          },
+          include: {
+            user: {
+              include: {
+                customer: {
+                  include: {
+                    subscriptions: {
+                      where: { status: 'ACTIVE' },
+                      include: { plan: true },
+                      orderBy: { createdAt: 'desc' },
+                      take: 1,
+                    },
+                  },
                 },
+                staff: true,
               },
             },
-          });
+          },
+        });
+
+      if (loginMode === 'ADMIN') {
+        // Admin/Staff tab: prioritize SUPER_ADMIN / ADMIN owner phone and Staff lookup (never customer pending approval)
+        if (isOwnerPhone) {
+          user = await findMatchingOwnerAdmin();
+        }
+        if (!user) {
+          const staffRecord = await findStaffByPhone();
+          if (staffRecord?.user) {
+            user = staffRecord.user;
+          }
+        }
+      } else {
+        const [cust, ownerAdmin] = await Promise.all([
+          findCustomerByPhone(),
+          isOwnerPhone ? findMatchingOwnerAdmin() : Promise.resolve(null),
+        ]);
+
+        if (ownerAdmin && cust?.user) {
+          // Owner mobile also has a Customer row: match password against Admin first so Admin is never blocked by PENDING_APPROVAL
+          const matchesAdmin =
+            ownerAdmin.isActive &&
+            typeof ownerAdmin.passwordHash === 'string' &&
+            ownerAdmin.passwordHash.trim() &&
+            (await bcrypt.compare(password, ownerAdmin.passwordHash));
+          user = matchesAdmin ? ownerAdmin : cust.user;
+        } else if (cust?.user) {
+          user = cust.user;
+        } else if (ownerAdmin) {
+          user = ownerAdmin;
+        } else {
+          const staffRecord = await findStaffByPhone();
           if (staffRecord?.user) {
             user = staffRecord.user;
           }
@@ -149,6 +195,14 @@ export const login = async (req, res, next) => {
         success: false,
         code: 'ACCOUNT_NOT_FOUND',
         message: 'या मोबाइल नंबरवर किंवा ईमेलवर कोणतेही खाते आढळले नाही. कृपया प्रथम नोंदणी करा. (No account found for this mobile number or email. Please register first.)',
+      });
+    }
+
+    if (loginMode === 'ADMIN' && !['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_ROLE_REQUIRED',
+        message: 'हे खाते व्यवस्थापक किंवा कर्मचारी खाते नाही. कृपया विद्यार्थी / ग्राहक टॅबवरून लॉगिन करा. (This account is not an Admin or Staff account. Please use the Student / Customer login tab.)',
       });
     }
 
@@ -169,8 +223,9 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // Customer status verification check
-    if (user.role === 'CUSTOMER' && user.customer) {
+    // Role-specific approval check: SUPER_ADMIN and ADMIN NEVER require customer approval
+    const isAdminOrSuperAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    if (!isAdminOrSuperAdmin && user.role === 'CUSTOMER' && user.customer) {
       if (user.customer.status === 'PENDING_APPROVAL') {
         return res.status(403).json({
           success: false,

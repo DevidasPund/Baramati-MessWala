@@ -100,6 +100,7 @@ export const LoginPage = () => {
         emailOrPhone: finalIdentifier,
         phone: cleanPhone || finalIdentifier,
         password: password,
+        loginMode: roleTab,
       });
 
       if (res?.data?.token) {
@@ -135,7 +136,7 @@ export const LoginPage = () => {
       }
     } catch (err) {
       const resp = err.response?.data;
-      if (resp?.code === 'PENDING_APPROVAL') {
+      if (resp?.code === 'PENDING_APPROVAL' && roleTab !== 'ADMIN') {
         setPendingNotice({
           name: resp.customer?.name,
           phone: resp.customer?.phone,

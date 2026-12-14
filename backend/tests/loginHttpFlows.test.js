@@ -213,3 +213,179 @@ test('6. errorHandler maps Prisma initialization failure to HTTP 503 DATABASE_UN
   assert.equal(capturedStatus, 503);
   assert.equal(capturedBody.code, 'DATABASE_UNAVAILABLE');
 });
+
+test('7. SUPER_ADMIN & ADMIN log in directly via mobile & email even if a PENDING_APPROVAL customer shares owner phone', async () => {
+  const saEmail = `sa.login.${runTag}@synthetic.messmate.local`;
+  const saPass = 'SuperAdmin#2026!';
+  const ownerMobile = `9654${runTag}`;
+  const inactiveAdminEmail = `inactive.admin.${runTag}@synthetic.messmate.local`;
+  const pendingCustEmail = `pending.cust.${runTag}@synthetic.messmate.local`;
+  const rejectedCustEmail = `rejected.cust.${runTag}@synthetic.messmate.local`;
+  const rejectedPhone = `9543${runTag}`;
+
+  const [saHash, custHash] = await Promise.all([
+    bcrypt.hash(saPass, 10),
+    bcrypt.hash('CustStatus#2026!', 10),
+  ]);
+
+  // 1) SUPER_ADMIN account created earliest among test accounts
+  const saUser = await prisma.user.create({
+    data: {
+      email: saEmail,
+      passwordHash: saHash,
+      role: 'SUPER_ADMIN',
+      isActive: true,
+    },
+  });
+  createdUserIds.push(saUser.id);
+
+  // 2) Duplicate PENDING_APPROVAL Customer row sharing the exact same ownerMobile
+  const dupPendingCust = await prisma.user.create({
+    data: {
+      email: pendingCustEmail,
+      passwordHash: custHash,
+      role: 'CUSTOMER',
+      isActive: true,
+      customer: {
+        create: {
+          customerCode: `BMW-PEND-${runTag}`,
+          name: 'Pending Customer Sharing Phone',
+          phone: ownerMobile,
+          status: 'PENDING_APPROVAL',
+          qrToken: `qr_${crypto.randomBytes(8).toString('hex')}`,
+        },
+      },
+    },
+  });
+  createdUserIds.push(dupPendingCust.id);
+
+  // 3) REJECTED customer account
+  const rejCust = await prisma.user.create({
+    data: {
+      email: rejectedCustEmail,
+      passwordHash: custHash,
+      role: 'CUSTOMER',
+      isActive: true,
+      customer: {
+        create: {
+          customerCode: `BMW-REJ-${runTag}`,
+          name: 'Rejected Customer',
+          phone: rejectedPhone,
+          status: 'REJECTED',
+          qrToken: `qr_${crypto.randomBytes(8).toString('hex')}`,
+        },
+      },
+    },
+  });
+  createdUserIds.push(rejCust.id);
+
+  // 4) Inactive ADMIN account
+  const inactiveAdmin = await prisma.user.create({
+    data: {
+      email: inactiveAdminEmail,
+      passwordHash: saHash,
+      role: 'ADMIN',
+      isActive: false,
+    },
+  });
+  createdUserIds.push(inactiveAdmin.id);
+
+  const prevSecondaryOwner = process.env.SECONDARY_OWNER_PHONE;
+  process.env.SECONDARY_OWNER_PHONE = ownerMobile;
+
+  try {
+    // A. SUPER_ADMIN login via email without customer approval
+    const saEmailLogin = await postJson('/api/auth/login', {
+      emailOrPhone: saEmail,
+      password: saPass,
+      loginMode: 'ADMIN',
+    });
+    assert.equal(saEmailLogin.status, 200);
+    assert.equal(saEmailLogin.json.data.user.role, 'SUPER_ADMIN');
+    assert.ok(saEmailLogin.json.data.token);
+
+    // B. SUPER_ADMIN login via owner mobile with loginMode=ADMIN despite PENDING_APPROVAL Customer on same mobile
+    const saMobileAdminMode = await postJson('/api/auth/login', {
+      emailOrPhone: ownerMobile,
+      password: saPass,
+      loginMode: 'ADMIN',
+    });
+    assert.equal(saMobileAdminMode.status, 200);
+    assert.equal(saMobileAdminMode.json.data.user.role, 'SUPER_ADMIN');
+
+    // C. SUPER_ADMIN login via owner mobile even WITHOUT loginMode='ADMIN' (default CUSTOMER tab)
+    const saMobileDefaultMode = await postJson('/api/auth/login', {
+      emailOrPhone: ownerMobile,
+      password: saPass,
+    });
+    assert.equal(saMobileDefaultMode.status, 200);
+    assert.equal(saMobileDefaultMode.json.data.user.role, 'SUPER_ADMIN');
+
+    // D. PENDING_APPROVAL customer login on CUSTOMER tab still returns 403 PENDING_APPROVAL & Marathi message
+    const pendingRes = await postJson('/api/auth/login', {
+      emailOrPhone: ownerMobile,
+      password: 'CustStatus#2026!',
+      loginMode: 'CUSTOMER',
+    });
+    assert.equal(pendingRes.status, 403);
+    assert.equal(pendingRes.json.code, 'PENDING_APPROVAL');
+    assert.match(pendingRes.json.message, /मंजुरीनंतर/);
+
+    // E. Pending customer on ADMIN tab never triggers PENDING_APPROVAL modal
+    const pendingOnAdminTab = await postJson('/api/auth/login', {
+      emailOrPhone: pendingCustEmail,
+      password: 'CustStatus#2026!',
+      loginMode: 'ADMIN',
+    });
+    assert.equal(pendingOnAdminTab.status, 403);
+    assert.notEqual(pendingOnAdminTab.json.code, 'PENDING_APPROVAL');
+
+    // F. REJECTED customer login returns 403 ACCOUNT_DISABLED
+    const rejRes = await postJson('/api/auth/login', {
+      emailOrPhone: rejectedPhone,
+      password: 'CustStatus#2026!',
+    });
+    assert.equal(rejRes.status, 403);
+    assert.equal(rejRes.json.code, 'ACCOUNT_DISABLED');
+
+    // G. Inactive ADMIN login is blocked with 403 ACCOUNT_DISABLED
+    const inactRes = await postJson('/api/auth/login', {
+      emailOrPhone: inactiveAdminEmail,
+      password: saPass,
+      loginMode: 'ADMIN',
+    });
+    assert.equal(inactRes.status, 403);
+    assert.equal(inactRes.json.code, 'ACCOUNT_DISABLED');
+
+    // H. Unauthorized roles (CUSTOMER, STAFF, unauthenticated) blocked from Admin Dashboard; ADMIN/SUPER_ADMIN allowed
+    const unauthDash = await fetch(`${baseUrl}/api/admin/dashboard-stats`);
+    assert.equal(unauthDash.status, 401);
+
+    const custLogin = await postJson('/api/auth/login', { emailOrPhone: custPhone, password: 'FreshResetPass#2026!' });
+    const staffLogin = await postJson('/api/auth/login', { emailOrPhone: staffPhone, password: staffPassword });
+    const adminLogin = await postJson('/api/auth/login', { emailOrPhone: adminEmail, password: adminPassword });
+
+    const custDash = await fetch(`${baseUrl}/api/admin/dashboard-stats`, {
+      headers: { Authorization: `Bearer ${custLogin.json.data.token}` },
+    });
+    assert.equal(custDash.status, 403);
+
+    const staffDash = await fetch(`${baseUrl}/api/admin/dashboard-stats`, {
+      headers: { Authorization: `Bearer ${staffLogin.json.data.token}` },
+    });
+    assert.equal(staffDash.status, 403);
+
+    const saDash = await fetch(`${baseUrl}/api/admin/dashboard-stats`, {
+      headers: { Authorization: `Bearer ${saEmailLogin.json.data.token}` },
+    });
+    assert.equal(saDash.status, 200);
+
+    const adminDash = await fetch(`${baseUrl}/api/admin/dashboard-stats`, {
+      headers: { Authorization: `Bearer ${adminLogin.json.data.token}` },
+    });
+    assert.equal(adminDash.status, 200);
+  } finally {
+    if (prevSecondaryOwner === undefined) delete process.env.SECONDARY_OWNER_PHONE;
+    else process.env.SECONDARY_OWNER_PHONE = prevSecondaryOwner;
+  }
+});
