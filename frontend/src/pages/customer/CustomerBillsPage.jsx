@@ -17,6 +17,8 @@ import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
+import { validateUtrFrontend } from '../../utils/utrValidator';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const CustomerBillsPage = () => {
   const { user } = useAuth();
@@ -68,8 +70,9 @@ export const CustomerBillsPage = () => {
       toast.error('कृपया वैध पेमेंट रक्कम प्रविष्ट करा');
       return;
     }
-    if (!transactionRef.trim()) {
-      toast.error('कृपया UPI UTR / व्यवहार क्रमांक प्रविष्ट करा');
+    const utrValidation = validateUtrFrontend(transactionRef, true, { required: true });
+    if (!utrValidation.valid) {
+      toast.error(utrValidation.message);
       return;
     }
 
@@ -79,7 +82,7 @@ export const CustomerBillsPage = () => {
       formData.append('invoiceId', selectedInvoice?.id || '');
       formData.append('amount', payAmount);
       formData.append('paymentMethod', 'UPI');
-      formData.append('transactionRef', transactionRef.trim());
+      formData.append('transactionRef', utrValidation.normalized);
       if (screenshotFile) {
         formData.append('screenshot', screenshotFile);
       }
@@ -336,11 +339,7 @@ export const CustomerBillsPage = () => {
                     </td>
                     <td className="py-3.5 px-5 font-mono text-[11px] text-slate-500">{p.transactionRef || '-'}</td>
                     <td className="py-3.5 px-5 text-slate-600">
-                      {new Date(p.createdAt).toLocaleDateString('mr-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                      {formatDateDDMMYYYY(p.createdAt)}
                     </td>
                     <td className="py-3.5 px-5 text-right">
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

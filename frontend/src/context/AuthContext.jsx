@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { signOut } from 'firebase/auth';
+import toast from 'react-hot-toast';
 import api from '../services/api';
 import { auth, isFirebaseClientConfigured } from '../config/firebase';
 
@@ -11,39 +12,15 @@ export const AuthProvider = ({ children }) => {
     return saved ? JSON.parse(saved) : null;
   });
   const [token, setToken] = useState(() => localStorage.getItem('messmate_token'));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('messmate_token')));
+  const skipNextProfileFetchRef = useRef(false);
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      if (token) {
-        try {
-          const res = await api.get('/auth/me');
-          if (res?.data?.user) {
-            setUser(res.data.user);
-            localStorage.setItem('messmate_user', JSON.stringify(res.data.user));
-          }
-        } catch (err) {
-          console.error('Session validation error:', err);
-          if (err?.status === 401) {
-            logout();
-          }
-        }
-      }
-      setLoading(false);
-    };
-    checkAuth();
-  }, [token]);
-
-  const login = (authToken, userData) => {
-    setToken(authToken);
-    setUser(userData);
-    localStorage.setItem('messmate_token', authToken);
-    localStorage.setItem('messmate_user', JSON.stringify(userData));
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
+    toast.dismiss();
+    skipNextProfileFetchRef.current = false;
     setToken(null);
     setUser(null);
+    setLoading(false);
     localStorage.removeItem('messmate_token');
     localStorage.removeItem('messmate_user');
     localStorage.removeItem('messmate_cached_customer_qr');
@@ -52,7 +29,50 @@ export const AuthProvider = ({ children }) => {
         console.warn('[Firebase Auth] Defensive signOut error:', err?.message || err);
       });
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkAuth = async () => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (skipNextProfileFetchRef.current) {
+        skipNextProfileFetchRef.current = false;
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await api.get('/auth/me');
+        if (!cancelled && res?.data?.user) {
+          setUser(res.data.user);
+          localStorage.setItem('messmate_user', JSON.stringify(res.data.user));
+        }
+      } catch (err) {
+        console.error('Session validation error:', err);
+        if (!cancelled && err?.status === 401) {
+          logout();
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    checkAuth();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, logout]);
+
+  const login = useCallback((authToken, userData) => {
+    toast.dismiss();
+    skipNextProfileFetchRef.current = true;
+    setToken(authToken);
+    setUser(userData);
+    setLoading(false);
+    localStorage.setItem('messmate_token', authToken);
+    localStorage.setItem('messmate_user', JSON.stringify(userData));
+  }, []);
 
   const updateUser = (updatedData) => {
     setUser(prev => {

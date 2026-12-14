@@ -12,6 +12,7 @@ import {
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import api from '../../services/api';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const PaymentsPage = () => {
   const [payments, setPayments] = useState([]);
@@ -208,7 +209,7 @@ export const PaymentsPage = () => {
                       )}
                     </td>
                     <td className="py-3.5 px-5 text-slate-500">
-                      {new Date(p.createdAt).toLocaleDateString('mr-IN')}
+                      {formatDateDDMMYYYY(p.createdAt)}
                     </td>
                     <td className="py-3.5 px-5">
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

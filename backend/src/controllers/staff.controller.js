@@ -3,6 +3,7 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { getTodayIST } from '../utils/timezone.js';
+import { ensureBcryptHash, validatePasswordPolicy } from '../utils/passwordPolicy.js';
 
 export const getStaffMembers = async (req, res, next) => {
   try {
@@ -39,9 +40,14 @@ export const createStaff = async (req, res, next) => {
       return errorResponse(res, 'A staff member with this phone number already exists', 409);
     }
 
+    const policyCheck = validatePasswordPolicy(password, { phone: cleanPhone, email: cleanEmail });
+    if (!policyCheck.isValid) {
+      return errorResponse(res, policyCheck.message, 400);
+    }
+
     const count = await prisma.staff.count();
     const staffCode = `STAFF-${String(count + 1).padStart(3, '0')}`;
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await ensureBcryptHash(password.trim(), 10);
 
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -50,6 +56,7 @@ export const createStaff = async (req, res, next) => {
           passwordHash,
           role: role === 'ADMIN' ? 'ADMIN' : 'STAFF',
           isActive: true,
+          mustChangePassword: true,
         },
       });
 

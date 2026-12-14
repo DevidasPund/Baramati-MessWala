@@ -13,6 +13,8 @@ import {
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatDateDDMMYYYY } from '../../utils/date';
+import { getLocalizedPlanName, getStatusLabel } from '../../components/admin/DashboardSections';
 import {
   DashboardSkeleton,
   ErrorState,
@@ -120,6 +122,7 @@ export const CustomerDashboardPage = () => {
     setSelectedDayDetail({
       day: dayNum,
       date: dateStr,
+      formattedDate: formatDateDDMMYYYY(dateStr),
       status: dayObj.status,
       mealsServedList: Array.isArray(dayObj.mealsServed) ? dayObj.mealsServed : [],
     });
@@ -130,7 +133,7 @@ export const CustomerDashboardPage = () => {
       if (detail) {
         setSelectedDayDetail((prev) => ({
           ...prev,
-          formattedDate: detail.formattedDate,
+          formattedDate: formatDateDDMMYYYY(dateStr),
           status: detail.status || prev.status,
           mealsServedList: detail.mealsServed || prev.mealsServedList,
         }));
@@ -167,15 +170,9 @@ export const CustomerDashboardPage = () => {
   const customerCode = customer?.customerCode || 'BMW-MEMBER';
   const customerPhone = customer?.phone || '';
   const customerAddress = customer?.address || '';
-  const planName = data?.plan?.name || t('customer.hero.noPlan');
+  const planName = data?.plan?.name ? getLocalizedPlanName(data.plan.name, isMarathi) : t('customer.hero.noPlan');
   const daysLeft = data?.plan?.daysLeft ?? null;
-  const planEndDate = data?.plan?.endDate
-    ? new Date(data.plan.endDate).toLocaleDateString(isMarathi ? 'mr-IN' : 'en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-    : null;
+  const planEndDate = data?.plan?.endDate ? formatDateDDMMYYYY(data.plan.endDate) : null;
 
   const calendarDays = data?.monthCalendar?.days || [];
   const presentCount = calendarDays.filter((d) => d.status === 'ATE').length;
@@ -237,17 +234,31 @@ export const CustomerDashboardPage = () => {
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-[#21865B]/10 border border-[#21865B]/25 p-2.5 text-center">
               <div className="text-lg font-extrabold text-[#21865B]">{presentCount}</div>
-              <div className="text-[11px] font-bold text-[#21865B]">{t('customer.calendar.present')}</div>
+              <div className="text-xs font-bold text-[#21865B]">{t('customer.calendar.present')}</div>
             </div>
             <div className="rounded-xl bg-[#D94A43]/10 border border-[#D94A43]/25 p-2.5 text-center">
               <div className="text-lg font-extrabold text-[#D94A43]">{absentCount}</div>
-              <div className="text-[11px] font-bold text-[#D94A43]">{t('customer.calendar.absent')}</div>
+              <div className="text-xs font-bold text-[#D94A43]">{t('customer.calendar.absent')}</div>
             </div>
             <div className="rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] p-2.5 text-center">
               <div className="text-lg font-extrabold text-[#758179]">{holidayCount}</div>
-              <div className="text-[11px] font-bold text-[#758179]">{t('customer.calendar.holiday')}</div>
+              <div className="text-xs font-bold text-[#758179]">{t('customer.calendar.holiday')}</div>
             </div>
           </div>
+
+          {/* Dynamic Meal-Skip Cutoff Info Banner */}
+          {(data?.cutoff?.lunchCutoff || data?.cutoff?.dinnerCutoff) && (
+            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs text-[#78350F] flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                {isMarathi
+                  ? `⏰ जेवण रद्द (Skip) अंतिम वेळ: दुपार ${data.cutoff.lunchCutoff || '10:00'} • रात्री ${data.cutoff.dinnerCutoff || '17:00'} पर्यंत`
+                  : `⏰ Meal skip cutoff: Lunch by ${data.cutoff.lunchCutoff || '10:00'} • Dinner by ${data.cutoff.dinnerCutoff || '17:00'}`}
+              </span>
+              <Link to="/customer/attendance" className="font-extrabold text-[#92400E] hover:underline">
+                {isMarathi ? 'तपशील पहा' : 'View Attendance'}
+              </Link>
+            </div>
+          )}
 
           {/* Compact Mobile-Friendly Calendar Grid */}
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
@@ -360,7 +371,19 @@ export const CustomerDashboardPage = () => {
                 </button>
               </div>
               <p className="text-xs font-bold text-[#205D48]">
-                {selectedDayDetail.status || t('common.noData')}
+                {selectedDayDetail.status === 'ATE'
+                  ? t('customer.calendar.present')
+                  : selectedDayDetail.status === 'SKIPPED'
+                  ? isMarathi
+                    ? 'जेवण रद्द (Skipped)'
+                    : 'Meal Skipped'
+                  : selectedDayDetail.status === 'HOLIDAY' || selectedDayDetail.status === 'NO_MEAL'
+                  ? t('customer.calendar.holiday')
+                  : selectedDayDetail.status === 'EMPTY'
+                  ? isMarathi
+                    ? 'हजेरी नोंद नाही'
+                    : 'No attendance recorded'
+                  : getStatusLabel(selectedDayDetail.status, isMarathi)}
               </p>
               {selectedDayDetail.mealsServedList?.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">

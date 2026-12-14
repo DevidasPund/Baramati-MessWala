@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import api from '../../services/api';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const CustomerNotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
@@ -131,8 +132,10 @@ export const CustomerNotificationsPage = () => {
                     </h3>
                     <span className="text-[10px] font-semibold text-slate-400 shrink-0">
                       {notif.createdAt
-                        ? new Date(notif.createdAt).toLocaleDateString('mr-IN', { timeZone: 'Asia/Kolkata' })
-                        : notif.date || 'नवीन'}
+                        ? formatDateDDMMYYYY(notif.createdAt)
+                        : notif.date
+                        ? formatDateDDMMYYYY(notif.date, notif.date)
+                        : 'नवीन'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-medium break-words">

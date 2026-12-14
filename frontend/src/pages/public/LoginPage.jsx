@@ -116,8 +116,11 @@ export const LoginPage = () => {
         const welcomeName =
           res.data.user.customer?.name ||
           (res.data.user.role === 'SUPER_ADMIN' || res.data.user.role === 'ADMIN'
-            ? 'व्यवस्थापक (Admin)'
-            : 'वापरकर्ता');
+            ? isMarathi
+              ? 'व्यवस्थापक'
+              : 'Admin'
+            : res.data.user.staff?.name ||
+              (isMarathi ? 'वापरकर्ता' : 'User'));
 
         toast.success(
           isMarathi
@@ -453,12 +456,6 @@ export const LoginPage = () => {
                 />
                 <span>{isMarathi ? 'लॉगिन माहिती लक्षात ठेवा' : 'Remember me'}</span>
               </label>
-
-              {roleTab === 'CUSTOMER' && (
-                <span className="text-[11px] text-stone-400 font-marathi">
-                  पहिला पिन: आपला मोबाइल नं.
-                </span>
-              )}
             </div>
 
             {/* Login Submit Button */}

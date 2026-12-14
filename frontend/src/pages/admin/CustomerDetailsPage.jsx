@@ -26,10 +26,12 @@ import {
   TrendingUp,
   Printer,
   FileText,
+  MessageCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
+import { buildWhatsAppUrl } from '../../utils/phone';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   EditCustomerModal,
@@ -337,7 +339,24 @@ export const CustomerDetailsPage = () => {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-[#FFF7ED] border border-[#FED7AA]">
               <div className="text-[10px] font-extrabold text-[#9A3412]">{isMarathi ? 'बाकी बिल रक्कम' : 'Balance Due'}</div>
-              <div className="text-lg font-black text-[#9A3412]">{formatCurrencyIN(totalPendingBalance)}</div>
+              <div className="flex items-center justify-between gap-2 mt-0.5">
+                <div className="text-lg font-black text-[#9A3412]">{formatCurrencyIN(totalPendingBalance)}</div>
+                {Number(totalPendingBalance) > 0 && customer.phone && (
+                  <a
+                    href={buildWhatsAppUrl(
+                      customer.phone,
+                      `नमस्कार ${customer.name}, बारामतीचा डबेवाला तर्फे आपली मेस फी ₹${Number(totalPendingBalance).toLocaleString('en-IN')} थकीत आहे. कृपया लवकरात लवकर जमा करावी. धन्यवाद!`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={isMarathi ? 'व्हॉट्सॲप थकबाकी स्मरणपत्र पाठवा' : 'Send WhatsApp Due Reminder'}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-2xs shrink-0"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>{isMarathi ? 'स्मरणपत्र' : 'Remind'}</span>
+                  </a>
+                )}
+              </div>
             </div>
             <div className="p-3 rounded-xl bg-[#F0F6F2] border border-[#CCE6D8]">
               <div className="text-[10px] font-extrabold text-[#205D48]">{isMarathi ? 'अगाऊ जमा (Advance)' : 'Advance Balance'}</div>

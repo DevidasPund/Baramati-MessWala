@@ -16,7 +16,6 @@ import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { InitialPasswordChangeModal } from '../components/customer/InitialPasswordChangeModal';
 
 export const CustomerLayout = () => {
   const location = useLocation();
@@ -72,8 +71,6 @@ export const CustomerLayout = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col pb-20 md:pb-8 overflow-x-hidden">
-      <InitialPasswordChangeModal />
-
       {/* Compact Branded Header */}
       <header className="bg-[#205D48] text-white sticky top-0 z-40 shadow-sm border-b border-[#123F30]">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
@@ -188,7 +185,7 @@ export const CustomerLayout = () => {
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[#205D48]" />
                 )}
                 <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
-                <span className="text-[11px] font-bold leading-tight text-center truncate max-w-full">
+                <span className="text-xs font-bold leading-tight text-center truncate max-w-full">
                   {item.label}
                 </span>
               </Link>

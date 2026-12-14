@@ -154,14 +154,15 @@ enum ComplaintStatus {
 }
 
 model User {
-  id                 String               @id @default(uuid())
-  email              String               @unique
-  passwordHash       String
-  role               Role                 @default(CUSTOMER)
-  isActive           Boolean              @default(true)
-  lastLogin          DateTime?
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  id                  String               @id @default(uuid())
+  email               String               @unique
+  passwordHash        String
+  role                Role                 @default(CUSTOMER)
+  isActive            Boolean              @default(true)
+  mustChangePassword  Boolean              @default(false) @map("must_change_password")
+  lastLogin           DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   customer           Customer?
   staff              Staff?

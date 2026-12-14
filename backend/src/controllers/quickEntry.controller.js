@@ -12,6 +12,7 @@ import {
   applyVerifiedPaymentToLedger,
 } from './payment.controller.js';
 import { publishAttendanceEvent, publishPaymentEvent } from '../utils/realtimeHub.js';
+import { validateTransactionRef } from '../utils/utrValidator.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -470,11 +471,15 @@ export const quickRecordPayment = async (req, res, next) => {
       }
     }
 
-    const cleanRef = transactionRef ? String(transactionRef).trim().slice(0, 64) : null;
+    const utrCheck = validateTransactionRef(transactionRef, { required: false });
+    if (!utrCheck.valid) {
+      return errorResponse(res, utrCheck.message, 400, { code: 'INVALID_TRANSACTION_REF' });
+    }
+    const cleanRef = utrCheck.normalized;
     if (cleanRef) {
       const dupRef = await prisma.payment.findFirst({
         where: {
-          transactionRef: cleanRef,
+          transactionRef: { equals: cleanRef, mode: 'insensitive' },
           status: { not: 'REJECTED' },
         },
       });
@@ -525,7 +530,10 @@ export const quickRecordPayment = async (req, res, next) => {
       try {
         txOutcome = await prisma.$transaction(
           async (tx) => {
-            const paymentNumber = await buildPaymentNumber(tx, attempt);
+            const paymentNumber = await buildPaymentNumber(tx, attempt, {
+              customerId: customer.id,
+              customerCode: customer.customerCode,
+            });
 
             let resolvedInvoiceId = targetedInvoice?.id || null;
             let openInvoices = [];

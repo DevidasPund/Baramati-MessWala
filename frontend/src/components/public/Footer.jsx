@@ -82,7 +82,9 @@ export const Footer = () => {
               <li><a href="/#plans" className="text-stone-300 hover:text-[#ffc933] transition-colors">सभासद योजना (Plans)</a></li>
               <li><a href="/#contact" className="text-stone-300 hover:text-[#ffc933] transition-colors">संपर्क व पत्ता (Contact)</a></li>
               <li><Link to="/login" className="text-stone-300 hover:text-[#ffc933] transition-colors">ग्राहक लॉगिन (Customer Portal)</Link></li>
-              <li><Link to="/download" className="text-stone-300 hover:text-[#ffc933] transition-colors">Android App डाउनलोड</Link></li>
+              {(import.meta.env.VITE_APK_DOWNLOAD_URL || '').trim().startsWith('https://') && (
+                <li><Link to="/download" className="text-stone-300 hover:text-[#ffc933] transition-colors">Android App डाउनलोड</Link></li>
+              )}
               <li><Link to="/privacy-policy" className="text-stone-300 hover:text-[#ffc933] transition-colors">गोपनीयता धोरण (Privacy Policy)</Link></li>
               <li><Link to="/terms" className="text-stone-300 hover:text-[#ffc933] transition-colors">सेवा अटी (Terms &amp; Conditions)</Link></li>
             </ul>

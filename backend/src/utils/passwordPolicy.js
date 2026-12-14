@@ -1,3 +1,24 @@
+import bcrypt from 'bcryptjs';
+
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+export const isBcryptHash = (value) =>
+  typeof value === 'string' && BCRYPT_HASH_PATTERN.test(value.trim());
+
+/**
+ * Guarantee plaintext credentials are bcrypt-hashed once and never stored unhashed or double-hashed.
+ */
+export const ensureBcryptHash = async (passwordOrHash, saltRounds = 10) => {
+  if (typeof passwordOrHash !== 'string' || !passwordOrHash.trim()) {
+    throw new Error('Password value is required for hashing');
+  }
+  const normalized = passwordOrHash.trim();
+  if (isBcryptHash(normalized)) {
+    return normalized;
+  }
+  return bcrypt.hash(normalized, saltRounds);
+};
+
 /**
  * Password Policy Enforcement Helper for MessMate
  * Rules:

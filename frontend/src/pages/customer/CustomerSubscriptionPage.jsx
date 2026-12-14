@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { DashboardSkeleton } from '../../components/common/StatePrimitives';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const CustomerSubscriptionPage = () => {
   const { user } = useAuth();
@@ -127,7 +128,7 @@ export const CustomerSubscriptionPage = () => {
                   सुरुवात तारीख
                 </div>
                 <div className="font-bold text-white">
-                  {subscription?.startDate ? new Date(subscription.startDate).toLocaleDateString('mr-IN') : 'सक्रिय'}
+                  {subscription?.startDate ? formatDateDDMMYYYY(subscription.startDate) : 'सक्रिय'}
                 </div>
               </div>
 
@@ -137,7 +138,7 @@ export const CustomerSubscriptionPage = () => {
                   समाप्ती तारीख
                 </div>
                 <div className="font-bold text-white">
-                  {subscription?.endDate ? new Date(subscription.endDate).toLocaleDateString('mr-IN') : 'लागू नाही'}
+                  {subscription?.endDate ? formatDateDDMMYYYY(subscription.endDate) : 'लागू नाही'}
                 </div>
               </div>
 

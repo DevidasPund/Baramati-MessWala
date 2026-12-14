@@ -3,6 +3,7 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { generateInvoicePDF } from '../utils/pdfInvoice.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
 
 // Generate Bill for a single customer or batch for all active customers
 export const generateMonthlyBills = async (req, res, next) => {
@@ -207,8 +208,11 @@ export const generateMonthlyBills = async (req, res, next) => {
 
         // Record a verified payment for the advance applied
         if (advanceApplied > 0) {
-          const payCount = await tx.payment.count();
-          const paymentNumber = `PAY-${billingYear}-${String(payCount + 1).padStart(4, '0')}`;
+          const paymentNumber = await generateNextPaymentNumber(tx, {
+            customerId: cust.id,
+            customerCode: cust.customerCode,
+            year: billingYear,
+          });
           await tx.payment.create({
             data: {
               paymentNumber,

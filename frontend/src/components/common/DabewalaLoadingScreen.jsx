@@ -1,5 +1,6 @@
 import React from 'react';
 import { UtensilsCrossed } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 /**
  * DabewalaLoadingScreen
@@ -9,7 +10,13 @@ import { UtensilsCrossed } from 'lucide-react';
  * Colors: Dark brown (#2B1208), Coffee brown (#6A3216), Golden yellow (#FFC533), Red accent (#D70D2E)
  * Features: Circular logo badge, branch badge, circular loading spinner, yellow progress bar, Marathi loading message.
  */
-export const DabewalaLoadingScreen = ({ message = 'मेस सर्व्हर सुरू होत आहे, कृपया काही सेकंद थांबा...' }) => {
+export const DabewalaLoadingScreen = ({ message }) => {
+  const { isMarathi } = useLanguage();
+  const resolvedMessage =
+    message ||
+    (isMarathi
+      ? 'मेस सर्व्हर सुरू होत आहे, कृपया काही सेकंद थांबा...'
+      : 'Connecting to MessMate server, please wait...');
   return (
     <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-4 relative overflow-hidden font-marathi select-none"
@@ -61,12 +68,12 @@ export const DabewalaLoadingScreen = ({ message = 'मेस सर्व्ह�
           <div className="h-full bg-gradient-to-r from-[#D70D2E] via-[#FFC533] to-[#FFC533] animate-pulse w-3/4 rounded-full" />
         </div>
 
-        {/* Marathi Loading Message */}
+        {/* Loading Message */}
         <div className="mt-4 text-center">
           <p className="text-xs sm:text-sm font-medium text-amber-100/90 leading-relaxed whitespace-pre-line">
-            {message.split(',').map((part, idx) => (
+            {resolvedMessage.split(',').map((part, idx) => (
               <span key={idx} className="block">
-                {part.trim()}{idx === 0 && message.includes(',') ? ',' : ''}
+                {part.trim()}{idx === 0 && resolvedMessage.includes(',') ? ',' : ''}
               </span>
             ))}
           </p>

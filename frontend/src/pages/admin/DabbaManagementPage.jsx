@@ -22,9 +22,10 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { buildWhatsAppUrl } from '../../utils/phone';
 import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
+import { getTodayISTInputValue } from '../../utils/date';
 
 export const DabbaManagementPage = () => {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayISTInputValue();
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedMeal, setSelectedMeal] = useState('LUNCH'); // BREAKFAST, LUNCH, DINNER
   const [activeTab, setActiveTab] = useState('toBeGiven'); // toBeGiven, given, returned, notReturned

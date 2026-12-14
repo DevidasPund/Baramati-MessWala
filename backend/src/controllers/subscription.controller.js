@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
 
 export const CANONICAL_PLANS = [
   {
@@ -309,9 +310,14 @@ export const assignSubscription = async (req, res, next) => {
       });
 
       if (initialPaymentMethod) {
+        const subPaymentNumber = await generateNextPaymentNumber(tx, {
+          customerId,
+          customerCode: customer.customerCode,
+          year: invYear,
+        });
         await tx.payment.create({
           data: {
-            paymentNumber: `PAY-${invYear}-${customer.customerCode.replace('BMW-', '')}-${Date.now().toString().slice(-4)}`,
+            paymentNumber: subPaymentNumber,
             invoiceId: invoice.id,
             customerId,
             amount: netAmount,
@@ -558,9 +564,14 @@ export const renewSubscription = async (req, res, next) => {
       });
 
       if (paymentMethod) {
+        const renewPaymentNumber = await generateNextPaymentNumber(tx, {
+          customerId: oldSub.customerId,
+          customerCode: oldSub.customer.customerCode,
+          year: invYear,
+        });
         await tx.payment.create({
           data: {
-            paymentNumber: `PAY-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
+            paymentNumber: renewPaymentNumber,
             invoiceId: invoice.id,
             customerId: oldSub.customerId,
             amount: selectedPlan.price,

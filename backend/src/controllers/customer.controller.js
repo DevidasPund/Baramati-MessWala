@@ -10,6 +10,9 @@ import { getBusinessConfig, checkMealCutoffPassed } from '../utils/businessConfi
 import { calculateCustomerBalance } from '../services/billingCalculator.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 import { issueSignedCustomerQrToken } from '../utils/qrToken.js';
+import { ensureBcryptHash } from '../utils/passwordPolicy.js';
+import { buildMonthCalendarDays } from '../utils/attendanceCalendar.js';
+import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -272,7 +275,7 @@ export const createCustomer = async (req, res, next) => {
         ? String(initialPin).trim()
         : cleanPhone.slice(-4);
 
-    const passwordHash = await bcrypt.hash(pinString, 10);
+    const passwordHash = await ensureBcryptHash(pinString, 10);
     const depositNum = Math.max(0, Number(advanceDeposit || 0) || 0);
 
     const result = await executeCustomerCreationWithRetry(async () => {
@@ -286,6 +289,7 @@ export const createCustomer = async (req, res, next) => {
             passwordHash,
             role: 'CUSTOMER',
             isActive: status !== 'INACTIVE',
+            mustChangePassword: true,
           },
         });
 
@@ -385,9 +389,13 @@ export const createCustomer = async (req, res, next) => {
             });
 
             if (hasPaid && rawCollected > 0) {
+              const joiningPaymentNumber = await generateNextPaymentNumber(tx, {
+                customerCode: customer.customerCode,
+                year: invYear,
+              });
               await tx.payment.create({
                 data: {
-                  paymentNumber: `PAY-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
+                  paymentNumber: joiningPaymentNumber,
                   invoiceId: invoice.id,
                   customerId: customer.id,
                   amount: rawCollected,
@@ -404,9 +412,14 @@ export const createCustomer = async (req, res, next) => {
 
         if (depositNum > 0) {
           const yr = new Date().getFullYear();
+          const depositPaymentNumber = await generateNextPaymentNumber(tx, {
+            customerCode: customer.customerCode,
+            year: yr,
+            retryOffset: hasPaid && rawCollected > 0 ? 1 : 0,
+          });
           await tx.payment.create({
             data: {
-              paymentNumber: `PAY-${yr}-DEP-${customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
+              paymentNumber: depositPaymentNumber,
               customerId: customer.id,
               amount: depositNum,
               paymentMethod: initialPaymentMethod && ['CASH', 'UPI'].includes(initialPaymentMethod) ? initialPaymentMethod : 'CASH',
@@ -964,10 +977,19 @@ export const ownerResetCustomerPassword = async (req, res, next) => {
       return errorResponse(res, 'Customer or associated user account not found.', 404);
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
-      where: { id: customer.user.id },
-      data: { passwordHash },
+    const passwordHash = await ensureBcryptHash(newPassword.trim(), 10);
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: customer.user.id },
+        data: {
+          passwordHash,
+          mustChangePassword: true,
+        },
+      });
+      await tx.customer.update({
+        where: { id: customer.id },
+        data: { mustChangePassword: true },
+      });
     });
 
     await logAudit(req.user.id, 'OWNER_RESET_CUSTOMER_PASSWORD', 'Customer', id, null, req);
@@ -1040,8 +1062,8 @@ export const getCustomerDashboard = async (req, res, next) => {
     }
 
     const startOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`;
-    const endOfMonth = new Date(targetYear, targetMonth, 0);
-    const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getDate()).padStart(2, '0')}`;
+    const endOfMonth = new Date(Date.UTC(targetYear, targetMonth, 0));
+    const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getUTCDate()).padStart(2, '0')}`;
 
     // Parallel fetch
     const [customer, activeSub, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData] = await Promise.all([
@@ -1127,10 +1149,13 @@ export const getCustomerDashboard = async (req, res, next) => {
     const lunchCutoffPassed = checkMealCutoffPassed('LUNCH', config, now);
     const dinnerCutoffPassed = checkMealCutoffPassed('DINNER', config, now);
 
-    // Calendar statuses for days 1 to daysInMonth
-    const todayDayNumber = parseInt(todayStr.split('-')[2], 10);
-    const daysInMonth = endOfMonth.getDate();
-    const calendarDays = [];
+    // Calendar statuses derived honestly from actual records & subscription range (leap-year safe, zero synthetic ABSENT)
+    const daysInMonth = endOfMonth.getUTCDate();
+    const [curYearStr, curMonthStr, curDayStr] = todayStr.split('-');
+    const todayDayNumber =
+      targetYear === Number(curYearStr) && targetMonth === Number(curMonthStr)
+        ? parseInt(curDayStr, 10)
+        : null;
 
     const monthSkips = await prisma.mealRequest.findMany({
       where: {
@@ -1142,50 +1167,15 @@ export const getCustomerDashboard = async (req, res, next) => {
       },
     });
 
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const dayDate = new Date(dStr);
-      const isToday = day === todayDayNumber;
-      const isPast = day < todayDayNumber;
-
-      let status = 'EMPTY';
-      let mealsServed = [];
-
-      const dayAtts = monthlyAttendances.filter((a) => a.date === dStr);
-      const isSkipped = monthSkips.some((s) => {
-        const sStart = new Date(s.startDate).toISOString().split('T')[0];
-        const sEnd = s.endDate ? new Date(s.endDate).toISOString().split('T')[0] : sStart;
-        return dStr >= sStart && dStr <= sEnd;
-      });
-
-      if (dayAtts.length > 0) {
-        status = 'ATE';
-        mealsServed = dayAtts.map((a) => (a.mealType === 'LUNCH' ? 'Lunch' : 'Dinner'));
-      } else if (isSkipped) {
-        status = 'SKIPPED';
-        mealsServed = ['Meal Skipped (Rebate credited)'];
-      } else if (dayDate.getDay() === 0 && dayDate < now) {
-        status = 'HOLIDAY';
-        mealsServed = ['Mess Holiday'];
-      } else if (isPast) {
-        status = 'ABSENT';
-        mealsServed = ['Absent (No attendance)'];
-      } else if (isToday) {
-        status = lunchDelivered ? 'ATE' : 'EMPTY';
-        mealsServed = lunchDelivered ? ['Lunch Delivered'] : [];
-      } else {
-        status = 'EMPTY';
-      }
-
-      calendarDays.push({
-        dayNumber: day,
-        date: dStr,
-        status,
-        isToday,
-        mealsServed,
-        charge: status === 'ATE' ? (config.defaultPerMealRate * 2) : (status === 'SKIPPED' ? -config.defaultPerMealRate : 0),
-      });
-    }
+    const calendarDays = buildMonthCalendarDays({
+      targetYear,
+      targetMonth,
+      todayStr,
+      activeSub,
+      monthlyAttendances,
+      monthSkips,
+      perMealRate: config.defaultPerMealRate,
+    });
 
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',

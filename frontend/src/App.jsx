@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster, useToasterStore } from 'react-hot-toast';
 import { initNativeMobileBridge } from './utils/nativeApp';
 
 // Layouts & Guards (Eager for instant shell paint)
@@ -13,6 +13,7 @@ import { StaffLayout } from './layouts/StaffLayout';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { SessionExpiredModal } from './components/common/SessionExpiredModal';
 import { useAuth } from './context/AuthContext';
+import { useLanguage } from './context/LanguageContext';
 
 const QuickEntryLayoutWrapper = () => {
   const { user } = useAuth();
@@ -75,12 +76,17 @@ const CustomerMenuPage = lazy(() => import('./pages/customer/CustomerMenuPage').
 const CustomerNotificationsPage = lazy(() => import('./pages/customer/CustomerNotificationsPage').then((m) => ({ default: m.CustomerNotificationsPage })));
 
 // Lightweight Loading Fallback Spinner
-const PageLoadingFallback = () => (
-  <div className="min-h-[50vh] flex flex-col items-center justify-center p-6 space-y-3">
-    <div className="w-8 h-8 border-3 border-[#205D48] border-t-transparent rounded-full animate-spin" />
-    <span className="text-xs font-bold text-stone-500">माहिती लोड होत आहे...</span>
-  </div>
-);
+const PageLoadingFallback = () => {
+  const { isMarathi } = useLanguage();
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center p-6 space-y-3">
+      <div className="w-8 h-8 border-3 border-[#205D48] border-t-transparent rounded-full animate-spin" />
+      <span className="text-xs font-bold text-stone-500">
+        {isMarathi ? 'माहिती लोड होत आहे...' : 'Loading page...'}
+      </span>
+    </div>
+  );
+};
 
 // Layout wrapper for public website with Navbar & Footer
 const PublicLayout = ({ children }) => (
@@ -91,6 +97,24 @@ const PublicLayout = ({ children }) => (
   </div>
 );
 
+// Keep at most one active non-persistent toast at a time so alerts never stack or overlap UI controls
+const SingleToastManager = () => {
+  const { toasts } = useToasterStore();
+
+  useEffect(() => {
+    const visibleToasts = toasts
+      .filter((t) => t.visible)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (visibleToasts.length > 1) {
+      visibleToasts
+        .slice(1)
+        .forEach((t) => toast.dismiss(t.id));
+    }
+  }, [toasts]);
+
+  return null;
+};
+
 function App() {
   useEffect(() => {
     initNativeMobileBridge();
@@ -98,7 +122,22 @@ function App() {
 
   return (
     <>
-      <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+      <SingleToastManager />
+      <Toaster
+        position="top-center"
+        gutter={8}
+        containerStyle={{ top: 72, zIndex: 9999 }}
+        toastOptions={{
+          duration: 3000,
+          style: {
+            maxWidth: '420px',
+            borderRadius: '14px',
+            fontSize: '13px',
+            fontWeight: 600,
+            padding: '10px 14px',
+          },
+        }}
+      />
       <SessionExpiredModal />
       <ChunkErrorBoundary>
         <Suspense fallback={<PageLoadingFallback />}>

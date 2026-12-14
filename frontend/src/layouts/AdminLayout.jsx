@@ -664,7 +664,7 @@ export const AdminLayout = () => {
                   <span className="absolute top-0.5 w-6 h-0.5 rounded-full bg-[#205D48]" />
                 )}
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.4 : 1.9} />
-                <span className="text-[10px] sm:text-[11px] leading-tight mt-0.5 whitespace-nowrap">
+                <span className="text-xs leading-tight mt-0.5 whitespace-nowrap">
                   {label}
                 </span>
               </Link>

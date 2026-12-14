@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
+import { getLocalizedPlanName } from '../../components/admin/DashboardSections';
 
 export const SubscriptionsPage = () => {
+  const { isMarathi } = useLanguage();
   const [searchParams] = useSearchParams();
   const [subscriptions, setSubscriptions] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -30,7 +34,7 @@ export const SubscriptionsPage = () => {
   const [assignForm, setAssignForm] = useState({
     customerId: '',
     planId: '',
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: getTodayISTInputValue(),
     discount: 0,
     initialPaymentMethod: 'UPI',
   });
@@ -214,16 +218,16 @@ export const SubscriptionsPage = () => {
                       {s.customer?.name}
                     </td>
                     <td className="py-3.5 px-5">
-                      <span className="font-semibold text-slate-800">{s.plan?.name}</span>
+                      <span className="font-semibold text-slate-800">{getLocalizedPlanName(s.plan?.name, isMarathi)}</span>
                     </td>
                     <td className="py-3.5 px-5 font-bold text-slate-900">
                       ₹{Number(s.amount).toLocaleString('en-IN')}
                     </td>
                     <td className="py-3.5 px-5 text-slate-500">
-                      {new Date(s.startDate).toLocaleDateString('mr-IN')}
+                      {formatDateDDMMYYYY(s.startDate)}
                     </td>
                     <td className="py-3.5 px-5 text-slate-900 font-bold">
-                      {new Date(s.endDate).toLocaleDateString('mr-IN')}
+                      {formatDateDDMMYYYY(s.endDate)}
                     </td>
                     <td className="py-3.5 px-5">
                       <span

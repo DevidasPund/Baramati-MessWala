@@ -17,19 +17,21 @@ export const Navbar = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  const hasVerifiedApk = (import.meta.env.VITE_APK_DOWNLOAD_URL || '').trim().startsWith('https://');
+
   const navLinks = isMarathi ? [
     { name: 'मुख्यपृष्ठ', path: '/' },
     { name: 'आमच्याबद्दल', path: '/about' },
     { name: 'आमचा मेनू', path: '/#menu' },
     { name: 'सभासद योजना', path: '/#plans' },
-    { name: 'ॲप डाउनलोड', path: '/download' },
+    ...(hasVerifiedApk ? [{ name: 'ॲप डाउनलोड', path: '/download' }] : []),
     { name: 'संपर्क', path: '/#contact' },
   ] : [
     { name: 'Home', path: '/' },
     { name: 'About Us', path: '/about' },
     { name: 'Our Menu', path: '/#menu' },
     { name: 'Subscription Plans', path: '/#plans' },
-    { name: 'Download App', path: '/download' },
+    ...(hasVerifiedApk ? [{ name: 'Download App', path: '/download' }] : []),
     { name: 'Contact', path: '/#contact' },
   ];
 

@@ -10,6 +10,8 @@ import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
 import { storageService } from '../integrations/storage.js';
 import { uploadDir } from '../middleware/upload.js';
 import { persistUpload } from '../utils/persistUpload.js';
+import { validateTransactionRef } from '../utils/utrValidator.js';
+import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
 
 export const VALID_PAYMENT_METHODS = ['UPI', 'CASH'];
 export const MAX_PAYMENT_AMOUNT = 500000;
@@ -20,10 +22,13 @@ export const isValidAmount = (amount) => {
   return Number.isFinite(num) && num > 0 && num <= MAX_PAYMENT_AMOUNT;
 };
 
-export const buildPaymentNumber = async (tx, offset = 0) => {
-  const year = new Date().getFullYear();
-  const count = await tx.payment.count();
-  return `PAY-${year}-${String(count + 1 + offset).padStart(4, '0')}`;
+export const buildPaymentNumber = async (tx, offset = 0, meta = {}) => {
+  return generateNextPaymentNumber(tx, {
+    customerId: meta.customerId,
+    customerCode: meta.customerCode,
+    year: meta.year,
+    retryOffset: offset,
+  });
 };
 
 export const isPaymentNumberCollision = (err) => {
@@ -135,11 +140,17 @@ export const createPayment = async (req, res, next) => {
       }
     }
 
-    const cleanRef = transactionRef ? String(transactionRef).trim().slice(0, 64) : null;
+    const utrCheck = validateTransactionRef(transactionRef, {
+      required: req.user.role === 'CUSTOMER' && normalizedMethod === 'UPI',
+    });
+    if (!utrCheck.valid) {
+      return errorResponse(res, utrCheck.message, 400);
+    }
+    const cleanRef = utrCheck.normalized;
     if (cleanRef) {
       const dupRef = await prisma.payment.findFirst({
         where: {
-          transactionRef: cleanRef,
+          transactionRef: { equals: cleanRef, mode: 'insensitive' },
           status: { not: 'REJECTED' },
         },
       });
@@ -174,7 +185,10 @@ export const createPayment = async (req, res, next) => {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         result = await prisma.$transaction(async (tx) => {
-          const paymentNumber = await buildPaymentNumber(tx, attempt);
+          const paymentNumber = await buildPaymentNumber(tx, attempt, {
+            customerId: targetCustomerId,
+            customerCode: customer.customerCode,
+          });
           const payment = await tx.payment.create({
             data: {
               paymentNumber,
@@ -553,6 +567,23 @@ export const recordManualOwnerPayment = async (req, res, next) => {
       }
     }
 
+    const ownerUtrCheck = validateTransactionRef(transactionRef, { required: false });
+    if (!ownerUtrCheck.valid) {
+      return errorResponse(res, ownerUtrCheck.message, 400);
+    }
+    const cleanOwnerRef = ownerUtrCheck.normalized;
+    if (cleanOwnerRef) {
+      const dupOwnerRef = await prisma.payment.findFirst({
+        where: {
+          transactionRef: { equals: cleanOwnerRef, mode: 'insensitive' },
+          status: { not: 'REJECTED' },
+        },
+      });
+      if (dupOwnerRef) {
+        return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409);
+      }
+    }
+
     let parsedDate = new Date();
     if (paymentDate) {
       const dt = new Date(paymentDate);
@@ -563,7 +594,10 @@ export const recordManualOwnerPayment = async (req, res, next) => {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         result = await prisma.$transaction(async (tx) => {
-          const paymentNumber = await buildPaymentNumber(tx, attempt);
+          const paymentNumber = await buildPaymentNumber(tx, attempt, {
+            customerId,
+            customerCode: customer.customerCode,
+          });
           const payment = await tx.payment.create({
             data: {
               paymentNumber,
@@ -571,7 +605,7 @@ export const recordManualOwnerPayment = async (req, res, next) => {
               invoiceId: invoice?.id || null,
               amount: numericAmount,
               paymentMethod: normalizedMethod,
-              transactionRef: transactionRef ? String(transactionRef).trim().slice(0, 64) : null,
+              transactionRef: cleanOwnerRef,
               idempotencyKey: idempotencyKey || null,
               status: 'VERIFIED',
               verifiedById: req.user.id,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Users,
@@ -10,6 +10,7 @@ import {
   Plus,
   Download,
   RefreshCw,
+  AlertCircle,
   Eye,
   Edit3,
   CreditCard,
@@ -28,7 +29,7 @@ import {
   RenewSubscriptionModal,
   DeactivateCustomerModal,
 } from '../../components/admin/CustomerActionModals';
-import { formatDateIST, formatCurrencyIN, getStatusBadgeStyle, getStatusLabel } from '../../components/admin/DashboardSections';
+import { formatDateIST, formatCurrencyIN, getStatusBadgeStyle, getStatusLabel, getLocalizedPlanName } from '../../components/admin/DashboardSections';
 import { CustomersSkeleton } from '../../components/common/StatePrimitives';
 
 export const CustomersPage = () => {
@@ -37,15 +38,11 @@ export const CustomersPage = () => {
 
   const [customers, setCustomers] = useState([]);
   const [plans, setPlans] = useState([]);
-  const [summary, setSummary] = useState({
-    totalCustomers: 0,
-    activeCustomers: 0,
-    pendingApprovals: 0,
-    inactiveCustomers: 0,
-    expiringSubscriptions: 0,
-  });
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const abortRef = useRef(null);
 
   // Filters & Sorting
   const [search, setSearch] = useState('');
@@ -76,9 +73,17 @@ export const CustomersPage = () => {
   }, [searchParams]);
 
   const fetchCustomers = useCallback(async () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await api.get('/customers', {
+        signal: controller.signal,
         params: {
           search,
           status: statusFilter,
@@ -89,20 +94,35 @@ export const CustomersPage = () => {
           limit: 10,
         },
       });
+      if (controller.signal.aborted) return;
       if (res?.data) {
         setCustomers(res.data.customers || []);
         if (res.data.summary) setSummary(res.data.summary);
         if (res.data.pagination) setPagination(res.data.pagination);
       }
-    } catch {
-      toast.error(isMarathi ? 'ग्राहक माहिती लोड करण्यात अडचण आली' : 'Failed to load customers');
+    } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || controller.signal.aborted) {
+        return;
+      }
+      const msg = isMarathi
+        ? 'ग्राहक माहिती लोड करण्यात अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+        : 'Failed to load customers. Please try again.';
+      setFetchError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, planFilter, paymentFilter, sortBy, page, isMarathi]);
 
   useEffect(() => {
     fetchCustomers();
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
   }, [fetchCustomers]);
 
   useEffect(() => {
@@ -170,7 +190,7 @@ export const CustomersPage = () => {
     {
       key: 'ALL',
       label: isMarathi ? 'एकूण ग्राहक' : 'Total Customers',
-      value: summary.totalCustomers,
+      value: summary?.totalCustomers,
       desc: isMarathi ? 'सर्व नोंदणीकृत खाती' : 'All registered accounts',
       icon: Users,
       tint: 'bg-white border-[#EAE3D2] text-[#123F30]',
@@ -179,7 +199,7 @@ export const CustomersPage = () => {
     {
       key: 'ACTIVE',
       label: isMarathi ? 'सक्रिय ग्राहक' : 'Active Customers',
-      value: summary.activeCustomers,
+      value: summary?.activeCustomers,
       desc: isMarathi ? 'नियमित जेवण सभासद' : 'Currently active members',
       icon: UserCheck,
       tint: 'bg-[#F0F6F2] border-[#CCE6D8] text-[#123F30]',
@@ -188,7 +208,7 @@ export const CustomersPage = () => {
     {
       key: 'PENDING_APPROVAL',
       label: isMarathi ? 'मंजुरी प्रलंबित' : 'Pending Approvals',
-      value: summary.pendingApprovals,
+      value: summary?.pendingApprovals,
       desc: isMarathi ? 'पडताळणी आवश्यक' : 'Awaiting approval',
       icon: Clock,
       tint: 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]',
@@ -197,7 +217,7 @@ export const CustomersPage = () => {
     {
       key: 'INACTIVE',
       label: isMarathi ? 'निष्क्रिय ग्राहक' : 'Inactive Customers',
-      value: summary.inactiveCustomers,
+      value: summary?.inactiveCustomers,
       desc: isMarathi ? 'बंद / इतिहास सुरक्षित' : 'Deactivated accounts',
       icon: UserX,
       tint: 'bg-stone-50 border-stone-200 text-stone-700',
@@ -206,7 +226,7 @@ export const CustomersPage = () => {
     {
       key: 'EXPIRING_SOON',
       label: isMarathi ? 'संपणारे सबस्क्रिप्शन' : 'Expiring Soon',
-      value: summary.expiringSubscriptions,
+      value: summary?.expiringSubscriptions,
       desc: isMarathi ? 'पुढील ७ दिवसांत संपणार' : 'Expiring within 7 days',
       icon: CalendarClock,
       tint: 'bg-[#FFF7ED] border-[#FED7AA] text-[#9A3412]',
@@ -284,7 +304,13 @@ export const CustomersPage = () => {
                 </div>
               </div>
               <div className="mt-2">
-                <div className="text-2xl font-black tracking-tight">{kpi.value}</div>
+                {loading && summary === null ? (
+                  <div className="h-7 w-14 rounded-lg bg-stone-200/80 animate-pulse" />
+                ) : fetchError && summary === null ? (
+                  <div className="text-2xl font-black tracking-tight text-stone-400">—</div>
+                ) : (
+                  <div className="text-2xl font-black tracking-tight">{kpi.value ?? 0}</div>
+                )}
                 <div className="text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
               </div>
             </button>
@@ -414,6 +440,19 @@ export const CustomersPage = () => {
           <div className="p-4">
             <CustomersSkeleton />
           </div>
+        ) : fetchError ? (
+          <div className="py-14 px-4 text-center space-y-3">
+            <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+            <p className="text-sm font-bold text-[#123F30]">{fetchError}</p>
+            <button
+              type="button"
+              onClick={fetchCustomers}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-extrabold text-white bg-[#205D48] hover:bg-[#123F30] rounded-xl cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>
+            </button>
+          </div>
         ) : customers.length === 0 ? (
           <div className="py-16 text-center space-y-2">
             <Users className="w-10 h-10 text-stone-300 mx-auto" />
@@ -479,7 +518,7 @@ export const CustomersPage = () => {
                     <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2] text-xs">
                       <div>
                         <div className="text-[10px] text-stone-400 font-bold">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Plan'}</div>
-                        <div className="font-extrabold text-[#123F30] truncate">{sub?.plan?.name || (isMarathi ? 'प्लॅन नाही' : 'No plan')}</div>
+                        <div className="font-extrabold text-[#123F30] truncate">{sub?.plan?.name ? getLocalizedPlanName(sub.plan.name, isMarathi) : (isMarathi ? 'प्लॅन नाही' : 'No plan')}</div>
                         {sub?.endDate && (
                           <div className="text-[10px] text-stone-500">
                             {isMarathi ? 'वैध:' : 'Exp:'} {formatDateIST(sub.endDate, isMarathi)}
@@ -612,7 +651,7 @@ export const CustomersPage = () => {
                         <td className="py-3.5 px-4">
                           {sub ? (
                             <div>
-                              <div className="font-bold">{sub.plan?.name}</div>
+                              <div className="font-bold">{getLocalizedPlanName(sub.plan?.name, isMarathi)}</div>
                               <div className="text-[10px] text-stone-400">
                                 {isMarathi ? 'वैध:' : 'Ends:'} {formatDateIST(sub.endDate, isMarathi)}
                               </div>

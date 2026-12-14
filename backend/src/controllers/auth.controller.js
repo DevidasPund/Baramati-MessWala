@@ -6,11 +6,12 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { emailService } from '../integrations/emailService.js';
-import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
+import { validatePasswordPolicy, ensureBcryptHash } from '../utils/passwordPolicy.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 import { normalizeIndianMobileStrict } from '../utils/phoneSanitizer.js';
 
 export const login = async (req, res, next) => {
+  const loginStartMs = performance.now();
   try {
     const identifier = String(req.body?.emailOrPhone || req.body?.email || req.body?.phone || req.body?.mobileNumber || req.body?.username || '').trim();
     const { password } = req.body || {};
@@ -109,7 +110,6 @@ export const login = async (req, res, next) => {
               { phone: `+91${normalizedPhone}` },
               { phone: `91${normalizedPhone}` },
               { phone: `0${normalizedPhone}` },
-              { phone: { endsWith: normalizedPhone } },
             ],
           },
           include: {
@@ -130,7 +130,6 @@ export const login = async (req, res, next) => {
               { phone: `+91${normalizedPhone}` },
               { phone: `91${normalizedPhone}` },
               { phone: `0${normalizedPhone}` },
-              { phone: { endsWith: normalizedPhone } },
             ],
           },
           include: {
@@ -272,21 +271,18 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // Update last login
+    // Update last login and verify password-change requirement without a redundant second bcrypt hash pass
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLogin: new Date() },
     });
 
-    // Calculate mustChangePassword for CUSTOMER accounts
-    let mustChangePassword = false;
-    if (user.role === 'CUSTOMER' && user.customer && user.passwordHash) {
-      const cleanPhoneDigits = (user.customer.phone || '').replace(/[^0-9]/g, '').slice(-10);
-      mustChangePassword = Boolean(
-        user.customer.mustChangePassword ||
-        (cleanPhoneDigits && (await bcrypt.compare(cleanPhoneDigits, user.passwordHash)))
-      );
-    }
+    const cleanPhoneDigits = (user.customer?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const mustChangePassword = Boolean(
+      user.mustChangePassword ||
+      user.customer?.mustChangePassword ||
+      (user.role === 'CUSTOMER' && cleanPhoneDigits && password.trim() === cleanPhoneDigits)
+    );
 
     const token = generateToken({
       userId: user.id,
@@ -295,6 +291,11 @@ export const login = async (req, res, next) => {
     });
 
     await logAudit(user.id, 'USER_LOGIN', 'User', user.id, { role: user.role }, req);
+
+    if (process.env.NODE_ENV !== 'test') {
+      const durationMs = Math.round(performance.now() - loginStartMs);
+      console.info(`[Auth] Login completed role=${user.role} durationMs=${durationMs}`);
+    }
 
     return successResponse(res, 'Login successful', {
       token,
@@ -438,11 +439,11 @@ export const registerCustomer = async (req, res, next) => {
       if (!policyResult.isValid) {
         return errorResponse(res, policyResult.message, 400);
       }
-      passwordHash = await bcrypt.hash(password.trim(), 10);
+      passwordHash = await ensureBcryptHash(password.trim(), 10);
       mustChangePassword = false;
     } else {
-      // Default initial password is the 10-digit mobile number
-      passwordHash = await bcrypt.hash(cleanPhone, 10);
+      // Default initial password fallback for legacy internal registration
+      passwordHash = await ensureBcryptHash(cleanPhone, 10);
       mustChangePassword = true;
     }
 
@@ -479,6 +480,7 @@ export const registerCustomer = async (req, res, next) => {
             passwordHash,
             role: 'CUSTOMER',
             isActive: true,
+            mustChangePassword,
           },
         });
 
@@ -606,13 +608,10 @@ export const getMe = async (req, res, next) => {
       return errorResponse(res, 'User not found', 404);
     }
 
-    let mustChangePassword = false;
-    if (user.role === 'CUSTOMER' && user.customer && user.passwordHash) {
+    let mustChangePassword = Boolean(user.mustChangePassword || user.customer?.mustChangePassword);
+    if (!mustChangePassword && user.role === 'CUSTOMER' && user.customer && user.passwordHash) {
       const cleanPhoneDigits = (user.customer.phone || '').replace(/[^0-9]/g, '').slice(-10);
-      mustChangePassword = Boolean(
-        user.customer.mustChangePassword ||
-        (cleanPhoneDigits && (await bcrypt.compare(cleanPhoneDigits, user.passwordHash)))
-      );
+      mustChangePassword = Boolean(cleanPhoneDigits && (await bcrypt.compare(cleanPhoneDigits, user.passwordHash)));
     }
 
     const sanitizedUser = {
@@ -663,20 +662,24 @@ export const changePassword = async (req, res, next) => {
       return errorResponse(res, 'सध्याचा पासवर्ड चुकीचा आहे.', 400);
     }
 
-    // Prevent using mobile number as the new password for customers
-    if (user.role === 'CUSTOMER' && user.customer?.phone) {
-      const tenDigitPhone = user.customer.phone.replace(/[^0-9]/g, '').slice(-10);
-      if (newPassword === tenDigitPhone || newPassword === user.customer.phone) {
-        return errorResponse(res, 'सुरक्षिततेसाठी नवीन पासवर्ड तुमचा मोबाइल नंबर असू शकत नाही. कृपया वेगळा पासवर्ड ठेवा.', 400);
-      }
+    // Prevent using mobile number or trivial pattern as the new password
+    const policyCheck = validatePasswordPolicy(newPassword, {
+      phone: user.customer?.phone,
+      email: user.email,
+    });
+    if (!policyCheck.isValid) {
+      return errorResponse(res, policyCheck.message, 400);
     }
 
-    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+    const newPasswordHash = await ensureBcryptHash(newPassword.trim(), 10);
 
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+        },
       });
 
       if (user.role === 'CUSTOMER' && user.customer) {
@@ -977,13 +980,16 @@ export const resetPassword = async (req, res, next) => {
       return errorResponse(res, policyCheck.message, 400);
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const passwordHash = await ensureBcryptHash(newPassword.trim(), 10);
 
     await prisma.$transaction(async (tx) => {
-      // 1. Update user password
+      // 1. Update user password and clear mandatory change flag
       await tx.user.update({
         where: { id: resetRecord.userId },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+        },
       });
 
       // 2. Mark this token as consumed (single-use enforcement)

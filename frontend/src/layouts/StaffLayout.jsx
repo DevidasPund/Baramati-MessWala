@@ -135,7 +135,7 @@ export const StaffLayout = () => {
                 <span className="absolute top-0 w-7 h-0.5 rounded-b-full bg-[#205D48]" />
               )}
               <Icon className="w-5 h-5" />
-              <span className="text-[11px] mt-0.5 whitespace-nowrap truncate max-w-full">{item.name}</span>
+              <span className="text-xs mt-0.5 whitespace-nowrap truncate max-w-full">{item.name}</span>
             </Link>
           );
         })}

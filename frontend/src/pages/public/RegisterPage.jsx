@@ -26,6 +26,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
+import { validateUtrFrontend } from '../../utils/utrValidator';
 
 export const RegisterPage = () => {
   const [searchParams] = useSearchParams();
@@ -234,6 +235,13 @@ export const RegisterPage = () => {
           : 'Please enter your UPI Reference (UTR) or attach a screenshot.'
       );
       return;
+    }
+    if (utrRef.trim()) {
+      const utrCheck = validateUtrFrontend(utrRef, isMarathi, { required: false });
+      if (!utrCheck.valid) {
+        toast.error(utrCheck.message);
+        return;
+      }
     }
     setSubmittingUtr(true);
     setTimeout(() => {

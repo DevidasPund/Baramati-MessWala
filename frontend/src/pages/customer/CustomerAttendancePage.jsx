@@ -3,10 +3,13 @@ import { CalendarCheck, Coffee, Utensils, Moon, CheckCircle2, Clock, Filter, Ale
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export const CustomerAttendancePage = () => {
   const { user } = useAuth();
+  const { isMarathi } = useLanguage();
   const customer = user?.customer;
 
   const [records, setRecords] = useState([]);
@@ -116,11 +119,26 @@ export const CustomerAttendancePage = () => {
                 <div key={r.id} className="pt-2.5 first:pt-0 flex items-center justify-between gap-2 text-xs">
                   <div className="space-y-0.5">
                     <div className="font-bold text-slate-900">
-                      {new Date(r.date).toLocaleDateString('mr-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {formatDateDDMMYYYY(r.date)}
                     </div>
                     <div className="text-[11px] text-slate-500 font-mono">
-                      {new Date(r.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit' })} •{' '}
-                      {r.method === 'CUSTOMER_SCANS_MESS' ? 'काउंटर QR' : r.method === 'STAFF_SCANS_CUSTOMER' ? 'स्टाफ स्कॅन' : 'मॅन्युअल'}
+                      {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      •{' '}
+                      {r.method === 'CUSTOMER_SCANS_MESS'
+                        ? isMarathi
+                          ? 'काउंटर QR'
+                          : 'Counter QR'
+                        : r.method === 'STAFF_SCANS_CUSTOMER'
+                        ? isMarathi
+                          ? 'स्टाफ स्कॅन'
+                          : 'Staff Scan'
+                        : isMarathi
+                        ? 'मॅन्युअल'
+                        : 'Manual'}
                     </div>
                   </div>
                   <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
@@ -151,11 +169,7 @@ export const CustomerAttendancePage = () => {
                 {filteredRecords.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-5 font-bold text-slate-900">
-                      {new Date(r.date).toLocaleDateString('mr-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                      {formatDateDDMMYYYY(r.date)}
                     </td>
                     <td className="py-3.5 px-5">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${

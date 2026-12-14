@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/date';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -39,29 +40,12 @@ import {
 
 export const formatCurrencyIN = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
-export const formatDateIST = (dateInput, isMarathi) => {
-  if (!dateInput) return '-';
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString(isMarathi ? 'mr-IN' : 'en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+export const formatDateIST = (dateInput) => {
+  return formatDateDDMMYYYY(dateInput, '-');
 };
 
-export const formatTimeIST = (dateInput, isMarathi) => {
-  if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(isMarathi ? 'mr-IN' : 'en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+export const formatTimeIST = (dateInput) => {
+  return formatDateTimeDDMMYYYY(dateInput, '');
 };
 
 export const getStatusBadgeStyle = (status) => {
@@ -95,8 +79,26 @@ export const getStatusLabel = (status, isMarathi) => {
     INACTIVE: isMarathi ? 'निष्क्रिय' : 'Inactive',
     REJECTED: isMarathi ? 'नाकारले' : 'Rejected',
     VERIFIED: isMarathi ? 'प्रमाणित' : 'Verified',
+    SUSPENDED: isMarathi ? 'स्थगित' : 'Suspended',
+    CANCELLED: isMarathi ? 'रद्द' : 'Cancelled',
   };
   return map[status] || status;
+};
+
+export const getLocalizedPlanName = (planName, isMarathi) => {
+  if (!planName) return isMarathi ? 'मेस प्लॅन' : 'Mess Plan';
+  const raw = String(planName).trim();
+  const normalized = raw.toLowerCase();
+  if (normalized === '1 time meal plan') {
+    return isMarathi ? '१ वेळचा जेवण प्लॅन' : '1 Time Meal Plan';
+  }
+  if (normalized === '2 time meal plan') {
+    return isMarathi ? '२ वेळचा जेवण प्लॅन' : '2 Time Meal Plan';
+  }
+  if (normalized === 'weekly trial pack') {
+    return isMarathi ? 'साप्ताहिक ट्रायल पॅक' : 'Weekly Trial Pack';
+  }
+  return raw;
 };
 
 /**
