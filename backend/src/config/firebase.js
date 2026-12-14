@@ -1,4 +1,7 @@
 import admin from 'firebase-admin';
+import { getApps, initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -18,22 +21,22 @@ try {
     console.log('[Firebase Admin] Initializing via FIREBASE_SERVICE_ACCOUNT_KEY environment variable.');
     const rawKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY.trim();
     if (rawKey.startsWith('{')) {
-      credential = admin.credential.cert(JSON.parse(rawKey));
+      credential = cert(JSON.parse(rawKey));
     } else {
       const decoded = Buffer.from(rawKey, 'base64').toString('utf8');
-      credential = admin.credential.cert(JSON.parse(decoded));
+      credential = cert(JSON.parse(decoded));
     }
   } else if (fs.existsSync(serviceAccountPath)) {
     console.log('[Firebase Admin] Found local firebase-service-account.json file.');
     const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
-    credential = admin.credential.cert(serviceAccount);
+    credential = cert(serviceAccount);
   } else if (
     process.env.FIREBASE_PROJECT_ID &&
     process.env.FIREBASE_CLIENT_EMAIL &&
     process.env.FIREBASE_PRIVATE_KEY
   ) {
     console.log('[Firebase Admin] Using environment variables for Firebase Admin credentials.');
-    credential = admin.credential.cert({
+    credential = cert({
       projectId: process.env.FIREBASE_PROJECT_ID,
       clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
       privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
@@ -49,19 +52,31 @@ try {
       appConfig.databaseURL = process.env.FIREBASE_DATABASE_URL;
     }
 
-    if (!admin.apps.length) {
-      admin.initializeApp(appConfig);
+    if (!getApps().length) {
+      initializeApp(appConfig);
     }
 
-    firestoreDb = admin.firestore();
-    firebaseStorage = admin.storage();
+    firestoreDb = getFirestore();
+    firebaseStorage = getStorage();
     isFirebaseInitialized = true;
-    console.log('âœ” [Firebase Admin] Firebase Admin SDK successfully connected & initialized!');
+    console.log('✔ [Firebase Admin] Firebase Admin SDK successfully connected & initialized!');
+  } else if (
+    process.env.NODE_ENV !== 'production' &&
+    (process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST)
+  ) {
+    const emulatorProjectId = process.env.FIREBASE_PROJECT_ID || 'messmate-local';
+    if (!getApps().length) {
+      initializeApp({ projectId: emulatorProjectId });
+    }
+    firestoreDb = getFirestore();
+    firebaseStorage = getStorage();
+    isFirebaseInitialized = true;
+    console.log(`ℹ [Firebase Admin] Initialized against local emulator for project ${emulatorProjectId}.`);
   } else {
-    console.log('â„¹ [Firebase Admin] Firebase credentials not provided yet in environment or serviceAccount file.');
+    console.log('ℹ [Firebase Admin] Firebase credentials not provided yet in environment or serviceAccount file.');
   }
 } catch (error) {
-  console.warn('âš  [Firebase Admin] Initialization warning:', error.message);
+  console.warn('⚠ [Firebase Admin] Initialization warning:', error.message);
 }
 
 export { admin, firestoreDb, firebaseStorage, isFirebaseInitialized };

@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { firestoreDb, isFirebaseInitialized } from '../config/firebase.js';
 
 /**
@@ -83,6 +84,27 @@ export const recordAttendanceAtomic = async ({ id, customerId, date, mealType, m
       createdAt: nowIso,
     };
     tx.set(attRef, record);
+    tx.set(
+      db.collection('dashboardSummaries').doc('admin'),
+      {
+        id: 'admin',
+        totalAttendanceCount: FieldValue.increment(1),
+        lastAttendanceDate: dateYmd,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+    tx.set(
+      db.collection('dashboardSummaries').doc(`customer_${customerId}`),
+      {
+        id: `customer_${customerId}`,
+        customerId,
+        totalAttendanceCount: FieldValue.increment(1),
+        lastAttendanceDate: dateYmd,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
     return record;
   });
 };
@@ -155,6 +177,23 @@ export const verifyPaymentAtomic = async ({ paymentId, targetStatus, verifiedByU
       }
     }
 
+    const adminDelta = {
+      id: 'admin',
+      pendingPayments: FieldValue.increment(-1),
+      updatedAt: nowIso,
+    };
+    const custDelta = {
+      id: `customer_${payment.customerId}`,
+      customerId: payment.customerId,
+      pendingPaymentsCount: FieldValue.increment(-1),
+      updatedAt: nowIso,
+    };
+    if (targetStatus === 'VERIFIED') {
+      adminDelta.verifiedPaymentsAmount = FieldValue.increment(roundMoney(payment.amount));
+    }
+    tx.set(db.collection('dashboardSummaries').doc('admin'), adminDelta, { merge: true });
+    tx.set(db.collection('dashboardSummaries').doc(`customer_${payment.customerId}`), custDelta, { merge: true });
+
     return {
       alreadyProcessed: false,
       payment: { id: paySnap.id, ...payment, status: targetStatus, verifiedAt: nowIso },
@@ -186,6 +225,25 @@ export const activateSubscriptionAtomic = async ({ subscriptionId, customerId, p
       updatedAt: nowIso,
     };
     tx.set(subRef, doc, { merge: true });
+    tx.set(
+      db.collection('dashboardSummaries').doc('admin'),
+      {
+        id: 'admin',
+        activeSubscriptions: FieldValue.increment(1),
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+    tx.set(
+      db.collection('dashboardSummaries').doc(`customer_${customerId}`),
+      {
+        id: `customer_${customerId}`,
+        customerId,
+        activeSubscriptionCount: FieldValue.increment(1),
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
     return doc;
   });
 };
@@ -204,4 +262,98 @@ export const writeAuditLog = async ({ id, userId, action, entityType, entityId, 
   };
   await ref.set(payload, { merge: true });
   return payload;
+};
+
+/**
+ * O(1) Dashboard Summary reader (`dashboardSummaries/admin` or `dashboardSummaries/customer_{id}`).
+ */
+export const getDashboardSummary = async (summaryId) => {
+  const db = requireDb();
+  const snap = await db.collection('dashboardSummaries').doc(String(summaryId)).get();
+  return snap.exists ? { id: snap.id, ...snap.data() } : null;
+};
+
+/**
+ * Reconciles `dashboardSummaries/admin` against authoritative Firestore collections
+ * to eliminate any counter drift.
+ */
+export const reconcileAdminDashboardSummary = async () => {
+  const db = requireDb();
+  const todayYmd = toDateYmdIST();
+  const [custSnap, subSnap, paySnap, attTodaySnap, attAllSnap] = await Promise.all([
+    db.collection('customers').get(),
+    db.collection('subscriptions').get(),
+    db.collection('payments').where('status', '==', 'PENDING').get(),
+    db.collection('attendance').where('date', '==', todayYmd).get(),
+    db.collection('attendance').count().get(),
+  ]);
+
+  let activeCustomers = 0;
+  let pendingCustomers = 0;
+  custSnap.forEach((d) => {
+    const status = d.data().status;
+    if (status === 'ACTIVE') activeCustomers += 1;
+    else if (status === 'PENDING') pendingCustomers += 1;
+  });
+
+  let activeSubscriptions = 0;
+  let pendingSubscriptions = 0;
+  subSnap.forEach((d) => {
+    const status = d.data().status;
+    if (status === 'ACTIVE') activeSubscriptions += 1;
+    else if (status === 'PENDING') pendingSubscriptions += 1;
+  });
+
+  const nowIso = new Date().toISOString();
+  const summary = {
+    id: 'admin',
+    totalCustomers: custSnap.size,
+    activeCustomers,
+    pendingCustomers,
+    activeSubscriptions,
+    pendingSubscriptions,
+    pendingPayments: paySnap.size,
+    todayAttendanceCount: attTodaySnap.size,
+    totalAttendanceCount: attAllSnap.data().count,
+    lastAttendanceDate: todayYmd,
+    reconciledAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  await db.collection('dashboardSummaries').doc('admin').set(summary, { merge: true });
+  return summary;
+};
+
+/**
+ * Reconciles `dashboardSummaries/customer_{customerId}` against authoritative collections.
+ */
+export const reconcileCustomerDashboardSummary = async (customerId) => {
+  const db = requireDb();
+  const todayYmd = toDateYmdIST();
+  const [subSnap, paySnap, attSnap] = await Promise.all([
+    db.collection('subscriptions').where('customerId', '==', customerId).where('status', '==', 'ACTIVE').get(),
+    db.collection('payments').where('customerId', '==', customerId).where('status', '==', 'PENDING').get(),
+    db.collection('attendance').where('customerId', '==', customerId).get(),
+  ]);
+
+  let todayAttendanceCount = 0;
+  attSnap.forEach((d) => {
+    if (d.data().date === todayYmd) todayAttendanceCount += 1;
+  });
+
+  const nowIso = new Date().toISOString();
+  const summary = {
+    id: `customer_${customerId}`,
+    customerId,
+    activeSubscriptionCount: subSnap.size,
+    pendingPaymentsCount: paySnap.size,
+    totalAttendanceCount: attSnap.size,
+    todayAttendanceCount,
+    lastAttendanceDate: todayYmd,
+    reconciledAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  await db.collection('dashboardSummaries').doc(`customer_${customerId}`).set(summary, { merge: true });
+  return summary;
 };
