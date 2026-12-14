@@ -40,37 +40,44 @@ app.use(helmet({
   contentSecurityPolicy: false, // Allows flexible SPA integration
 }));
 
-// CORS Configuration Allowlist (Explicit origins only; no wildcard *.vercel.app)
+// CORS Configuration Allowlist (Explicit confirmed origins only; no wildcard *)
 const parseOriginList = (raw = '') =>
   raw
     .split(',')
     .map((url) => url.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
-const isProduction = process.env.NODE_ENV === 'production';
-const devLocalOrigins = isProduction
-  ? []
-  : [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:5000',
-      'http://127.0.0.1:5000',
-    ];
+const CONFIRMED_PRODUCTION_ORIGINS = [
+  'https://baramati-messwala-1.onrender.com',
+];
 
-export const getAllowedOrigins = () =>
-  Array.from(
+export const getAllowedOrigins = () => {
+  const devLocalOrigins =
+    process.env.NODE_ENV === 'production'
+      ? []
+      : [
+          'http://localhost:5173',
+          'http://127.0.0.1:5173',
+          'http://localhost:5000',
+          'http://127.0.0.1:5000',
+        ];
+
+  return Array.from(
     new Set([
       ...parseOriginList(process.env.FRONTEND_URL || ''),
       ...parseOriginList(process.env.CORS_ALLOWED_ORIGINS || ''),
-      'https://baramatimesswala.com',
-      'https://www.baramatimesswala.com',
+      ...CONFIRMED_PRODUCTION_ORIGINS,
       ...devLocalOrigins,
     ])
   );
+};
 
 export const isOriginAllowed = (origin) => {
   if (!origin) return true; // Non-browser / server-to-server / curl requests without Origin
   const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  if (!normalizedOrigin || normalizedOrigin === '*') {
+    return false;
+  }
   if (getAllowedOrigins().includes(normalizedOrigin)) {
     return true;
   }

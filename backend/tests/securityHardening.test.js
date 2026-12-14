@@ -229,10 +229,11 @@ test('Security Hardening: Storage auth, JWT header-only, CORS allowlist, and mag
     assert.equal(res2.status, 404);
   });
 
-  await t.test('11. CORS blocks arbitrary *.vercel.app origins and allows explicit production origin', () => {
+  await t.test('11. CORS blocks arbitrary *.vercel.app & unconfirmed domains and allows confirmed production origin', () => {
     assert.equal(isOriginAllowed('https://attacker-preview.vercel.app'), false);
-    assert.equal(isOriginAllowed('https://baramatimesswala.com'), true);
-    assert.equal(isOriginAllowed('https://www.baramatimesswala.com'), true);
+    assert.equal(isOriginAllowed('https://baramatimesswala.com'), false);
+    assert.equal(isOriginAllowed('https://www.baramatimesswala.com'), false);
+    assert.equal(isOriginAllowed('https://baramati-messwala-1.onrender.com'), true);
   });
 
   await t.test('12. Magic-byte validation accepts JPEG/PNG/WebP and rejects spoofed text/HTML', () => {

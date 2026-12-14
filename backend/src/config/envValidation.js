@@ -11,6 +11,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   FRONTEND_URL: z.string().optional(),
+  CORS_ALLOWED_ORIGINS: z.string().optional(),
   EMAIL_PROVIDER: z.enum(['resend', 'brevo']).default('resend'),
   EMAIL_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),

@@ -32,7 +32,7 @@ this.isEnabled =
         return `⚠️ *Subscription Expiry Reminder* - ${messName}\n\nDear ${data.customerName}, your subscription (*${data.planName}*) will expire on *${data.endDate}* (${data.daysLeft} days remaining).\n\nPlease renew in advance through the customer portal to enjoy uninterrupted delicious meals.`;
 
       case 'RENEWAL_REMINDER': {
-        const frontendUrl = (process.env.FRONTEND_URL || 'https://baramatimesswala.com').split(',')[0].trim().replace(/\/+$/, '');
+        const frontendUrl = (process.env.FRONTEND_URL || 'https://baramati-messwala-1.onrender.com').split(',')[0].trim().replace(/\/+$/, '');
         return `🔄 *Subscription Renewal Notice* - ${messName}\n\nHi ${data.customerName}, your mess subscription expires tomorrow! Renew today to keep enjoying fresh home-style meals.\nLogin: ${frontendUrl}/login`;
       }
 

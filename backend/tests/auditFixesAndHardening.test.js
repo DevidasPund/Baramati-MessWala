@@ -6,7 +6,7 @@ import { validateTransactionRef } from '../src/utils/utrValidator.js';
 import { buildMonthCalendarDays, getDaysInMonthUTC } from '../src/utils/attendanceCalendar.js';
 import { extractCustomerNumber, generateNextPaymentNumber } from '../src/utils/paymentIdGenerator.js';
 import { buildCleanupSqlPreview, findFakeDataCandidates } from '../scripts/cleanupFakeData.js';
-import app from '../src/app.js';
+import app, { isOriginAllowed, getAllowedOrigins } from '../src/app.js';
 import prisma from '../src/config/db.js';
 
 describe('1. Password Hygiene & Bcrypt Integrity', () => {
@@ -417,6 +417,75 @@ describe('7. Server-Side mustChangePassword API Bypass Enforcement (Customer, St
         await prisma.customer.deleteMany({ where: { userId: { in: createdUserIds } } });
         await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
       }
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+describe('8. CORS Configuration & Production Origin Locking', () => {
+  test('Allows confirmed production origin & parses env lists cleanly while blocking localhost in production and wildcards', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevFrontend = process.env.FRONTEND_URL;
+    const prevExtra = process.env.CORS_ALLOWED_ORIGINS;
+    const prevPreviews = process.env.ALLOW_VERCEL_PREVIEWS;
+
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.FRONTEND_URL = 'https://baramati-messwala-1.onrender.com/';
+      process.env.CORS_ALLOWED_ORIGINS = 'https://baramati-messwala-1.onrender.com';
+      process.env.ALLOW_VERCEL_PREVIEWS = 'false';
+
+      const allowed = getAllowedOrigins();
+      assert.strictEqual(allowed.includes('https://baramati-messwala-1.onrender.com'), true);
+      assert.strictEqual(allowed.includes('http://localhost:5173'), false, 'Localhost must be excluded in production');
+      assert.strictEqual(isOriginAllowed('https://baramati-messwala-1.onrender.com'), true);
+      assert.strictEqual(isOriginAllowed('http://localhost:5173'), false);
+      assert.strictEqual(isOriginAllowed('*'), false);
+      assert.strictEqual(isOriginAllowed('https://random-preview.vercel.app'), false);
+      assert.strictEqual(isOriginAllowed('https://baramatimesswala.com'), false);
+
+      // Development preserves http://localhost:5173
+      process.env.NODE_ENV = 'development';
+      assert.strictEqual(isOriginAllowed('http://localhost:5173'), true);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      if (prevFrontend === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = prevFrontend;
+      if (prevExtra === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+      else process.env.CORS_ALLOWED_ORIGINS = prevExtra;
+      if (prevPreviews === undefined) delete process.env.ALLOW_VERCEL_PREVIEWS;
+      else process.env.ALLOW_VERCEL_PREVIEWS = prevPreviews;
+    }
+
+    // HTTP preflight & response header verification
+    let server;
+    await new Promise((resolve) => {
+      server = app.listen(0, '127.0.0.1', resolve);
+    });
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const okPreflight = await fetch(`${baseUrl}/api/subscriptions/plans`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://baramati-messwala-1.onrender.com',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'Authorization, Content-Type, Idempotency-Key',
+        },
+      });
+      assert.strictEqual(okPreflight.status, 204);
+      assert.strictEqual(
+        okPreflight.headers.get('access-control-allow-origin'),
+        'https://baramati-messwala-1.onrender.com'
+      );
+      assert.strictEqual(okPreflight.headers.get('access-control-allow-credentials'), 'true');
+
+      const blockedRes = await fetch(`${baseUrl}/api/subscriptions/plans`, {
+        method: 'GET',
+        headers: { Origin: 'https://unconfirmed-site.vercel.app' },
+      });
+      assert.strictEqual(blockedRes.status, 403);
+      assert.strictEqual(blockedRes.headers.get('access-control-allow-origin'), null);
+    } finally {
       await new Promise((resolve) => server.close(resolve));
     }
   });
