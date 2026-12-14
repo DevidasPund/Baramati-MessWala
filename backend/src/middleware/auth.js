@@ -65,6 +65,26 @@ export const authenticate = async (req, res, next) => {
       return errorResponse(res, 'User account is inactive or not found.', 401);
     }
 
+    const requiresPasswordChange = Boolean(
+      user.mustChangePassword || user.customer?.mustChangePassword
+    );
+    const normalizedPath = `${req.baseUrl || ''}${req.path || ''}`.replace(/\/+$/, '') || '/';
+    const method = (req.method || 'GET').toUpperCase();
+    const isPasswordChangeExempt =
+      (method === 'GET' && normalizedPath === '/api/auth/me') ||
+      (method === 'POST' && normalizedPath === '/api/auth/change-password') ||
+      (method === 'POST' && normalizedPath === '/api/auth/logout');
+
+    if (requiresPasswordChange && !isPasswordChangeExempt) {
+      return res.status(403).json({
+        success: false,
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        mustChangePassword: true,
+        message:
+          'सुरक्षिततेसाठी पुढे जाण्यापूर्वी कृपया आपला पासवर्ड बदला. (Password change required before accessing this resource.)',
+      });
+    }
+
     req.user = user;
     next();
   } catch (error) {

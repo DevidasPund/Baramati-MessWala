@@ -7,6 +7,7 @@ import { buildMonthCalendarDays, getDaysInMonthUTC } from '../src/utils/attendan
 import { extractCustomerNumber, generateNextPaymentNumber } from '../src/utils/paymentIdGenerator.js';
 import { buildCleanupSqlPreview, findFakeDataCandidates } from '../scripts/cleanupFakeData.js';
 import app from '../src/app.js';
+import prisma from '../src/config/db.js';
 
 describe('1. Password Hygiene & Bcrypt Integrity', () => {
   test('ensureBcryptHash hashes plaintext once and never double-hashes existing bcrypt hashes', async () => {
@@ -201,6 +202,221 @@ describe('6. Login Brute-Force Rate Limiting (HTTP 429)', () => {
       assert.strictEqual(statuses.slice(0, 5).every((s) => s === 401), true, `First 5 should be 401, got ${statuses}`);
       assert.strictEqual(statuses[5], 429, `6th attempt must trigger 429 rate limit, got ${statuses[5]}`);
     } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+describe('7. Server-Side mustChangePassword API Bypass Enforcement (Customer, Staff, Admin)', () => {
+  test('Blocks protected API routes with 403 PASSWORD_CHANGE_REQUIRED while allowing /auth/me & /auth/change-password', async () => {
+    const suffix = Date.now();
+    const custPhone = `9655${String(suffix).slice(-6)}`;
+    const staffPhone = `9644${String(suffix).slice(-6)}`;
+    const adminEmail = `enf_admin_${suffix}@test.local`;
+    const cleanAdminEmail = `enf_clean_admin_${suffix}@test.local`;
+    const tempHash = await ensureBcryptHash('TempPass@123', 10);
+
+    const createdUserIds = [];
+
+    let server;
+    await new Promise((resolve) => {
+      server = app.listen(0, '127.0.0.1', resolve);
+    });
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    const apiReq = async (path, { method = 'GET', token = null, body = null } = {}) => {
+      const headers = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (body !== null) headers['Content-Type'] = 'application/json';
+      const res = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers,
+        body: body !== null ? JSON.stringify(body) : undefined,
+      });
+      const json = await res.json();
+      return { status: res.status, json };
+    };
+
+    try {
+      // Seed Customer (customer-level + user-level flag), Staff (user-level flag), Flagged Admin, Clean Admin
+      const custUser = await prisma.user.create({
+        data: {
+          email: `enf_cust_${suffix}@test.local`,
+          passwordHash: tempHash,
+          role: 'CUSTOMER',
+          isActive: true,
+          mustChangePassword: false, // deliberately only set on customer to verify both flags work
+          customer: {
+            create: {
+              customerCode: `BMW-ENF-${String(suffix).slice(-4)}`,
+              name: 'Enf Test Student',
+              phone: custPhone,
+              qrToken: `bmw_qr_enf_${suffix}`,
+              status: 'ACTIVE',
+              mustChangePassword: true,
+            },
+          },
+        },
+      });
+      createdUserIds.push(custUser.id);
+
+      const staffUser = await prisma.user.create({
+        data: {
+          email: `enf_staff_${suffix}@test.local`,
+          passwordHash: tempHash,
+          role: 'STAFF',
+          isActive: true,
+          mustChangePassword: true,
+          staff: {
+            create: {
+              staffCode: `STF-ENF-${String(suffix).slice(-4)}`,
+              name: 'Enf Staff',
+              phone: staffPhone,
+              email: `enf_staff_${suffix}@test.local`,
+              role: 'STAFF',
+              isActive: true,
+            },
+          },
+        },
+      });
+      createdUserIds.push(staffUser.id);
+
+      const flaggedAdmin = await prisma.user.create({
+        data: {
+          email: adminEmail,
+          passwordHash: tempHash,
+          role: 'ADMIN',
+          isActive: true,
+          mustChangePassword: true,
+        },
+      });
+      createdUserIds.push(flaggedAdmin.id);
+
+      const cleanAdmin = await prisma.user.create({
+        data: {
+          email: cleanAdminEmail,
+          passwordHash: tempHash,
+          role: 'ADMIN',
+          isActive: true,
+          mustChangePassword: false,
+        },
+      });
+      createdUserIds.push(cleanAdmin.id);
+
+      // 1. Unauthenticated /auth/change-password must still fail with 401
+      const unauthChange = await apiReq('/api/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword: 'TempPass@123', newPassword: 'NewStrong@999', confirmPassword: 'NewStrong@999' },
+      });
+      assert.strictEqual(unauthChange.status, 401);
+
+      // 2. Customer flow
+      const custLogin = await apiReq('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: custPhone, password: 'TempPass@123', loginMode: 'CUSTOMER' },
+      });
+      assert.strictEqual(custLogin.status, 200);
+      assert.strictEqual(custLogin.json.data.mustChangePassword, true);
+      const custToken = custLogin.json.data.token;
+
+      const custMe = await apiReq('/api/auth/me', { token: custToken });
+      assert.strictEqual(custMe.status, 200);
+      assert.strictEqual(custMe.json.data.user.mustChangePassword, true);
+
+      // Direct API bypass attempts must fail with 403 PASSWORD_CHANGE_REQUIRED
+      const blockedDash = await apiReq('/api/customer/dashboard', { token: custToken });
+      assert.strictEqual(blockedDash.status, 403);
+      assert.strictEqual(blockedDash.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      const blockedProfileUpdate = await apiReq('/api/auth/update-profile', {
+        method: 'PUT',
+        token: custToken,
+        body: { name: 'Bypass' },
+      });
+      assert.strictEqual(blockedProfileUpdate.status, 403);
+      assert.strictEqual(blockedProfileUpdate.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      const blockedStorage = await apiReq('/api/storage/secure-url?bucket=payment-screenshots&path=test.png', {
+        token: custToken,
+      });
+      assert.strictEqual(blockedStorage.status, 403);
+      assert.strictEqual(blockedStorage.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      // Change password clears flags & unlocks protected endpoints
+      const custChanged = await apiReq('/api/auth/change-password', {
+        method: 'POST',
+        token: custToken,
+        body: { currentPassword: 'TempPass@123', newPassword: 'NewStrong@999', confirmPassword: 'NewStrong@999' },
+      });
+      assert.strictEqual(custChanged.status, 200);
+      assert.strictEqual(custChanged.json.data.mustChangePassword, false);
+
+      const unblockedDash = await apiReq('/api/customer/dashboard', { token: custChanged.json.data.token });
+      assert.strictEqual(unblockedDash.status, 200);
+
+      // 3. Staff flow
+      const staffLogin = await apiReq('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: staffPhone, password: 'TempPass@123', loginMode: 'ADMIN' },
+      });
+      assert.strictEqual(staffLogin.status, 200);
+      assert.strictEqual(staffLogin.json.data.mustChangePassword, true);
+      const staffToken = staffLogin.json.data.token;
+
+      const blockedStaffDash = await apiReq('/api/staff/dashboard', { token: staffToken });
+      assert.strictEqual(blockedStaffDash.status, 403);
+      assert.strictEqual(blockedStaffDash.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      const staffChanged = await apiReq('/api/auth/change-password', {
+        method: 'POST',
+        token: staffToken,
+        body: { currentPassword: 'TempPass@123', newPassword: 'StaffPass@777', confirmPassword: 'StaffPass@777' },
+      });
+      assert.strictEqual(staffChanged.status, 200);
+      assert.strictEqual(staffChanged.json.data.user.staff?.staffCode, `STF-ENF-${String(suffix).slice(-4)}`);
+
+      const unblockedStaffDash = await apiReq('/api/staff/dashboard', { token: staffChanged.json.data.token });
+      assert.strictEqual(unblockedStaffDash.status, 200);
+
+      // 4. Flagged Admin vs Clean Admin
+      const adminLogin = await apiReq('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: adminEmail, password: 'TempPass@123', loginMode: 'ADMIN' },
+      });
+      assert.strictEqual(adminLogin.status, 200);
+      assert.strictEqual(adminLogin.json.data.mustChangePassword, true);
+
+      const blockedAdminStats = await apiReq('/api/admin/dashboard-stats', { token: adminLogin.json.data.token });
+      assert.strictEqual(blockedAdminStats.status, 403);
+      assert.strictEqual(blockedAdminStats.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      const adminChanged = await apiReq('/api/auth/change-password', {
+        method: 'POST',
+        token: adminLogin.json.data.token,
+        body: { currentPassword: 'TempPass@123', newPassword: 'AdminPass@888', confirmPassword: 'AdminPass@888' },
+      });
+      assert.strictEqual(adminChanged.status, 200);
+
+      const unblockedAdminStats = await apiReq('/api/admin/dashboard-stats', { token: adminChanged.json.data.token });
+      assert.strictEqual(unblockedAdminStats.status, 200);
+
+      // Clean Admin (existing mustChangePassword=false) logs in & accesses stats directly
+      const cleanLogin = await apiReq('/api/auth/login', {
+        method: 'POST',
+        body: { emailOrPhone: cleanAdminEmail, password: 'TempPass@123', loginMode: 'ADMIN' },
+      });
+      assert.strictEqual(cleanLogin.status, 200);
+      assert.strictEqual(cleanLogin.json.data.mustChangePassword, false);
+
+      const cleanStats = await apiReq('/api/admin/dashboard-stats', { token: cleanLogin.json.data.token });
+      assert.strictEqual(cleanStats.status, 200);
+    } finally {
+      if (createdUserIds.length > 0) {
+        await prisma.auditLog.deleteMany({ where: { userId: { in: createdUserIds } } });
+        await prisma.staff.deleteMany({ where: { userId: { in: createdUserIds } } });
+        await prisma.customer.deleteMany({ where: { userId: { in: createdUserIds } } });
+        await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+      }
       await new Promise((resolve) => server.close(resolve));
     }
   });

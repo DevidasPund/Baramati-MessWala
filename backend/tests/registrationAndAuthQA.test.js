@@ -834,8 +834,40 @@ describe(
     // ----------------------------------------------------------------------
 
     test(
-      'Test 15: Customer dashboard access with valid token',
+      'Test 15: Customer dashboard blocks initial password bypass (403) and succeeds after password change (200)',
       async () => {
+        const blockedRes = await apiCall('/api/customer/dashboard', {
+          method: 'GET',
+
+          headers: {
+            Authorization: `Bearer ${customerAuthToken}`,
+          },
+        });
+
+        assert.strictEqual(
+          blockedRes.status,
+          403,
+          JSON.stringify(blockedRes.data)
+        );
+        assert.strictEqual(blockedRes.data.code, 'PASSWORD_CHANGE_REQUIRED');
+
+        const changeRes = await apiCall('/api/auth/change-password', {
+          method: 'POST',
+
+          headers: {
+            Authorization: `Bearer ${customerAuthToken}`,
+          },
+
+          body: {
+            currentPassword: primaryTestPhone,
+            newPassword: 'StrongQa@2026',
+            confirmPassword: 'StrongQa@2026',
+          },
+        });
+
+        assert.strictEqual(changeRes.status, 200, JSON.stringify(changeRes.data));
+        customerAuthToken = changeRes.data.data.token;
+
         const res = await apiCall('/api/customer/dashboard', {
           method: 'GET',
 
@@ -961,7 +993,7 @@ describe(
 
             body: {
               emailOrPhone: phoneInput,
-              password: primaryTestPhone,
+              password: 'StrongQa@2026',
             },
           });
 

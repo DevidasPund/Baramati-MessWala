@@ -271,18 +271,22 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // Update last login and verify password-change requirement without a redundant second bcrypt hash pass
+    // Update last login and persist mustChangePassword if legacy phone PIN matched
+    const cleanPhoneDigits = (user.customer?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const isPhonePinMatch = Boolean(
+      user.role === 'CUSTOMER' && cleanPhoneDigits && password.trim() === cleanPhoneDigits
+    );
+    const mustChangePassword = Boolean(
+      user.mustChangePassword || user.customer?.mustChangePassword || isPhonePinMatch
+    );
+
     await prisma.user.update({
       where: { id: user.id },
-      data: { lastLogin: new Date() },
+      data: {
+        lastLogin: new Date(),
+        ...(isPhonePinMatch && !user.mustChangePassword ? { mustChangePassword: true } : {}),
+      },
     });
-
-    const cleanPhoneDigits = (user.customer?.phone || '').replace(/[^0-9]/g, '').slice(-10);
-    const mustChangePassword = Boolean(
-      user.mustChangePassword ||
-      user.customer?.mustChangePassword ||
-      (user.role === 'CUSTOMER' && cleanPhoneDigits && password.trim() === cleanPhoneDigits)
-    );
 
     const token = generateToken({
       userId: user.id,
@@ -649,7 +653,7 @@ export const changePassword = async (req, res, next) => {
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { customer: true },
+      include: { customer: true, staff: true },
     });
 
     if (!user) {
@@ -664,7 +668,7 @@ export const changePassword = async (req, res, next) => {
 
     // Prevent using mobile number or trivial pattern as the new password
     const policyCheck = validatePasswordPolicy(newPassword, {
-      phone: user.customer?.phone,
+      phone: user.customer?.phone || user.staff?.phone,
       email: user.email,
     });
     if (!policyCheck.isValid) {
@@ -711,6 +715,7 @@ export const changePassword = async (req, res, next) => {
           ...user.customer,
           mustChangePassword: false,
         } : null,
+        staff: user.staff || null,
       },
     });
   } catch (error) {

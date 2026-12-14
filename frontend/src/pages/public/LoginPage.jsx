@@ -128,8 +128,14 @@ export const LoginPage = () => {
             : `Welcome, ${welcomeName}!`
         );
 
-        // Role-based redirection: ADMIN/SUPER_ADMIN -> /admin/dashboard, STAFF -> /staff/dashboard, CUSTOMER -> /customer/dashboard
-        if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
+        // Role-based redirection (mandatory password change first if flagged)
+        if (
+          res.data.mustChangePassword ||
+          res.data.user?.mustChangePassword ||
+          res.data.user?.customer?.mustChangePassword
+        ) {
+          navigate('/change-password');
+        } else if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
           navigate('/admin/dashboard');
         } else if (res.data.user.role === 'STAFF') {
           navigate('/staff/dashboard');

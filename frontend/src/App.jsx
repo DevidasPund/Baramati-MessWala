@@ -155,6 +155,10 @@ function App() {
           <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicyPage /></PublicLayout>} />
           <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
           <Route path="/reset-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
+          <Route
+            path="/change-password"
+            element={<ProtectedRoute allowPasswordChangePage />}
+          />
 
           {/* Quick Entry (Accessible to SUPER_ADMIN, ADMIN, STAFF with role-appropriate shell) */}
           <Route

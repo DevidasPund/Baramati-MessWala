@@ -74,6 +74,23 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('messmate_user', JSON.stringify(userData));
   }, []);
 
+  useEffect(() => {
+    const handlePasswordChangeRequired = () => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const updated = {
+          ...prev,
+          mustChangePassword: true,
+          customer: prev.customer ? { ...prev.customer, mustChangePassword: true } : null,
+        };
+        localStorage.setItem('messmate_user', JSON.stringify(updated));
+        return updated;
+      });
+    };
+    window.addEventListener('messmate:password-change-required', handlePasswordChangeRequired);
+    return () => window.removeEventListener('messmate:password-change-required', handlePasswordChangeRequired);
+  }, []);
+
   const updateUser = (updatedData) => {
     setUser(prev => {
       const merged = { ...prev, ...updatedData };
