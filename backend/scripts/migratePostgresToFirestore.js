@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { PrismaClient } from '@prisma/client';
@@ -41,7 +41,43 @@ const checkpointPath = getArgValue('--checkpoint') || path.resolve(__dirname, '.
 const prisma = new PrismaClient();
 const BATCH_LIMIT = 450;
 
-const toIso = (d) => (d ? new Date(d).toISOString() : null);
+const toIso = (d) => {
+  if (!d) return null;
+  const parsed = new Date(d);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`Invalid timestamp value: ${String(d)}`);
+  }
+  return parsed.toISOString();
+};
+
+const requireNonEmptyString = (val, fieldName) => {
+  if (val === undefined || val === null || String(val).trim() === '') {
+    throw new Error(`Missing required field: ${fieldName}`);
+  }
+  return String(val);
+};
+
+const normalizeDateYmd = (val, fieldName = 'date') => {
+  const s = requireNonEmptyString(val, fieldName);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (val instanceof Date || !Number.isNaN(new Date(val).getTime())) {
+    return toDateYmdIST(val);
+  }
+  throw new Error(`Invalid ${fieldName} format (expected YYYY-MM-DD): ${s}`);
+};
+
+const normalizeJsonValue = (val, fieldName = 'items') => {
+  if (val === undefined || val === null) {
+    throw new Error(`Missing required JSON field: ${fieldName}`);
+  }
+  if (typeof val === 'string') {
+    return JSON.parse(val);
+  }
+  if (typeof val === 'object') {
+    return JSON.parse(JSON.stringify(val));
+  }
+  throw new Error(`Invalid JSON field ${fieldName}`);
+};
 
 function initEmulatorFirestore(projectId) {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -373,7 +409,119 @@ const COLLECTION_PIPELINES = [
       },
     }),
   },
+  {
+    name: 'foodMenu',
+    fetch: () => prisma.foodMenu.findMany(),
+    transform: (m) => {
+      const id = requireNonEmptyString(m?.id, 'id');
+      const date = normalizeDateYmd(m?.date, 'date');
+      const mealType = requireNonEmptyString(m?.mealType, 'mealType');
+      const title = requireNonEmptyString(m?.title, 'title');
+      const items = normalizeJsonValue(m?.items, 'items');
+      return {
+        docId: id,
+        uniqueKey: `${date}_${mealType}`,
+        data: {
+          id,
+          date,
+          mealType,
+          title,
+          items,
+          description: m.description ?? null,
+          imageUrl: m.imageUrl ?? null,
+          isSpecial: Boolean(m.isSpecial),
+          specialNote: m.specialNote ?? null,
+          isPublished: m.isPublished !== undefined && m.isPublished !== null ? Boolean(m.isPublished) : true,
+          createdAt: toIso(m.createdAt),
+          updatedAt: toIso(m.updatedAt),
+        },
+      };
+    },
+  },
+  {
+    name: 'dailyDabbas',
+    fetch: () => prisma.dailyDabba.findMany(),
+    transform: (d) => {
+      const id = requireNonEmptyString(d?.id, 'id');
+      const customerId = requireNonEmptyString(d?.customerId, 'customerId');
+      const date = normalizeDateYmd(d?.date, 'date');
+      const mealType = requireNonEmptyString(d?.mealType, 'mealType');
+      const status = requireNonEmptyString(d?.status, 'status');
+      return {
+        docId: id,
+        uniqueKey: `${customerId}_${mealType}_${date}`,
+        data: {
+          id,
+          customerId,
+          date,
+          mealType,
+          status,
+          givenAt: toIso(d.givenAt),
+          returnedAt: toIso(d.returnedAt),
+          recordedById: d.recordedById ?? null,
+          remarks: d.remarks ?? null,
+          correctionReason: d.correctionReason ?? null,
+          createdAt: toIso(d.createdAt),
+          updatedAt: toIso(d.updatedAt),
+        },
+      };
+    },
+  },
+  {
+    name: 'messQrSessions',
+    fetch: () => prisma.messQrSession.findMany(),
+    transform: (s) => {
+      const id = requireNonEmptyString(s?.id, 'id');
+      const token = requireNonEmptyString(s?.token, 'token');
+      const mealType = requireNonEmptyString(s?.mealType, 'mealType');
+      const date = normalizeDateYmd(s?.date, 'date');
+      if (!s?.expiresAt) {
+        throw new Error('Missing required field: expiresAt');
+      }
+      return {
+        docId: id,
+        uniqueKey: token,
+        data: {
+          id,
+          token,
+          mealType,
+          date,
+          expiresAt: toIso(s.expiresAt),
+          createdAt: toIso(s.createdAt),
+        },
+      };
+    },
+  },
 ];
+
+export function validateReferentialIntegrityData({
+  users = [],
+  customers = [],
+  plans = [],
+  subscriptions = [],
+  attendance = [],
+  invoices = [],
+  invoiceItems = [],
+  payments = [],
+  dailyDabbas = [],
+}) {
+  const userIds = new Set(users.map((u) => u.id));
+  const customerIds = new Set(customers.map((c) => c.id));
+  const planIds = new Set(plans.map((p) => p.id));
+  const invoiceIds = new Set(invoices.map((i) => i.id));
+
+  return {
+    customersMissingUser: customers.filter((c) => !userIds.has(c.userId)).length,
+    subscriptionsMissingCustomer: subscriptions.filter((s) => !customerIds.has(s.customerId)).length,
+    subscriptionsMissingPlan: subscriptions.filter((s) => !planIds.has(s.planId)).length,
+    attendanceMissingCustomer: attendance.filter((a) => !customerIds.has(a.customerId)).length,
+    invoicesMissingCustomer: invoices.filter((i) => !customerIds.has(i.customerId)).length,
+    invoiceItemsMissingInvoice: invoiceItems.filter((ii) => !invoiceIds.has(ii.invoiceId)).length,
+    paymentsMissingCustomer: payments.filter((p) => !customerIds.has(p.customerId)).length,
+    paymentsMissingInvoice: payments.filter((p) => p.invoiceId && !invoiceIds.has(p.invoiceId)).length,
+    dailyDabbasMissingCustomer: dailyDabbas.filter((d) => !customerIds.has(d.customerId)).length,
+  };
+}
 
 async function verifyDatabaseIdentity() {
   const rows = await prisma.$queryRaw`SELECT current_database() AS db, inet_server_addr()::text AS host, inet_server_port()::int AS port`;
@@ -383,39 +531,129 @@ async function verifyDatabaseIdentity() {
 }
 
 async function runReferentialIntegrityValidation() {
-  const [users, customers, plans, subscriptions, attendance, invoices, invoiceItems, payments] = await Promise.all([
-    prisma.user.findMany({ select: { id: true } }),
-    prisma.customer.findMany({ select: { id: true, userId: true } }),
-    prisma.subscriptionPlan.findMany({ select: { id: true } }),
-    prisma.subscription.findMany({ select: { id: true, customerId: true, planId: true } }),
-    prisma.attendance.findMany({ select: { id: true, customerId: true } }),
-    prisma.invoice.findMany({ select: { id: true, customerId: true } }),
-    prisma.invoiceItem.findMany({ select: { id: true, invoiceId: true } }),
-    prisma.payment.findMany({ select: { id: true, customerId: true, invoiceId: true } }),
-  ]);
+  const [users, customers, plans, subscriptions, attendance, invoices, invoiceItems, payments, dailyDabbas] =
+    await Promise.all([
+      prisma.user.findMany({ select: { id: true } }),
+      prisma.customer.findMany({ select: { id: true, userId: true } }),
+      prisma.subscriptionPlan.findMany({ select: { id: true } }),
+      prisma.subscription.findMany({ select: { id: true, customerId: true, planId: true } }),
+      prisma.attendance.findMany({ select: { id: true, customerId: true } }),
+      prisma.invoice.findMany({ select: { id: true, customerId: true } }),
+      prisma.invoiceItem.findMany({ select: { id: true, invoiceId: true } }),
+      prisma.payment.findMany({ select: { id: true, customerId: true, invoiceId: true } }),
+      prisma.dailyDabba.findMany({ select: { id: true, customerId: true } }),
+    ]);
 
-  const userIds = new Set(users.map((u) => u.id));
-  const customerIds = new Set(customers.map((c) => c.id));
-  const planIds = new Set(plans.map((p) => p.id));
-  const invoiceIds = new Set(invoices.map((i) => i.id));
-
-  const orphans = {
-    customersMissingUser: customers.filter((c) => !userIds.has(c.userId)).length,
-    subscriptionsMissingCustomer: subscriptions.filter((s) => !customerIds.has(s.customerId)).length,
-    subscriptionsMissingPlan: subscriptions.filter((s) => !planIds.has(s.planId)).length,
-    attendanceMissingCustomer: attendance.filter((a) => !customerIds.has(a.customerId)).length,
-    invoicesMissingCustomer: invoices.filter((i) => !customerIds.has(i.customerId)).length,
-    invoiceItemsMissingInvoice: invoiceItems.filter((ii) => !invoiceIds.has(ii.invoiceId)).length,
-    paymentsMissingCustomer: payments.filter((p) => !customerIds.has(p.customerId)).length,
-    paymentsMissingInvoice: payments.filter((p) => p.invoiceId && !invoiceIds.has(p.invoiceId)).length,
-  };
+  const orphans = validateReferentialIntegrityData({
+    users,
+    customers,
+    plans,
+    subscriptions,
+    attendance,
+    invoices,
+    invoiceItems,
+    payments,
+    dailyDabbas,
+  });
 
   console.log('Referential Integrity Summary:', orphans);
   const totalOrphans = Object.values(orphans).reduce((a, b) => a + b, 0);
   if (totalOrphans > 0) {
     throw new Error(`Referential integrity validation failed with ${totalOrphans} orphaned link(s).`);
   }
+  return orphans;
 }
+
+export function processPipelineRows(pipeline, rows) {
+  const seenIds = new Set();
+  const seenUniqueKeys = new Set();
+  const transformed = [];
+  const failedRecords = [];
+  let duplicateCount = 0;
+
+  for (const row of rows) {
+    try {
+      const doc = pipeline.transform(row);
+      if (!doc.docId) throw new Error('Missing docId');
+      if ('passwordHash' in doc.data || 'password' in doc.data || 'tokenHash' in doc.data) {
+        throw new Error('Security violation: secret hash present in Firestore document payload');
+      }
+      if (seenIds.has(doc.docId) || (doc.uniqueKey && seenUniqueKeys.has(doc.uniqueKey))) {
+        duplicateCount += 1;
+        continue;
+      }
+      seenIds.add(doc.docId);
+      if (doc.uniqueKey) seenUniqueKeys.add(doc.uniqueKey);
+      transformed.push(doc);
+    } catch (err) {
+      failedRecords.push({ collection: pipeline.name, rowId: row?.id || 'unknown', error: err.message });
+      console.error(`[${pipeline.name}] Transform failed for row ${row?.id}:`, err.message);
+    }
+  }
+
+  return { transformed, failedRecords, duplicateCount };
+}
+
+export async function migrateCollectionPipelines({
+  pipelines = COLLECTION_PIPELINES,
+  targetDb = null,
+  readOnly = true,
+  modeLabel = 'VALIDATE_ONLY',
+  checkpoint = { completedCollections: {}, failedRecords: [] },
+  persistCheckpoint = null,
+} = {}) {
+  const summary = [];
+  const failedRecords = [...(checkpoint.failedRecords || [])];
+
+  for (const pipeline of pipelines) {
+    const rows = await pipeline.fetch();
+    const {
+      transformed,
+      failedRecords: rowFailures,
+      duplicateCount,
+    } = processPipelineRows(pipeline, rows);
+    failedRecords.push(...rowFailures);
+    const failedCount = rowFailures.length;
+
+    const doneIds = new Set(checkpoint.completedCollections[pipeline.name] || []);
+    let migratedCount = 0;
+
+    if (readOnly || !targetDb) {
+      migratedCount = transformed.length;
+    } else {
+      const pending = transformed.filter((item) => !doneIds.has(String(item.docId)));
+      migratedCount = doneIds.size;
+
+      for (let i = 0; i < pending.length; i += BATCH_LIMIT) {
+        const chunk = pending.slice(i, i + BATCH_LIMIT);
+        const batch = targetDb.batch();
+        for (const item of chunk) {
+          const ref = targetDb.collection(pipeline.name).doc(String(item.docId));
+          batch.set(ref, item.data, { merge: true });
+          doneIds.add(String(item.docId));
+        }
+        await batch.commit();
+        migratedCount += chunk.length;
+        checkpoint.completedCollections[pipeline.name] = Array.from(doneIds);
+        if (persistCheckpoint) persistCheckpoint(checkpoint);
+      }
+    }
+
+    const status = failedCount === 0 ? (readOnly ? `${modeLabel}_VALID` : 'MIGRATED') : 'PARTIAL_FAILURE';
+    summary.push({
+      collection: pipeline.name,
+      sourceCount: rows.length,
+      migratedCount,
+      failedCount,
+      duplicateCount,
+      validationStatus: status,
+    });
+  }
+
+  return { summary, failedRecords, checkpoint };
+}
+
+export { COLLECTION_PIPELINES };
 
 async function run() {
   const modeLabel = isEmulator
@@ -459,70 +697,15 @@ async function run() {
     : COLLECTION_PIPELINES;
 
   const checkpoint = loadCheckpoint();
-  const summary = [];
-  const failedRecords = [...(checkpoint.failedRecords || [])];
-
-  for (const pipeline of pipelines) {
-    const rows = await pipeline.fetch();
-    const seenIds = new Set();
-    const transformed = [];
-    let failedCount = 0;
-    let duplicateCount = 0;
-
-    for (const row of rows) {
-      try {
-        const doc = pipeline.transform(row);
-        if (!doc.docId) throw new Error('Missing docId');
-        if ('passwordHash' in doc.data || 'password' in doc.data || 'tokenHash' in doc.data) {
-          throw new Error('Security violation: secret hash present in Firestore document payload');
-        }
-        if (seenIds.has(doc.docId)) {
-          duplicateCount += 1;
-          continue;
-        }
-        seenIds.add(doc.docId);
-        transformed.push(doc);
-      } catch (err) {
-        failedCount += 1;
-        failedRecords.push({ collection: pipeline.name, rowId: row?.id || 'unknown', error: err.message });
-        console.error(`[${pipeline.name}] Transform failed for row ${row?.id}:`, err.message);
-      }
-    }
-
-    const doneIds = new Set(checkpoint.completedCollections[pipeline.name] || []);
-    let migratedCount = 0;
-
-    if (isDryRun || isValidate || !targetDb) {
-      migratedCount = transformed.length;
-    } else {
-      const pending = transformed.filter((item) => !doneIds.has(String(item.docId)));
-      migratedCount = doneIds.size;
-
-      for (let i = 0; i < pending.length; i += BATCH_LIMIT) {
-        const chunk = pending.slice(i, i + BATCH_LIMIT);
-        const batch = targetDb.batch();
-        for (const item of chunk) {
-          const ref = targetDb.collection(pipeline.name).doc(String(item.docId));
-          batch.set(ref, item.data, { merge: true });
-          doneIds.add(String(item.docId));
-        }
-        await batch.commit();
-        migratedCount += chunk.length;
-        checkpoint.completedCollections[pipeline.name] = Array.from(doneIds);
-        saveCheckpoint(checkpoint);
-      }
-    }
-
-    const status = failedCount === 0 ? (isDryRun || isValidate ? `${modeLabel}_VALID` : 'MIGRATED') : 'PARTIAL_FAILURE';
-    summary.push({
-      collection: pipeline.name,
-      sourceCount: rows.length,
-      migratedCount,
-      failedCount,
-      duplicateCount,
-      validationStatus: status,
-    });
-  }
+  const readOnly = isDryRun || isValidate || !targetDb;
+  const { summary, failedRecords } = await migrateCollectionPipelines({
+    pipelines,
+    targetDb,
+    readOnly,
+    modeLabel,
+    checkpoint,
+    persistCheckpoint: saveCheckpoint,
+  });
 
   checkpoint.failedRecords = failedRecords;
   if (!isDryRun && !isValidate) {
@@ -536,9 +719,15 @@ async function run() {
   }
 }
 
-run()
-  .catch((err) => {
-    console.error('Migration error:', err.message);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+const isMainModule =
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  run()
+    .catch((err) => {
+      console.error('Migration error:', err.message);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());
+}

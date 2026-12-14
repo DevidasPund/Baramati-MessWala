@@ -30,8 +30,8 @@
 
 ## 3. Pending Work — **BLOCKED / REQUIRES APPROVAL**
 - **COMPLETE (PASS):** Live `messmate-staging` Firebase Admin SDK initialization (`GOOGLE_APPLICATION_CREDENTIALS`), `auth.listUsers()` (`0` existing users), invalid token rejection, and live `testStagingBcryptAuth.js --staging-project=messmate-staging` (`signInWithPassword` + BCRYPT + UUID + Custom Claims + cleanup) all passed.
-- **COMPLETE (PASS):** Live Supabase (`kaiimhojwfgefbkiwzkm`) connection verified (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, PostgreSQL `17.11`, TLSv1.2, `20` public tables), timestamped custom-format `pg_dump` backup created & verified (`C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump`, `154,623` bytes / `151.00 KB`, `188` `pg_restore --list` entries across `20` tables), and read-only `migratePostgresToFirestore.js --validate` passed (`1,300` rows across `16` pipelines / `17` tables, `0` orphans, `0` duplicates, `0` failures, `messmate-staging` initialized). Note: `DIRECT_URL` in `backend/.env` still has a 15-char mismatch vs `DATABASE_URL` (16 chars), and `FoodMenu`/`DailyDabba`/`MessQrSession` need pipeline mappings before production `--execute`.
-- **BLOCKED:** Live production migration `--execute` awaits owner approval + adding `FoodMenu`/`DailyDabba`/`MessQrSession` pipelines (and syncing `DIRECT_URL`).
+- **COMPLETE (PASS):** Live Supabase (`kaiimhojwfgefbkiwzkm`) connection verified (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, PostgreSQL `17.11`, TLSv1.2, `20` public tables), timestamped custom-format `pg_dump` backup created & verified (`C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump`, `154,623` bytes / `151.00 KB`, `188` `pg_restore --list` entries across `20` tables), and read-only `migratePostgresToFirestore.js --validate` passed for **all 19 pipelines covering all 20 Prisma tables** (`1,328` rows, `0` orphans across all `9` FK checks, `0` duplicates, `0` failures, `messmate-staging` initialized). Note: `DIRECT_URL` in `backend/.env` still has a 15-char mismatch vs `DATABASE_URL` (16 chars) and should be aligned locally before running Prisma direct CLI commands.
+- **REQUIRES APPROVAL:** Live production migration `--execute` awaits owner approval + syncing `DIRECT_URL`.
 - **BLOCKED:** Android Debug/Release APK build & device testing (Android Studio / Android SDK / `adb` / `ANDROID_HOME` missing on build machine).
 - **REQUIRES APPROVAL:** `git push`, Render backend deploy, Vercel frontend deploy, Firebase rules/functions deploy, and live production migration.
 
@@ -39,7 +39,7 @@
 
 ## 4. Backend Test Results — **PASS**
 - **Command:** `npm test ; node tests/studentRegistration.test.js ; node tests/firebaseAuthMiddleware.test.js` against local PostgreSQL 17 staging (`127.0.0.1:5433/messmate_staging`)
-- **Result:** **`166/166` PASSED** (`npm test`: `160/160` across `15` suites in `13.59s`; `studentRegistration.test.js`: `3/3` in `1.37s`; `firebaseAuthMiddleware.test.js`: `3/3` in `0.21s`).
+- **Result:** **`172/172` PASSED** (`npm test`: `166/166` across `15` suites including `6/6` new `migrationPipelines.test.js` tests in `12.17s`; `studentRegistration.test.js`: `3/3` in `1.29s`; `firebaseAuthMiddleware.test.js`: `3/3` in `0.21s`).
 - **Env Isolation Guard Check:** Verified `validateEnv()` rejects `baramati-messwala` in `staging` and rejects `messmate-staging` in `production` (`PASS`).
 
 ---
@@ -65,10 +65,10 @@
 - **Live Supabase Connection Verified:** `db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, user `postgres`, `PostgreSQL 17.11 on aarch64-unknown-linux-gnu`, `TLSv1.2`, `20` public tables (`schema synced via prisma db push`). *(Note: `DIRECT_URL` password length in `backend/.env` is 15 vs 16 in `DATABASE_URL` and should be aligned locally.)*
 - **Verified Timestamped Backup:** `C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump` (`154,623` bytes / `151.00 KB`, SHA-256 `8cf3025639dcc5bf7f22096c2314e12c128bbe9c6003ab3e5afac81955563a16`), verified with `pg_restore --list` (`188` TOC entries, `20` `TABLE DATA` entries).
 - **Live Read-Only Validation (`node scripts/migratePostgresToFirestore.js --validate` with `messmate-staging`):**
-  - Referential Integrity: `0` missing FK links across all 8 checked relations.
-  - Records Validated (`1,300` total, `0` duplicates, `0` failed, all `VALIDATE_ONLY_VALID`): `users` (46), `customers` (44), `staff` (1), `subscriptionPlans` (8), `subscriptions` (33), `attendance` (60), `mealBookings` (25 = `ExtraMeal` + `MealRequest`), `invoices` (61), `invoiceItems` (41), `payments` (51), `notifications` (320), `feedback` (1), `complaints` (1), `businessSettings` (1), `auditLogs` (596), `passwordResets` (10).
-  - Remaining table gap to close before `--execute`: `FoodMenu`, `DailyDabba`, and `MessQrSession` (3 of 20 tables) do not yet have pipelines in `migratePostgresToFirestore.js`.
-- Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`47/47` rows migrated) also passed earlier.
+  - Referential Integrity: `0` missing FK links across all 9 checked relations (including `dailyDabbasMissingCustomer: 0`).
+  - Records Validated (`1,328` total across all `19` pipelines covering all `20` Prisma tables, `0` duplicates, `0` failed, all `VALIDATE_ONLY_VALID`): `users` (46), `customers` (44), `staff` (1), `subscriptionPlans` (8), `subscriptions` (33), `attendance` (60), `mealBookings` (25 = `ExtraMeal` + `MealRequest`), `invoices` (61), `invoiceItems` (41), `payments` (51), `notifications` (320), `feedback` (1), `complaints` (1), `businessSettings` (1), `auditLogs` (596), `passwordResets` (10), `foodMenu` (21), `dailyDabbas` (6), `messQrSessions` (1).
+  - Read-Only Confirmation: Confirmed `--validate` sets `targetDb = null`, creates zero Firestore documents, modifies zero PostgreSQL rows, and writes no checkpoint file (`backups/.migration_pg_checkpoint.json` absent).
+- Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`56/56` rows migrated across 19 collections + `test_new_migration_pipelines_emulator.mjs` idempotency check) also passed.
 
 ---
 
@@ -118,7 +118,7 @@
 - **Frontend Production (Vercel):** `VITE_API_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 
 ## 16. Deployment Checklist & 17. Remaining External Blockers
-1. **CONFIG FIX BEFORE `--execute`:** Add `FoodMenu`, `DailyDabba`, and `MessQrSession` pipelines to `migratePostgresToFirestore.js`, and sync `DIRECT_URL` with `DATABASE_URL` in `backend/.env`.
+1. **CONFIG SYNC BEFORE `--execute`:** Align `DIRECT_URL` password in local `backend/.env` with `DATABASE_URL` before any direct Prisma CLI command.
 2. **BLOCKED:** Install Android Studio / SDK / `ANDROID_HOME` before building and testing `app-debug.apk`.
 3. **SECURITY REMINDER:** Ensure any previously exposed Firebase key or old Supabase DB password is revoked/rotated everywhere.
 4. **REQUIRES APPROVAL:** Explicit owner authorization for `git push`, Render deploy, Vercel deploy, Firebase rules/functions deploy, live migration `--execute`, and release keystore creation.

@@ -6,7 +6,7 @@
 | # | Check | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | 1 | Git branch clean, no secrets/backups tracked | **PASS** | Verified via `git ls-files` and `.gitignore` |
-| 2 | Backend regression suite (16 suites + auth middleware) | **PASS** | `166/166` passed against `127.0.0.1:5433/messmate_staging` |
+| 2 | Backend regression suite (16 suites + migration pipelines + auth) | **PASS** | `172/172` passed against `127.0.0.1:5433/messmate_staging` |
 | 3 | Canonical two-plan enforcement (`₹1,800` / `₹3,500`) | **PASS** | Verified in `subscriptionPlans.test.js` |
 | 4 | Firestore & Storage emulator security rules | **PASS** | `42/42` passed (`dashboardSummaries` scoped, client writes denied) |
 | 5 | Firestore adapter summary transactions & reconciliation | **PASS** | `6/6` passed (`recordAttendanceAtomic`, `verifyPaymentAtomic`, `activateSubscriptionAtomic`, reconciliation) |
@@ -15,6 +15,6 @@
 | 8 | Postgres -> Firestore migration pipeline (Emulator) | **PASS** | `migratePostgresToFirestore.js` `--dry-run`, `--validate`, `--emulator` passed (`0` errors) |
 | 9 | Staging BCRYPT Auth & Custom Claims (Emulator) | **PASS** | `testStagingBcryptAuth.js --emulator` & `importUsersToFirebaseAuth.js --emulator --synthetic` passed |
 | 10 | Live `messmate-staging` Firebase Admin Auth & BCRYPT verification | **PASS** | Verified via `GOOGLE_APPLICATION_CREDENTIALS` (`listUsers`, `signInWithPassword`, Custom Claims) |
-| 11 | Live Supabase backup (`pg_dump`) & migration `--validate` | **PASS** | Backup `151.00 KB` (`188` TOC entries) & `1,300` rows validated (`0` orphans/dups); add 3 aux tables & sync `DIRECT_URL` before `--execute` |
+| 11 | Live Supabase backup (`pg_dump`) & migration `--validate` | **PASS** | Backup `151.00 KB` (`188` TOC entries) & `1,328` rows across all `19` pipelines / `20` tables validated (`0` orphans/dups); sync `DIRECT_URL` before Prisma direct ops |
 | 12 | Android Debug/Release APK build & device QA | **BLOCKED / NOT TESTED** | Android Studio, Android SDK, `adb`, and `ANDROID_HOME` missing |
 | 13 | Render, Vercel & Firebase deployment + DNS cutover | **REQUIRES APPROVAL** | Configs ready; awaiting explicit owner approval |

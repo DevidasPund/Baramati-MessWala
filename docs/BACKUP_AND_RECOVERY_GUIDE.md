@@ -32,7 +32,7 @@ The project maintains redundant, timestamped backups across multiple formats:
 - **Source Identity:** `db.kaiimhojwfgefbkiwzkm.supabase.co:5432` (`postgres`, PostgreSQL `17.11`, `TLSv1.2`)
 - **Size:** `154,623` bytes (`151.00 KB`)
 - **SHA-256:** `8cf3025639dcc5bf7f22096c2314e12c128bbe9c6003ab3e5afac81955563a16`
-- **Integrity Check (`pg_restore --list`):** **PASS** (`188` TOC entries, `20` `TABLE DATA` entries)
+- **Integrity Check (`pg_restore --list`):** **PASS** (`188` TOC entries, `20` `TABLE DATA` entries; all `19` Firestore migration pipelines / `20` tables validated read-only at `1,328` rows with `0` orphans/duplicates)
 
 ```powershell
 # Use a temporary PGPASSFILE (format: hostname:port:database:username:password) with -w;
