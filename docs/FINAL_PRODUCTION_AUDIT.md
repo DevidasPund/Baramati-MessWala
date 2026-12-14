@@ -30,7 +30,8 @@
 
 ## 3. Pending Work — **BLOCKED / REQUIRES APPROVAL**
 - **COMPLETE (PASS):** Live `messmate-staging` Firebase Admin SDK initialization (`GOOGLE_APPLICATION_CREDENTIALS`), `auth.listUsers()` (`0` existing users), invalid token rejection, and live `testStagingBcryptAuth.js --staging-project=messmate-staging` (`signInWithPassword` + BCRYPT + UUID + Custom Claims + cleanup) all passed.
-- **BLOCKED:** Live Supabase (`kaiimhojwfgefbkiwzkm`) connection, backup & migration validation (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, user `postgres` returned `Authentication failed against database server`; note `backend/.env` updated 2026-12-14 12:10 IST has mismatched password lengths between `DATABASE_URL` (16 chars) and `DIRECT_URL` (15 chars); verify URL-encoding of any special characters; local `C:` has `2.95 GB` free and `pg_dump (PostgreSQL) 17.10` ready).
+- **COMPLETE (PASS):** Live Supabase (`kaiimhojwfgefbkiwzkm`) connection verified (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, PostgreSQL `17.11`, TLSv1.2, `20` public tables), timestamped custom-format `pg_dump` backup created & verified (`C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump`, `154,623` bytes / `151.00 KB`, `188` `pg_restore --list` entries across `20` tables), and read-only `migratePostgresToFirestore.js --validate` passed (`1,300` rows across `16` pipelines / `17` tables, `0` orphans, `0` duplicates, `0` failures, `messmate-staging` initialized). Note: `DIRECT_URL` in `backend/.env` still has a 15-char mismatch vs `DATABASE_URL` (16 chars), and `FoodMenu`/`DailyDabba`/`MessQrSession` need pipeline mappings before production `--execute`.
+- **BLOCKED:** Live production migration `--execute` awaits owner approval + adding `FoodMenu`/`DailyDabba`/`MessQrSession` pipelines (and syncing `DIRECT_URL`).
 - **BLOCKED:** Android Debug/Release APK build & device testing (Android Studio / Android SDK / `adb` / `ANDROID_HOME` missing on build machine).
 - **REQUIRES APPROVAL:** `git push`, Render backend deploy, Vercel frontend deploy, Firebase rules/functions deploy, and live production migration.
 
@@ -59,11 +60,15 @@
 
 ---
 
-## 7. Migration Verification — **PASS (STAGING/EMULATOR) / BLOCKED (PRODUCTION)**
+## 7. Migration Verification — **PASS (LIVE READ-ONLY VALIDATION & BACKUP) / REQUIRES APPROVAL (EXECUTE)**
 - Inspected `backend/scripts/migratePostgresToFirestore.js`: confirmed `--validate` is strictly read-only (`targetDb = null`, `migratedCount = transformed.length`, and `saveCheckpoint()` is skipped when `isValidate` is true).
-- Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`47/47` rows migrated, `0` failed, `0` duplicates) passed.
-- Production Supabase (`db.kaiimhojwfgefbkiwzkm.supabase.co:5432`) connection, `pg_dump` backup, and live `--validate` remain **BLOCKED** (`Authentication failed against database server` for `postgres`; verify `DATABASE_URL` and `DIRECT_URL` match and percent-encode any special characters).
-- Backup tooling verified locally: `pg_dump (PostgreSQL) 17.10` is available (`C:\Program Files\PostgreSQL\17\bin\pg_dump.exe`) with `2.95 GB` free on `C:\` alongside [BACKUP_AND_RECOVERY_GUIDE.md](file:///c:/Users/devid/Downloads/Baramati_MessWala/docs/BACKUP_AND_RECOVERY_GUIDE.md).
+- **Live Supabase Connection Verified:** `db.kaiimhojwfgefbkiwzkm.supabase.co:5432`, user `postgres`, `PostgreSQL 17.11 on aarch64-unknown-linux-gnu`, `TLSv1.2`, `20` public tables (`schema synced via prisma db push`). *(Note: `DIRECT_URL` password length in `backend/.env` is 15 vs 16 in `DATABASE_URL` and should be aligned locally.)*
+- **Verified Timestamped Backup:** `C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump` (`154,623` bytes / `151.00 KB`, SHA-256 `8cf3025639dcc5bf7f22096c2314e12c128bbe9c6003ab3e5afac81955563a16`), verified with `pg_restore --list` (`188` TOC entries, `20` `TABLE DATA` entries).
+- **Live Read-Only Validation (`node scripts/migratePostgresToFirestore.js --validate` with `messmate-staging`):**
+  - Referential Integrity: `0` missing FK links across all 8 checked relations.
+  - Records Validated (`1,300` total, `0` duplicates, `0` failed, all `VALIDATE_ONLY_VALID`): `users` (46), `customers` (44), `staff` (1), `subscriptionPlans` (8), `subscriptions` (33), `attendance` (60), `mealBookings` (25 = `ExtraMeal` + `MealRequest`), `invoices` (61), `invoiceItems` (41), `payments` (51), `notifications` (320), `feedback` (1), `complaints` (1), `businessSettings` (1), `auditLogs` (596), `passwordResets` (10).
+  - Remaining table gap to close before `--execute`: `FoodMenu`, `DailyDabba`, and `MessQrSession` (3 of 20 tables) do not yet have pipelines in `migratePostgresToFirestore.js`.
+- Staging `--dry-run`, `--validate` (`0` orphan FK references), and `--emulator` (`47/47` rows migrated) also passed earlier.
 
 ---
 
@@ -113,7 +118,7 @@
 - **Frontend Production (Vercel):** `VITE_API_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 
 ## 16. Deployment Checklist & 17. Remaining External Blockers
-1. **BLOCKED:** Supply valid production Supabase credentials (`DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`) on an authorized runner to take a verified `pg_dump` backup and run `migratePostgresToFirestore.js --validate`.
+1. **CONFIG FIX BEFORE `--execute`:** Add `FoodMenu`, `DailyDabba`, and `MessQrSession` pipelines to `migratePostgresToFirestore.js`, and sync `DIRECT_URL` with `DATABASE_URL` in `backend/.env`.
 2. **BLOCKED:** Install Android Studio / SDK / `ANDROID_HOME` before building and testing `app-debug.apk`.
-3. **SECURITY REMINDER:** Ensure any previously exposed Firebase service-account key is revoked in Google Cloud Console.
+3. **SECURITY REMINDER:** Ensure any previously exposed Firebase key or old Supabase DB password is revoked/rotated everywhere.
 4. **REQUIRES APPROVAL:** Explicit owner authorization for `git push`, Render deploy, Vercel deploy, Firebase rules/functions deploy, live migration `--execute`, and release keystore creation.

@@ -27,13 +27,17 @@ The project maintains redundant, timestamped backups across multiple formats:
 
 ## 2. Generating On-Demand Database Backups
 
-### Creating a Fresh Supabase / PostgreSQL SQL Dump (Secure `PGPASSFILE` Method):
-> **Note (2026-12-14):** `pg_dump (PostgreSQL) 17.10` and `2.95 GB` free disk space are verified locally. Live Supabase backup execution is currently **BLOCKED** because `DATABASE_URL`/`DIRECT_URL` in `backend/.env` failed `postgres` authentication (`Authentication failed against database server`; password lengths differ `16` vs `15`).
+### Latest Verified Production Supabase Backup (2026-12-14):
+- **Location (outside tracked Git repo):** `C:\Users\devid\Downloads\messmate_backups\messmate_backup_20261214_064727.dump`
+- **Source Identity:** `db.kaiimhojwfgefbkiwzkm.supabase.co:5432` (`postgres`, PostgreSQL `17.11`, `TLSv1.2`)
+- **Size:** `154,623` bytes (`151.00 KB`)
+- **SHA-256:** `8cf3025639dcc5bf7f22096c2314e12c128bbe9c6003ab3e5afac81955563a16`
+- **Integrity Check (`pg_restore --list`):** **PASS** (`188` TOC entries, `20` `TABLE DATA` entries)
 
 ```powershell
 # Use a temporary PGPASSFILE (format: hostname:port:database:username:password) with -w;
 # never pass passwords on the CLI or commit backups
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -w -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres -F c -f ..\messmate_backups\messmate_backup_YYYYMMDD_HHMMSS.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -w -n public -U postgres -h db.kaiimhojwfgefbkiwzkm.supabase.co -p 5432 -d postgres -F c -f ..\messmate_backups\messmate_backup_YYYYMMDD_HHMMSS.dump
 & "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" --list ..\messmate_backups\messmate_backup_YYYYMMDD_HHMMSS.dump
 ```
 
