@@ -24,6 +24,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCurrencyIN } from '../../components/admin/DashboardSections';
+import { OwnerRemindersSection } from '../../components/admin/OwnerRemindersSection';
 import {
   DashboardSkeleton,
   EmptyState,
@@ -766,6 +767,9 @@ export const AdminDashboardPage = () => {
             </div>
           </section>
         </div>
+
+        {/* Daily Owner WhatsApp Reminder List (3-Day Expiry & Pending Dues) */}
+        <OwnerRemindersSection compact limit={5} />
 
         {/* 3. Redesigned Customer List Section */}
         <section className="rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-4">

@@ -1,6 +1,13 @@
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { whatsappService } from '../integrations/whatsapp.js';
+import { logAudit } from '../middleware/auditLogger.js';
+import {
+  listOwnerReminders,
+  markOwnerReminderHandled,
+  generateDailyOwnerReminders,
+} from '../services/reminderService.js';
+import { withAdvisoryLock } from '../jobs/cronJobs.js';
 
 export const getNotifications = async (req, res, next) => {
   try {
@@ -97,6 +104,119 @@ export const sendAnnouncement = async (req, res, next) => {
     }
 
     return successResponse(res, `Announcement sent to ${customers.length} customers.`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Owner-only: Fetch prepared daily WhatsApp reminder list (subscription expiry 3d + pending dues)
+export const getOwnerReminders = async (req, res, next) => {
+  try {
+    const { category = 'ALL', status = 'ALL', limit = 100 } = req.query;
+    const reminders = await listOwnerReminders({ category, status, limit });
+
+    const summary = {
+      total: reminders.length,
+      pending: reminders.filter((r) => !r.handledByOwner).length,
+      handled: reminders.filter((r) => r.handledByOwner).length,
+      expiry3d: reminders.filter((r) => r.category === 'SUBSCRIPTION_EXPIRY_3D').length,
+      paymentDue: reminders.filter((r) => r.category === 'PENDING_PAYMENT_DUE').length,
+      invalidPhone: reminders.filter((r) => !r.phoneValid).length,
+    };
+
+    return successResponse(res, 'Owner WhatsApp reminder list fetched', {
+      reminders,
+      summary,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Owner-only: Manually run today's reminder list generation safely (idempotent & locked across instances)
+export const generateOwnerRemindersNow = async (req, res, next) => {
+  try {
+    const lockOutcome = await withAdvisoryLock(800001, 'DailyWhatsAppRemindersManual', async () =>
+      generateDailyOwnerReminders({ db: prisma, referenceDate: new Date() })
+    );
+
+    if (lockOutcome?.skippedBecauseLocked) {
+      return errorResponse(
+        res,
+        'रिमाइंडर तयार करण्याची प्रक्रिया आधीच सुरू आहे. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.',
+        409,
+        { code: 'REMINDER_JOB_IN_PROGRESS' }
+      );
+    }
+
+    const summary = lockOutcome?.result || { generatedCount: 0, skippedDuplicatesCount: 0 };
+    await logAudit(
+      req.user.id,
+      'GENERATE_DAILY_WHATSAPP_REMINDERS',
+      'Notification',
+      null,
+      {
+        dateKey: summary.dateKey,
+        generatedCount: summary.generatedCount,
+        skippedDuplicatesCount: summary.skippedDuplicatesCount,
+      },
+      req
+    );
+
+    const reminders = await listOwnerReminders({ category: 'ALL', status: 'ALL', limit: 100 });
+    return successResponse(
+      res,
+      summary.generatedCount > 0
+        ? `आजची ${summary.generatedCount} नवीन WhatsApp स्मरणपत्रे तयार झाली.`
+        : 'आजची सर्व स्मरणपत्रे आधीच तयार आहेत (नवीन दुबार नोंदी टाळल्या).',
+      {
+        generationSummary: {
+          dateKey: summary.dateKey,
+          targetExpiryDateKey: summary.targetExpiryDateKey,
+          generatedCount: summary.generatedCount,
+          skippedDuplicatesCount: summary.skippedDuplicatesCount,
+          expiryCount: summary.expiryCount,
+          paymentCount: summary.paymentCount,
+        },
+        reminders,
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Owner-only: Explicitly mark or unmark a prepared reminder as handled by the owner
+export const toggleOwnerReminderHandled = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const handled = req.body?.handled !== false;
+
+    const updated = await markOwnerReminderHandled({
+      db: prisma,
+      notificationId: id,
+      ownerUserId: req.user.id,
+      handled,
+    });
+
+    if (!updated) {
+      return errorResponse(res, 'Reminder record not found.', 404);
+    }
+
+    await logAudit(
+      req.user.id,
+      handled ? 'MARK_REMINDER_HANDLED' : 'REOPEN_REMINDER',
+      'Notification',
+      id,
+      { handled },
+      req
+    );
+
+    return successResponse(
+      res,
+      handled ? 'स्मरणपत्र पूर्ण (Handled) म्हणून नोंदवले.' : 'स्मरणपत्र पुन्हा प्रलंबित केले.',
+      { reminder: updated }
+    );
   } catch (error) {
     next(error);
   }

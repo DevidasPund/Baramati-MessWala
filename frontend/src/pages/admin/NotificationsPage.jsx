@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Bell, Send, CheckCircle2, MessageSquare, Smartphone, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { OwnerRemindersSection } from '../../components/admin/OwnerRemindersSection';
 
 export const NotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
@@ -59,10 +60,12 @@ export const NotificationsPage = () => {
           <Bell className="w-6 h-6 text-blue-600" />
           <span>सूचना व WhatsApp ब्रॉडकास्ट (Notifications)</span>
         </h1>
-        <p className="text-xs text-slate-500 font-medium">
+        <p className="text-xs text-[#556159] font-medium">
           बारामती मेसवाला • ग्राहकांना सामान्य घोषणा, सुट्टीच्या सूचना, स्मरणपत्रे आणि WhatsApp वितरण इतिहास
         </p>
       </div>
+
+      <OwnerRemindersSection />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Broadcast Announcement Form (Left) */}
