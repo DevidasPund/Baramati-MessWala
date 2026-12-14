@@ -1,0 +1,20 @@
+# MessMate — Pre-Launch Production Checklist
+
+**Branch:** `upgrade-v2`  
+**Audit Reference:** [FINAL_PRODUCTION_AUDIT.md](FINAL_PRODUCTION_AUDIT.md)
+
+| # | Check | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| 1 | Git branch clean, no secrets/backups tracked | **PASS** | Verified via `git ls-files` and `.gitignore` |
+| 2 | Backend regression suite (16 suites + auth middleware) | **PASS** | `166/166` passed against `127.0.0.1:5433/messmate_staging` |
+| 3 | Canonical two-plan enforcement (`₹1,800` / `₹3,500`) | **PASS** | Verified in `subscriptionPlans.test.js` |
+| 4 | Firestore & Storage emulator security rules | **PASS** | `42/42` passed (`dashboardSummaries` scoped, client writes denied) |
+| 5 | Firestore adapter summary transactions & reconciliation | **PASS** | `6/6` passed (`recordAttendanceAtomic`, `verifyPaymentAtomic`, `activateSubscriptionAtomic`, reconciliation) |
+| 6 | Environment project-ID isolation & graceful shutdown | **PASS** | Verified in `envValidation.js` and `server.js` |
+| 7 | Frontend Vite production build & PWA Service Worker safety | **PASS** | `2379` modules built cleanly; `sw.js` skips `/api`, `/uploads`, non-GET |
+| 8 | Postgres -> Firestore migration pipeline (Emulator) | **PASS** | `migratePostgresToFirestore.js` `--dry-run`, `--validate`, `--emulator` passed (`0` errors) |
+| 9 | Staging BCRYPT Auth & Custom Claims (Emulator) | **PASS** | `testStagingBcryptAuth.js --emulator` & `importUsersToFirebaseAuth.js --emulator --synthetic` passed |
+| 10 | Live `messmate-staging` Firebase Admin Auth verification | **BLOCKED** | Missing `messmate-staging` service account credentials |
+| 11 | Live Supabase backup (`pg_dump`) & migration `--validate` | **BLOCKED** | `pg_dump 17.10` ready, but `backend/.env` Supabase DB auth fails |
+| 12 | Android Debug/Release APK build & device QA | **BLOCKED / NOT TESTED** | Android Studio, Android SDK, `adb`, and `ANDROID_HOME` missing |
+| 13 | Render, Vercel & Firebase deployment + DNS cutover | **REQUIRES APPROVAL** | Configs ready; awaiting explicit owner approval |

@@ -1,88 +1,62 @@
 # MessMate – Production Deployment Guide
 
-**Business**: Baramati Messwala (बारामती मेसवाला)  
-**Hosting Provider**: Render (Static Site + Web Service)  
-**Database**: Supabase PostgreSQL 17  
+**Business:** Baramati Messwala (बारामती मेसवाला)  
+**Branch:** `upgrade-v2`  
+**Backend Hosting:** Render (`render.yaml`, `messmate-backend`, `rootDir: backend`)  
+**Frontend Hosting:** Vercel (`vercel.json`, `outputDirectory: frontend/dist`)  
+**Firebase Services:** Authentication, Cloud Firestore, Storage, Cloud Functions v2 (`functions/`)  
+**Authoritative Source DB (during cutover):** Supabase PostgreSQL 17 (`kaiimhojwfgefbkiwzkm`)
+
+> **Approval Gate:** Do **not** deploy to Render, Vercel, or Firebase, modify DNS, or run production migration without explicit owner approval.
 
 ---
 
-## 1. Production Architecture Overview
-
-| Component | Service Type | Production URL | Render Service Name |
-| :--- | :--- | :--- | :--- |
-| **Frontend** | Static Site | `https://baramati-messwala-1.onrender.com` | `baramati-messwala-1` |
-| **Backend** | Web Service | `https://baramati-messwala.onrender.com` | `messmate-backend` |
-| **Database** | Managed PostgreSQL | `kaiimhojwfgefbkiwzkm.supabase.co:5432` | Supabase Cloud |
-
----
-
-## 2. Backend Deployment (Render Web Service)
-
-### 2.1 Service Specifications
-- **Runtime**: Node
-- **Region**: Singapore (`singapore`)
-- **Plan**: Starter / Standard
-- **Root Directory**: `backend`
-- **Build Command**: `npm install && npx prisma generate`
-- **Start Command**: `node src/server.js`
-- **Health Check Path**: `/api/health`
-- **Auto-Deploy**: Enabled on Git push to `main`
-
-### 2.2 Required Environment Variables
-Configure the following in the Render Dashboard (**Environment** tab):
-
-| Variable Key | Sample / Target Value | Description |
-| :--- | :--- | :--- |
-| `NODE_ENV` | `production` | Enables production optimizations |
-| `PORT` | `5000` | Internal listening port |
-| `DATABASE_URL` | `postgresql://postgres:[PWD]@db.kaiimhojwfgefbkiwzkm.supabase.co:5432/postgres?sslmode=require` | Supabase connection string |
-| `DIRECT_URL` | `postgresql://postgres:[PWD]@db.kaiimhojwfgefbkiwzkm.supabase.co:5432/postgres?sslmode=require` | Direct connection for migrations |
-| `JWT_SECRET` | *(64-character secret key)* | Signs customer & admin session tokens |
-| `JWT_EXPIRES_IN` | `7d` | Token expiration period |
-| `FRONTEND_URL` | `https://baramati-messwala-1.onrender.com` | Allowed CORS origin |
-| `OWNER_PHONE` | `+919209184035` | Primary owner mobile number |
-| `SECONDARY_OWNER_PHONE` | `+919822334455` | Secondary system admin mobile |
-| `UPLOAD_DIR` | `uploads` | Local upload directory |
-| `WHATSAPP_ENABLED` | `false` | Cloud API toggle (disable if token unconfigured) |
+## 1. Backend Deployment — Render (`render.yaml`)
+- **Service Name:** `messmate-backend` (`env: node`, `region: singapore`, `plan: starter`)
+- **Root Directory:** `backend`
+- **Build Command:** `npm install && npx prisma generate`
+- **Start Command:** `node src/server.js`
+- **Health Check Path:** `/api/health`
+- **Auto-Deploy:** `false` (manual/approved deploys only)
+- **Required Env Vars:** See [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) (`NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `FRONTEND_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_KEY` or `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY`, `OWNER_PHONE`, `WHATSAPP_ENABLED=false`).
 
 ---
 
-## 3. Frontend Deployment (Render Static Site)
-
-### 3.1 Service Specifications
-- **Runtime**: Static Site
-- **Root Directory**: `frontend`
-- **Build Command**: `npm install && npm run build`
-- **Publish Directory**: `dist`
-- **Auto-Deploy**: Enabled on Git push to `main`
-
-### 3.2 Environment Variables
-| Variable Key | Target Value | Description |
-| :--- | :--- | :--- |
-| `VITE_API_URL` | `https://baramati-messwala.onrender.com/api` | Live production backend endpoint |
-
-### 3.3 SPA Routing Configuration
-Render requires client-side routing rewrites for React Router. Ensure `frontend/public/_redirects` exists:
-```
-/*    /index.html   200
-```
-This guarantees refreshing sub-routes like `/admin/dashboard` or `/customer/my-qr` never returns a 404.
+## 2. Frontend Deployment — Vercel (`vercel.json`)
+- **Build Command:** `cd frontend && npm install && npm run build`
+- **Output Directory:** `frontend/dist`
+- **SPA Routing:** Rewrite `/(.*)` -> `/index.html`
+- **Headers:** `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`; `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Required Env Vars:** `VITE_API_URL=https://api.baramatimesswala.com/api` (or Render HTTPS URL) + `VITE_FIREBASE_*` web config for `baramati-messwala` (never backend secrets).
 
 ---
 
-## 4. Post-Deployment Verification Checklist
+## 3. Firebase Deployment (`firebase.json`, `.firebaserc`)
+- **Staging Alias:** `messmate-staging`
+- **Production Project:** `baramati-messwala` (`303461128503`)
+- **Cloud Functions (`functions/`):**
+  - `api` (`onRequest`, `asia-south1`, `maxInstances: 10`, `512MiB`, strict Express CORS allowlist)
+  - `scheduledExpiryReminders` (`0 8 * * *` `Asia/Kolkata`)
+  - `scheduledAutoExpire` (`5 0 * * *` `Asia/Kolkata`)
+  - `scheduledNightlyBackup` (`0 2 * * *` `Asia/Kolkata`)
+  - Note: `ENABLE_CRON_JOBS='false'` is set in `functions/index.js` so in-process `node-cron` never duplicates Cloud Scheduler triggers.
+- **Rules & Indexes:** `firestore.rules`, `firestore.indexes.json`, `storage.rules` (verify in emulator before any deploy).
 
-1. **Verify Backend Health**:
-   ```bash
-   curl -i https://baramati-messwala.onrender.com/api/health
-   ```
-   Must return HTTP 200 with `status: "healthy"` and database connected.
-2. **Verify Frontend Loading**:
-   ```bash
-   curl -i https://baramati-messwala-1.onrender.com
-   ```
-   Must return HTTP 200 OK.
-3. **Verify Owner Login**:
-   Test login using Mobile `9209184035` and confirmed password on the live site.
-4. **Verify Customer Login**:
-   Test approved customer login and QR code generation.
+---
+
+## 4. Custom Domain & DNS Setup (Requires Owner Approval)
+Expected domain mapping:
+- **Frontend (`baramatimesswala.com`, `www.baramatimesswala.com`):**
+  - Apex `A` record `@` -> Vercel Anycast IP (`76.76.21.21`, verify exact target in Vercel Domains dashboard)
+  - `CNAME` record `www` -> `cname.vercel-dns.com`
+- **Backend (`api.baramatimesswala.com`):**
+  - `CNAME` record `api` -> `<messmate-backend>.onrender.com` (verify exact target in Render Custom Domains)
+- **SSL & CORS:** Wait for automatic TLS/SSL provisioning on Vercel and Render, then set `FRONTEND_URL=https://baramatimesswala.com,https://www.baramatimesswala.com` in Render and `VITE_API_URL=https://api.baramatimesswala.com/api` in Vercel.
+
+---
+
+## 5. Rollback & Post-Deploy Verification
+1. Verify `GET /api/health` returns HTTP `200` without exposing secrets.
+2. Verify `GET /api/subscriptions/plans` returns exactly two canonical active plans (`₹1,800` and `₹3,500`).
+3. Verify Admin, Staff, and Customer login + QR attendance + payment approval.
+4. Rollback: keep `autoDeploy: false`, revert to previous Render/Vercel deployment, or switch `DB_DRIVER=postgres` if rolling back Firestore cutover.

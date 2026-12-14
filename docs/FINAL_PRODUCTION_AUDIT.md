@@ -89,6 +89,9 @@
 
 ## 12. Firebase Readiness — **PASS (CONFIGURED — REQUIRES APPROVAL)**
 - `firebase.json` & `.firebaserc`: Firestore rules/indexes, Storage rules, Functions (`functions/`), Hosting (`frontend/dist`), emulator ports (`9099`, `5001`, `8080`, `9199`).
+- **Cloud Functions (`functions/index.js`):** Exports `api` (`onRequest` in `asia-south1`, strict Express CORS allowlist) and `onSchedule` jobs (`scheduledExpiryReminders`, `scheduledAutoExpire`, `scheduledNightlyBackup` in `Asia/Kolkata`, `maxInstances: 1`, `ENABLE_CRON_JOBS='false'`).
+- **Firebase Cloud Messaging (FCM):** Native Capacitor `@capacitor/push-notifications` listener/registration is implemented in `frontend/src/utils/nativeApp.js` (requires `google-services.json` for Android builds). Web push (`firebase-messaging-sw.js`) is not configured.
+- **Related Docs:** [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md), [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [BACKUP_AND_RECOVERY_GUIDE.md](BACKUP_AND_RECOVERY_GUIDE.md), [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).
 
 ## 13. Android Readiness — **BLOCKED (SDK MISSING)**
 - Verified `frontend/capacitor.config.json` (`appId: in.baramatimesswala.messmate`), `frontend/android/app/build.gradle` (`applicationId "in.baramatimesswala.messmate"`, `minifyEnabled true` for release), and `AndroidManifest.xml` (`usesCleartextTraffic="false"`, `allowBackup="false"`, `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `POST_NOTIFICATIONS`).
