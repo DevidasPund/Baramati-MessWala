@@ -11,14 +11,43 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { MenuSkeleton } from '../../components/common/StatePrimitives';
+import { useLanguage } from '../../context/LanguageContext';
 
 const MEAL_META = {
-  LUNCH: { label: 'दुपारचे जेवण (Lunch)', timing: 'दुपारी १२:०० ते ३:००', badge: 'थाळी', accent: 'amber', icon: Sun },
-  DINNER: { label: 'रात्रीचे जेवण (Dinner)', timing: 'संध्याकाळी ७:३० ते १०:३०', badge: 'थाळी', accent: 'indigo', icon: Moon },
-  BREAKFAST: { label: 'सकाळचा नाश्ता (Breakfast)', timing: 'सकाळी ८:०० ते १०:००', badge: 'नाश्ता', accent: 'emerald', icon: Coffee },
+  LUNCH: {
+    labelMr: 'दुपारचे जेवण (Lunch)',
+    labelEn: 'Lunch',
+    timingMr: 'दुपारी १२:०० ते ३:००',
+    timingEn: '12:00 PM – 3:00 PM',
+    badgeMr: 'थाळी',
+    badgeEn: 'Thali',
+    accent: 'amber',
+    icon: Sun,
+  },
+  DINNER: {
+    labelMr: 'रात्रीचे जेवण (Dinner)',
+    labelEn: 'Dinner',
+    timingMr: 'संध्याकाळी ७:३० ते १०:३०',
+    timingEn: '7:30 PM – 10:30 PM',
+    badgeMr: 'थाळी',
+    badgeEn: 'Thali',
+    accent: 'indigo',
+    icon: Moon,
+  },
+  BREAKFAST: {
+    labelMr: 'सकाळचा नाश्ता (Breakfast)',
+    labelEn: 'Breakfast',
+    timingMr: 'सकाळी ८:०० ते १०:००',
+    timingEn: '8:00 AM – 10:00 AM',
+    badgeMr: 'नाश्ता',
+    badgeEn: 'Breakfast',
+    accent: 'emerald',
+    icon: Coffee,
+  },
 };
 
 export const CustomerMenuPage = () => {
+  const { isMarathi } = useLanguage();
   const [activeTab, setActiveTab] = useState('today'); // 'today' | 'weekly'
   const [todayMenus, setTodayMenus] = useState([]);
   const [weeklyMenus, setWeeklyMenus] = useState([]);
@@ -26,23 +55,29 @@ export const CustomerMenuPage = () => {
   const [error, setError] = useState(null);
 
   const defaultMenu = {
-    day: new Intl.DateTimeFormat('mr-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' }).format(new Date()),
-    date: new Date().toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+    day: new Intl.DateTimeFormat(isMarathi ? 'mr-IN' : 'en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' }).format(new Date()),
+    date: new Date().toLocaleDateString(isMarathi ? 'mr-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
     breakfast: {
-      items: ['कांदे पोहे', 'गरमागरम चहा', 'मटकी उसळ'],
-      timing: 'सकाळी ८:०० ते १०:००',
+      items: isMarathi ? ['कांदे पोहे', 'गरमागरम चहा', 'मटकी उसळ'] : ['Kande Pohe', 'Hot Tea', 'Matki Usal'],
+      timing: isMarathi ? 'सकाळी ८:०० ते १०:००' : '8:00 AM – 10:00 AM',
     },
     lunch: {
-      items: ['गरमागरम चपाती (४ नग)', 'शेवभाजी / कोल्हापुरी रस्सा', 'मुगाची डाळ व जिरा राईस', 'काकडी कोशिंबीर व पापड'],
-      timing: 'दुपारी १२:०० ते ३:००',
-      special: 'घरगुती ताज्या मसाल्यात बनवलेली चवदार मेजवानी',
+      items: isMarathi
+        ? ['गरमागरम चपाती (४ नग)', 'शेवभाजी / कोल्हापुरी रस्सा', 'मुगाची डाळ व जिरा राईस', 'काकडी कोशिंबीर व पापड']
+        : ['Hot Chapatis (4)', 'Sev Bhaji / Kolhapuri Curry', 'Moong Dal & Jeera Rice', 'Salad & Papad'],
+      timing: isMarathi ? 'दुपारी १२:०० ते ३:००' : '12:00 PM – 3:00 PM',
+      special: isMarathi ? 'घरगुती ताज्या मसाल्यात बनवलेली चवदार मेजवानी' : 'Freshly prepared homestyle meal',
     },
     dinner: {
-      items: ['फुलके / पोळी', 'पनीर भुर्जी / सुकी भाजी', 'वरण-भात व साजूक तूप', 'टोमॅटो सार'],
-      timing: 'संध्याकाळी ७:३० ते १०:३०',
-      special: 'पचायला हलके व पौष्टिक जेवण',
+      items: isMarathi
+        ? ['फुलके / पोळी', 'पनीर भुर्जी / सुकी भाजी', 'वरण-भात व साजूक तूप', 'टोमॅटो सार']
+        : ['Phulkas / Chapati', 'Paneer Bhurji / Dry Sabzi', 'Dal-Rice & Ghee', 'Tomato Saar'],
+      timing: isMarathi ? 'संध्याकाळी ७:३० ते १०:३०' : '7:30 PM – 10:30 PM',
+      special: isMarathi ? 'पचायला हलके व पौष्टिक जेवण' : 'Light & wholesome evening meal',
     },
-    sundaySpecial: 'रविवार स्पेशल: पुरणपोळी, कटाची आमटी, बटाटा भाजी व बासमती भात',
+    sundaySpecial: isMarathi
+      ? 'रविवार स्पेशल: पुरणपोळी, कटाची आमटी, बटाटा भाजी व बासमती भात'
+      : 'Sunday Special: Puran Poli, Katachi Amti, Batata Bhaji & Basmati Rice',
   };
 
   useEffect(() => {
@@ -59,7 +94,7 @@ export const CustomerMenuPage = () => {
         const weekList = weeklyRes?.data?.menus || [];
         setWeeklyMenus(Array.isArray(weekList) ? weekList : []);
       } catch {
-        setError('मेनू माहिती लोड करता आली नाही.');
+        setError(isMarathi ? 'मेनू माहिती लोड करता आली नाही.' : 'Failed to load menu.');
       } finally {
         setLoading(false);
       }
@@ -94,15 +129,15 @@ export const CustomerMenuPage = () => {
               <IconComp className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">{live?.title || meta.label}</h2>
+              <h2 className="text-base font-bold text-slate-900">{live?.title || (isMarathi ? meta.labelMr : meta.labelEn)}</h2>
               <div className="text-[11px] text-slate-500 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
-                <span>{meta.timing}</span>
+                <span>{isMarathi ? meta.timingMr : meta.timingEn}</span>
               </div>
             </div>
           </div>
           <span className="px-2.5 py-1 bg-[#FAF6ED] text-[#205D48] text-[11px] font-bold rounded-lg border border-[#EAE3D2]">
-            {live ? 'आजचा मेनू' : meta.badge}
+            {live ? (isMarathi ? 'आजचा मेनू' : "Today's Menu") : (isMarathi ? meta.badgeMr : meta.badgeEn)}
           </span>
         </div>
 
@@ -140,13 +175,15 @@ export const CustomerMenuPage = () => {
         <div className="relative z-10 space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 rounded-full text-[11px] font-bold tracking-wide text-[#FAF6ED]">
             <Sparkles className="w-3.5 h-3.5 text-[#FFC94A]" />
-            बारामतीचा डबेवाला • अस्सल घरगुती चव
+            {isMarathi ? 'बारामती मेसवाला • अस्सल घरगुती चव' : 'Baramati Messwala • Authentic Homestyle Taste'}
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-            आजचा ताजा मेस मेनू
+            {isMarathi ? 'आजचा ताजा मेस मेनू' : "Today's Fresh Mess Menu"}
           </h1>
           <p className="text-xs sm:text-sm text-[#FAF6ED]/85 font-medium">
-            {defaultMenu.day}, {defaultMenu.date} रोजीचे रुचकर व सात्त्विक जेवण
+            {isMarathi
+              ? `${defaultMenu.day}, ${defaultMenu.date} रोजीचे रुचकर व सात्त्विक जेवण`
+              : `Fresh & wholesome meals for ${defaultMenu.day}, ${defaultMenu.date}`}
           </p>
         </div>
       </div>
@@ -160,7 +197,7 @@ export const CustomerMenuPage = () => {
             activeTab === 'today' ? 'bg-[#205D48] text-white' : 'bg-white text-slate-700 border border-slate-200'
           }`}
         >
-          आजचा मेनू (Daily)
+          {isMarathi ? 'आजचा मेनू (Daily)' : "Today's Menu (Daily)"}
         </button>
         <button
           type="button"
@@ -170,7 +207,7 @@ export const CustomerMenuPage = () => {
           }`}
         >
           <Calendar className="w-3.5 h-3.5" />
-          <span>साप्ताहिक मेनू (Weekly)</span>
+          <span>{isMarathi ? 'साप्ताहिक मेनू (Weekly)' : 'Weekly Menu'}</span>
         </button>
       </div>
 
@@ -183,7 +220,9 @@ export const CustomerMenuPage = () => {
       ) : activeTab === 'weekly' ? (
         weeklyMenus.length === 0 ? (
           <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs font-semibold text-slate-500">
-            पुढील ७ दिवसांचा विशेष मेनू अद्याप प्रकाशित झालेला नाही. दैनंदिन नियमित मेनू लागू राहील.
+            {isMarathi
+              ? 'पुढील ७ दिवसांचा विशेष मेनू अद्याप प्रकाशित झालेला नाही. दैनंदिन नियमित मेनू लागू राहील.'
+              : 'No special menu published for the next 7 days. Standard daily menu applies.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -192,7 +231,7 @@ export const CustomerMenuPage = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-bold text-[#205D48]">{m.date}</span>
                   <span className="px-2 py-0.5 rounded-lg bg-[#FAF6ED] text-[11px] font-bold text-[#205D48]">
-                    {MEAL_META[m.mealType]?.badge || m.mealType}
+                    {(isMarathi ? MEAL_META[m.mealType]?.badgeMr : MEAL_META[m.mealType]?.badgeEn) || m.mealType}
                   </span>
                 </div>
                 <h3 className="text-sm font-extrabold text-slate-900">{m.title}</h3>
@@ -214,9 +253,11 @@ export const CustomerMenuPage = () => {
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-purple-950">रविवार महा-विशेष मेजवानी</h2>
+                <h2 className="text-base font-bold text-purple-950">
+                  {isMarathi ? 'रविवार महा-विशेष मेजवानी' : 'Sunday Special Feast'}
+                </h2>
                 <div className="text-[11px] text-purple-700 font-medium">
-                  दर रविवारी विशेष मिष्टान्न व गोड जेवण
+                  {isMarathi ? 'दर रविवारी विशेष मिष्टान्न व गोड जेवण' : 'Special sweet dish every Sunday'}
                 </div>
               </div>
             </div>
@@ -226,7 +267,9 @@ export const CustomerMenuPage = () => {
             </p>
 
             <p className="text-[11px] text-purple-700 mt-3">
-              * रविवारचे जेवण दुपारी १२:०० ते ०३:३० पर्यंत उपलब्ध असते.
+              {isMarathi
+                ? '* रविवारचे जेवण दुपारी १२:०० ते ०३:३० पर्यंत उपलब्ध असते.'
+                : '* Sunday lunch is served from 12:00 PM to 3:30 PM.'}
             </p>
           </div>
         </div>
@@ -239,9 +282,13 @@ export const CustomerMenuPage = () => {
             <HeartHandshake className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-bold text-slate-900">१००% शुद्ध, स्वच्छ व सात्त्विक आहार</div>
+            <div className="text-xs font-bold text-slate-900">
+              {isMarathi ? '१००% शुद्ध, स्वच्छ व सात्त्विक आहार' : '100% Pure, Hygienic & Wholesome Meals'}
+            </div>
             <div className="text-[11px] text-slate-500">
-              बारामती मेसवाला येथे दररोज उच्च दर्जाचे तेल, ताजी भाजी आणि आर.ओ. फिल्टर पाण्याचा वापर केला जातो.
+              {isMarathi
+                ? 'बारामती मेसवाला येथे दररोज उच्च दर्जाचे तेल, ताजी भाजी आणि आर.ओ. फिल्टर पाण्याचा वापर केला जातो.'
+                : 'Baramati Messwala uses fresh produce, quality cooking oil, and RO purified water daily.'}
             </div>
           </div>
         </div>

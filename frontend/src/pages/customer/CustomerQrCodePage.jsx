@@ -15,37 +15,50 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 const CACHE_KEY = 'messmate_cached_customer_qr';
 
 const SUBSCRIPTION_STATUS_META = {
   ACTIVE: {
-    label: 'सक्रिय प्लॅन (Active)',
+    labelMr: 'सक्रिय प्लॅन (Active)',
+    labelEn: 'Active Plan',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     icon: CheckCircle2,
   },
+  UPCOMING: {
+    labelMr: 'येणारा प्लॅन (Upcoming)',
+    labelEn: 'Upcoming Plan',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: Clock,
+  },
   PAUSED: {
-    label: 'प्लॅन तात्पुरता बंद (Paused)',
+    labelMr: 'प्लॅन तात्पुरता बंद (Paused)',
+    labelEn: 'Plan Paused',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     icon: AlertTriangle,
   },
   PENDING: {
-    label: 'मंजुरी प्रलंबित (Pending Approval)',
+    labelMr: 'मंजुरी प्रलंबित (Pending Approval)',
+    labelEn: 'Pending Approval',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
     icon: AlertTriangle,
   },
   EXPIRED: {
-    label: 'सबस्क्रिप्शन मुदत संपली (Expired)',
+    labelMr: 'सबस्क्रिप्शन मुदत संपली (Expired)',
+    labelEn: 'Subscription Expired',
     badgeClass: 'bg-red-50 text-red-700 border-red-200',
     icon: AlertTriangle,
   },
   CANCELLED: {
-    label: 'सबस्क्रिप्शन रद्द (Cancelled)',
+    labelMr: 'सबस्क्रिप्शन रद्द (Cancelled)',
+    labelEn: 'Subscription Cancelled',
     badgeClass: 'bg-red-50 text-red-700 border-red-200',
     icon: AlertTriangle,
   },
   NONE: {
-    label: 'कोणताही प्लॅन नाही (No Plan)',
+    labelMr: 'कोणताही प्लॅन नाही (No Plan)',
+    labelEn: 'No Plan',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     icon: AlertTriangle,
   },
@@ -53,6 +66,7 @@ const SUBSCRIPTION_STATUS_META = {
 
 export const CustomerQrCodePage = () => {
   const { user } = useAuth();
+  const { isMarathi } = useLanguage();
   const customer = user?.customer;
 
   const [fullscreen, setFullscreen] = useState(false);
@@ -134,7 +148,7 @@ export const CustomerQrCodePage = () => {
     return () => clearInterval(tick);
   }, [passData?.expiresAt, fetchDynamicQrPass]);
 
-  const activeName = passData?.customer?.name || customer?.name || cachedQr?.name || 'सभासद';
+  const activeName = passData?.customer?.name || customer?.name || cachedQr?.name || (isMarathi ? 'सभासद' : 'Member');
   const activeCode = passData?.customer?.customerCode || customer?.customerCode || cachedQr?.customerCode || '';
   const activeQrValue =
     (!isOfflinePass && passData?.signedQrToken) ||
@@ -168,7 +182,7 @@ export const CustomerQrCodePage = () => {
       downloadLink.download = `${activeCode || 'Baramati_MessWala'}_QR.png`;
       downloadLink.href = pngFile;
       downloadLink.click();
-      toast.success('QR कोड फोन गॅलरीमध्ये सेव्ह केला!');
+      toast.success(isMarathi ? 'QR कोड फोन गॅलरीमध्ये सेव्ह केला!' : 'QR code saved to device!');
     };
     img.src = url;
   };
@@ -177,17 +191,19 @@ export const CustomerQrCodePage = () => {
     <div className="max-w-md mx-auto space-y-6">
       <div className="text-center space-y-1">
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          माझा वैयक्तिक डायनिंग QR कोड
+          {isMarathi ? 'माझा वैयक्तिक डायनिंग QR कोड' : 'My Personal Dining QR Code'}
         </h1>
         <p className="text-xs text-slate-500 font-medium">
-          जेवणाच्या वेळी मेस काऊंटरवर हा सुरक्षित QR पास स्कॅन करण्यासाठी दाखवा
+          {isMarathi
+            ? 'जेवणाच्या वेळी मेस काऊंटरवर हा सुरक्षित QR पास स्कॅन करण्यासाठी दाखवा'
+            : 'Show this secure QR pass at the mess counter during mealtime'}
         </p>
       </div>
 
       {usingOfflineCard && (
         <div className="bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold">
           <WifiOff className="w-4 h-4 text-amber-600" />
-          <span>ऑफलाइन मोड: कॅश केलेला QR पास उपलब्ध आहे</span>
+          <span>{isMarathi ? 'ऑफलाइन मोड: कॅश केलेला QR पास उपलब्ध आहे' : 'Offline mode: cached QR pass shown'}</span>
         </div>
       )}
 
@@ -195,7 +211,7 @@ export const CustomerQrCodePage = () => {
         <div className="space-y-1.5 pb-4 border-b border-slate-100">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-[#d6112b] rounded-full text-xs font-bold mb-1 border border-red-100">
             <User className="w-3.5 h-3.5" />
-            <span>बारामतीचा डबेवाला सभासद</span>
+            <span>{isMarathi ? 'बारामती मेसवाला सभासद' : 'Baramati Messwala Member'}</span>
           </div>
           <h2 className="text-xl font-black text-slate-900">{activeName}</h2>
           <p className="text-xs font-mono font-bold text-[#d6112b] tracking-wider">
@@ -205,7 +221,7 @@ export const CustomerQrCodePage = () => {
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusMeta.badgeClass}`}>
               <StatusIcon className="w-3.5 h-3.5" />
-              <span>{passData?.activeSubscription?.planName || statusMeta.label}</span>
+              <span>{passData?.activeSubscription?.planName || (isMarathi ? statusMeta.labelMr : statusMeta.labelEn)}</span>
             </span>
           </div>
         </div>
@@ -222,7 +238,7 @@ export const CustomerQrCodePage = () => {
             />
           ) : (
             <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-600 font-medium">
-              QR कोड लोड होत आहे...
+              {isMarathi ? 'QR कोड लोड होत आहे...' : 'Loading QR code...'}
             </div>
           )}
         </div>
@@ -232,9 +248,9 @@ export const CustomerQrCodePage = () => {
           <div className="flex items-center gap-1.5 font-bold text-slate-700">
             <Clock className="w-3.5 h-3.5 text-indigo-600" />
             {passData?.signedQrToken && !isOfflinePass ? (
-              <span>नवीन सुरक्षित पास: {secondsLeft}s</span>
+              <span>{isMarathi ? `नवीन सुरक्षित पास: ${secondsLeft}s` : `Refreshing pass in: ${secondsLeft}s`}</span>
             ) : (
-              <span>ऑफलाइन स्टॅटिक पास</span>
+              <span>{isMarathi ? 'ऑफलाइन स्टॅटिक पास' : 'Offline static pass'}</span>
             )}
           </div>
           <button
@@ -244,7 +260,7 @@ export const CustomerQrCodePage = () => {
             className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-bold disabled:opacity-75"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingPass ? 'animate-spin' : ''}`} />
-            <span>रिफ्रेश</span>
+            <span>{isMarathi ? 'रिफ्रेश' : 'Refresh'}</span>
           </button>
         </div>
 
@@ -256,7 +272,7 @@ export const CustomerQrCodePage = () => {
             className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all min-h-[44px]"
           >
             <Maximize2 className="w-4 h-4 text-blue-600" />
-            <span>फुलस्क्रीन दाखवा</span>
+            <span>{isMarathi ? 'फुलस्क्रीन दाखवा' : 'Fullscreen QR'}</span>
           </button>
 
           <button
@@ -265,19 +281,29 @@ export const CustomerQrCodePage = () => {
             className="flex-1 py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-600/20 min-h-[44px]"
           >
             <Download className="w-4 h-4" />
-            <span>गॅलरीमध्ये सेव्ह करा</span>
+            <span>{isMarathi ? 'गॅलरीमध्ये सेव्ह करा' : 'Save QR Image'}</span>
           </button>
         </div>
 
         <div className="space-y-2 text-xs text-slate-700 bg-blue-50/60 p-4 rounded-2xl border border-blue-100 text-left">
           <div className="flex items-center gap-2 font-bold text-blue-950">
             <ShieldCheck className="w-4 h-4 text-blue-600" />
-            <span>हजेरी नोंदणी नियम:</span>
+            <span>{isMarathi ? 'हजेरी नोंदणी नियम:' : 'Attendance Rules:'}</span>
           </div>
           <p className="text-[11px] text-slate-600 leading-relaxed">
-            • आपल्या चालू सबस्क्रिप्शननुसार (दुपार / रात्र) दररोज वैध राहील.<br />
-            • हा सुरक्षित QR पास दर २ मिनिटांनी आपोआप रिफ्रेश होतो आणि यात कोणताही वैयक्तिक फोन नंबर किंवा पासवर्ड नसतो.<br />
-            • एका जेवणासाठी (दुपार किंवा रात्र) फक्त एकदाच हजेरी नोंदवली जाईल.
+            {isMarathi ? (
+              <>
+                • आपल्या चालू सबस्क्रिप्शननुसार (दुपार / रात्र) दररोज वैध राहील.<br />
+                • हा सुरक्षित QR पास दर २ मिनिटांनी आपोआप रिफ्रेश होतो आणि यात कोणताही वैयक्तिक फोन नंबर किंवा पासवर्ड नसतो.<br />
+                • एका जेवणासाठी (दुपार किंवा रात्र) फक्त एकदाच हजेरी नोंदवली जाईल.
+              </>
+            ) : (
+              <>
+                • Valid daily according to your active subscription (Lunch / Dinner).<br />
+                • This secure QR pass refreshes automatically every 2 minutes and contains no phone number or password.<br />
+                • Only one attendance entry is allowed per meal session.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -289,7 +315,7 @@ export const CustomerQrCodePage = () => {
             type="button"
             onClick={() => setFullscreen(false)}
             className="absolute top-5 right-5 p-3 rounded-full bg-white/20 text-white hover:bg-white/30 transition-all min-h-[48px] min-w-[48px] flex items-center justify-center"
-            title="बंद करा"
+            title={isMarathi ? 'बंद करा' : 'Close'}
           >
             <X className="w-6 h-6" />
           </button>
@@ -312,7 +338,8 @@ export const CustomerQrCodePage = () => {
             </div>
 
             <p className="text-xs text-slate-500 font-semibold">
-              मेस काऊंटर स्कॅनरसमोर हा कोड दाखवा {secondsLeft > 0 ? `(${secondsLeft}s)` : ''}
+              {isMarathi ? 'मेस काऊंटर स्कॅनरसमोर हा कोड दाखवा' : 'Show this code to the mess counter scanner'}{' '}
+              {secondsLeft > 0 ? `(${secondsLeft}s)` : ''}
             </p>
 
             <button
@@ -320,7 +347,7 @@ export const CustomerQrCodePage = () => {
               onClick={() => setFullscreen(false)}
               className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl text-xs min-h-[44px]"
             >
-              पूर्ण झाले / बंद करा
+              {isMarathi ? 'पूर्ण झाले / बंद करा' : 'Done / Close'}
             </button>
           </div>
         </div>

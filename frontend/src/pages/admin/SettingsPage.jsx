@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const SettingsPage = () => {
+  const { isMarathi } = useLanguage();
   const [settings, setSettings] = useState({
     businessName: 'Baramati Messwala',
     tagline: 'Manage Your Mess, The Smart Way!',
@@ -51,9 +53,9 @@ export const SettingsPage = () => {
     setBackingUp(true);
     try {
       const res = await api.post('/admin/backup/now');
-      toast.success(res.message || 'डेटाबॅकअप यशस्वीरित्या पूर्ण झाला!');
+      toast.success(res.message || (isMarathi ? 'डेटाबॅकअप यशस्वीरित्या पूर्ण झाला!' : 'Database backup completed!'));
     } catch (err) {
-      toast.error(err.message || 'बॅकअप घेण्यात अडचण आली.');
+      toast.error(err.message || (isMarathi ? 'बॅकअप घेण्यात अडचण आली.' : 'Failed to create backup.'));
     } finally {
       setBackingUp(false);
     }
@@ -74,7 +76,7 @@ export const SettingsPage = () => {
           }));
         }
       } catch (err) {
-        toast.error('सेटिंग्ज लोड करता आल्या नाहीत');
+        toast.error(isMarathi ? 'सेटिंग्ज लोड करता आल्या नाहीत' : 'Failed to load settings');
       } finally {
         setLoading(false);
       }
@@ -87,9 +89,9 @@ export const SettingsPage = () => {
     setSaving(true);
     try {
       const res = await api.put('/settings', settings);
-      toast.success(res.message || 'सर्व व्यावसायिक सेटिंग्ज यशस्वीरित्या सेव्ह केल्या!');
+      toast.success(res.message || (isMarathi ? 'सर्व व्यावसायिक सेटिंग्ज यशस्वीरित्या सेव्ह केल्या!' : 'Settings saved successfully!'));
     } catch (err) {
-      toast.error(err.message || 'सेटिंग्ज जतन करता आल्या नाहीत');
+      toast.error(err.message || (isMarathi ? 'सेटिंग्ज जतन करता आल्या नाहीत' : 'Failed to save settings'));
     } finally {
       setSaving(false);
     }
@@ -100,10 +102,12 @@ export const SettingsPage = () => {
       <div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
           <Settings className="w-6 h-6 text-blue-600" />
-          <span>मेस व्यावसायिक व सिस्टीम सेटिंग्ज (Settings)</span>
+          <span>{isMarathi ? 'मेस व्यावसायिक व सिस्टीम सेटिंग्ज' : 'Business & System Settings'}</span>
         </h1>
         <p className="text-xs text-slate-500 font-medium">
-          बारामती मेस माहिती, अधिकृत UPI बिलिंग (बारामतीचा डबेवाला), जेवणाच्या वेळा आणि WhatsApp Cloud API
+          {isMarathi
+            ? 'बारामती मेसवाला माहिती, अधिकृत UPI बिलिंग, जेवणाच्या वेळा आणि WhatsApp Cloud API'
+            : 'Baramati Messwala profile, UPI billing, kitchen timings, and WhatsApp Cloud API'}
         </p>
       </div>
 
@@ -112,12 +116,14 @@ export const SettingsPage = () => {
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm pb-2 border-b border-slate-100">
             <Building className="w-4 h-4 text-blue-600" />
-            <span>मेस व्यवसाय ब्रँडिंग व संपर्क माहिती</span>
+            <span>{isMarathi ? 'मेस व्यवसाय ब्रँडिंग व संपर्क माहिती' : 'Business Identity & Contact'}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मेस व्यवसायाचे नाव</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'मेस व्यवसायाचे नाव' : 'Business Name'}
+              </label>
               <input
                 type="text"
                 required
@@ -128,7 +134,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">टॅगलाइन (Tagline)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'टॅगलाइन (Tagline)' : 'Tagline'}
+              </label>
               <input
                 type="text"
                 value={settings.tagline}
@@ -138,7 +146,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">हेल्पलाइन फोन क्रमांक</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'हेल्पलाइन फोन क्रमांक' : 'Helpline Phone'}
+              </label>
               <input
                 type="text"
                 value={settings.phone}
@@ -148,7 +158,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">अधिकृत संपर्क ईमेल</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'अधिकृत संपर्क ईमेल' : 'Official Contact Email'}
+              </label>
               <input
                 type="email"
                 value={settings.email}
@@ -158,7 +170,9 @@ export const SettingsPage = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मेस प्रत्यक्ष पत्ता</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'मेस प्रत्यक्ष पत्ता' : 'Mess Address'}
+              </label>
               <input
                 type="text"
                 value={settings.address}
@@ -173,12 +187,14 @@ export const SettingsPage = () => {
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm pb-2 border-b border-slate-100">
             <IndianRupee className="w-4 h-4 text-emerald-600" />
-            <span>अधिकृत PhonePe / UPI पेमेंट माहिती आणि अतिरिक्त जेवण दर</span>
+            <span>{isMarathi ? 'अधिकृत PhonePe / UPI पेमेंट माहिती आणि अतिरिक्त जेवण दर' : 'UPI Payment & Extra Meal Rates'}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मेस UPI ID</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'मेस UPI ID' : 'Mess UPI ID'}
+              </label>
               <input
                 type="text"
                 required
@@ -189,7 +205,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">अधिकृत पेयी नाव (UPI Payee Name)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'अधिकृत पेयी नाव (UPI Payee Name)' : 'UPI Payee Name'}
+              </label>
               <input
                 type="text"
                 required
@@ -200,7 +218,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">अतिरिक्त नाश्ता दर (₹)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'अतिरिक्त नाश्ता दर (₹)' : 'Extra Breakfast Rate (₹)'}
+              </label>
               <input
                 type="number"
                 value={settings.extraBreakfastPrice}
@@ -210,7 +230,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">अतिरिक्त दुपार जेवण दर (₹)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'अतिरिक्त दुपार जेवण दर (₹)' : 'Extra Lunch Rate (₹)'}
+              </label>
               <input
                 type="number"
                 value={settings.extraLunchPrice}
@@ -220,7 +242,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">अतिरिक्त रात्र जेवण दर (₹)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'अतिरिक्त रात्र जेवण दर (₹)' : 'Extra Dinner Rate (₹)'}
+              </label>
               <input
                 type="number"
                 value={settings.extraDinnerPrice}
@@ -230,7 +254,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">पाहुणे थाळी दर (Guest Meal ₹)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'पाहुणे थाळी दर (Guest Meal ₹)' : 'Guest Meal Rate (₹)'}
+              </label>
               <input
                 type="number"
                 value={settings.guestMealPrice}
@@ -245,12 +271,14 @@ export const SettingsPage = () => {
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm pb-2 border-b border-slate-100">
             <Clock className="w-4 h-4 text-blue-600" />
-            <span>दैनिक मेस सेवा वेळा (Kitchen Timings)</span>
+            <span>{isMarathi ? 'दैनिक मेस सेवा वेळा (Kitchen Timings)' : 'Daily Kitchen Timings'}</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">नाश्ता सुरु</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'नाश्ता सुरु' : 'Breakfast Start'}
+              </label>
               <input
                 type="time"
                 value={settings.breakfastStartTime}
@@ -259,7 +287,9 @@ export const SettingsPage = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">नाश्ता समाप्त</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'नाश्ता समाप्त' : 'Breakfast End'}
+              </label>
               <input
                 type="time"
                 value={settings.breakfastEndTime}
@@ -269,7 +299,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">दुपार जेवण सुरु</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'दुपार जेवण सुरु' : 'Lunch Start'}
+              </label>
               <input
                 type="time"
                 value={settings.lunchStartTime}
@@ -278,7 +310,9 @@ export const SettingsPage = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">दुपार जेवण समाप्त</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'दुपार जेवण समाप्त' : 'Lunch End'}
+              </label>
               <input
                 type="time"
                 value={settings.lunchEndTime}
@@ -288,7 +322,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">रात्रीचे जेवण सुरु</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'रात्रीचे जेवण सुरु' : 'Dinner Start'}
+              </label>
               <input
                 type="time"
                 value={settings.dinnerStartTime}
@@ -297,7 +333,9 @@ export const SettingsPage = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">रात्रीचे जेवण समाप्त</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'रात्रीचे जेवण समाप्त' : 'Dinner End'}
+              </label>
               <input
                 type="time"
                 value={settings.dinnerEndTime}
@@ -313,7 +351,7 @@ export const SettingsPage = () => {
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
               <Smartphone className="w-4 h-4 text-emerald-600" />
-              <span>WhatsApp Cloud API संरचना</span>
+              <span>{isMarathi ? 'WhatsApp Cloud API संरचना' : 'WhatsApp Cloud API Configuration'}</span>
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -323,17 +361,23 @@ export const SettingsPage = () => {
                 onChange={(e) => setSettings({ ...settings, whatsappEnabled: e.target.checked })}
                 className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
               />
-              <label htmlFor="waToggle" className="font-bold text-slate-800">लाइव्ह Cloud API सक्षम करा</label>
+              <label htmlFor="waToggle" className="font-bold text-slate-800">
+                {isMarathi ? 'लाइव्ह Cloud API सक्षम करा' : 'Enable Live Cloud API'}
+              </label>
             </div>
           </div>
 
           <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-            हे बंद असताना किंवा माहिती रिक्त असल्यास, MessMate मधील इनबिल्ट <strong>मॉक नोटिफिकेशन प्रोव्हायडर</strong> वापरले जाते, ज्याद्वारे ग्राहकांच्या ॲपमधील इनबॉक्समध्ये सर्व सूचना तात्काळ सिंक होतात.
+            {isMarathi
+              ? 'हे बंद असताना किंवा माहिती रिक्त असल्यास, MessMate मधील इनबिल्ट मॉक नोटिफिकेशन प्रोव्हायडर वापरले जाते, ज्याद्वारे ग्राहकांच्या ॲपमधील इनबॉक्समध्ये सर्व सूचना तात्काळ सिंक होतात.'
+              : 'When disabled or unconfigured, MessMate uses the built-in mock provider so notifications sync to the customer in-app inbox.'}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">फोन नंबर ID (Phone Number ID)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'फोन नंबर ID (Phone Number ID)' : 'Phone Number ID'}
+              </label>
               <input
                 type="text"
                 placeholder="उदा. 1029384756"
@@ -344,7 +388,9 @@ export const SettingsPage = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">बिझनेस अकाउंट ID</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'बिझनेस अकाउंट ID' : 'Business Account ID'}
+              </label>
               <input
                 type="text"
                 placeholder="उदा. 9876543210"
@@ -355,7 +401,9 @@ export const SettingsPage = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">सिस्टीम ॲक्सेस टोकन (System Access Token)</label>
+              <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                {isMarathi ? 'सिस्टीम ॲक्सेस टोकन (System Access Token)' : 'System Access Token'}
+              </label>
               <input
                 type="password"
                 placeholder="EAAG..."
@@ -372,20 +420,22 @@ export const SettingsPage = () => {
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
               <Database className="w-4 h-4 text-emerald-600" />
-              <span>डेटा सुरक्षितता व ऑटो-बॅकअप (Data Backup & Safety)</span>
+              <span>{isMarathi ? 'डेटा सुरक्षितता व ऑटो-बॅकअप (Data Backup & Safety)' : 'Data Backup & Safety'}</span>
             </div>
             <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              दररोज ०२:०० AM सक्रिय
+              {isMarathi ? 'दररोज ०२:०० AM सक्रिय' : 'Daily 02:00 AM Active'}
             </span>
           </div>
 
           <p className="text-xs text-slate-500 leading-relaxed font-medium">
-            दररोज रात्री ०२:०० वाजता (IST) सर्व ग्राहक, सबस्क्रिप्शन, हजेरी व पेमेंट डेटाचा स्वयंचलित सुरक्षित बॅकअप घेतला जातो. सिस्टीम मागील १४ बॅकअप सुरक्षित ठेवते.
+            {isMarathi
+              ? 'दररोज रात्री ०२:०० वाजता (IST) सर्व ग्राहक, सबस्क्रिप्शन, हजेरी व पेमेंट डेटाचा स्वयंचलित सुरक्षित बॅकअप घेतला जातो. सिस्टीम मागील १४ बॅकअप सुरक्षित ठेवते.'
+              : 'Automatic encrypted backups run daily at 02:00 AM IST, retaining the latest 14 backups.'}
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-200/80 gap-3">
             <div className="text-xs text-slate-700 font-semibold">
-              <span>स्थानिक व क्लाऊड डेटाबॅकअप फाईल तयार करा:</span>
+              <span>{isMarathi ? 'स्थानिक व क्लाऊड डेटाबॅकअप फाईल तयार करा:' : 'Create on-demand database backup:'}</span>
             </div>
             <button
               type="button"
@@ -394,7 +444,11 @@ export const SettingsPage = () => {
               className="px-5 py-2.5 bg-[#205D48] hover:bg-[#184838] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-75 cursor-pointer min-h-[40px]"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${backingUp ? 'animate-spin' : ''}`} />
-              <span>{backingUp ? 'बॅकअप तयार होत आहे...' : 'डेटाबॅकअप आत्ताच घ्या (Backup Now)'}</span>
+              <span>
+                {backingUp
+                  ? (isMarathi ? 'बॅकअप तयार होत आहे...' : 'Creating Backup...')
+                  : (isMarathi ? 'डेटाबॅकअप आत्ताच घ्या (Backup Now)' : 'Backup Now')}
+              </span>
             </button>
           </div>
         </div>
@@ -403,7 +457,10 @@ export const SettingsPage = () => {
         <div className="p-4 bg-slate-100 rounded-2xl border border-slate-200 flex items-center justify-between text-xs text-slate-600">
           <div className="flex items-center gap-2">
             <HeartHandshake className="w-4 h-4 text-blue-600" />
-            <span>प्रणाली विकासक: <strong className="text-slate-900 font-bold">देविदास पुंड (Devidas Pund)</strong></span>
+            <span>
+              {isMarathi ? 'प्रणाली विकासक:' : 'Developed by:'}{' '}
+              <strong className="text-slate-900 font-bold">देविदास पुंड (Devidas Pund)</strong>
+            </span>
           </div>
           <span className="font-mono text-slate-600 text-[11px]">MessMate Production v1.0.0</span>
         </div>
@@ -414,7 +471,11 @@ export const SettingsPage = () => {
           className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-75"
         >
           <Save className="w-4 h-4" />
-          <span>{saving ? 'सेटिंग्ज जतन होत आहेत...' : 'सर्व सेटिंग्ज सेव्ह करा'}</span>
+          <span>
+            {saving
+              ? (isMarathi ? 'सेटिंग्ज जतन होत आहेत...' : 'Saving Settings...')
+              : (isMarathi ? 'सर्व सेटिंग्ज सेव्ह करा' : 'Save All Settings')}
+          </span>
         </button>
       </form>
     </div>

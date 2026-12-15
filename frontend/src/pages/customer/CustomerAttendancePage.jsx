@@ -27,7 +27,7 @@ export const CustomerAttendancePage = () => {
           setRecords(res.data.attendance);
         }
       } catch (err) {
-        toast.error('हजेरी इतिहास लोड करण्यात अडचण आली');
+        toast.error(isMarathi ? 'हजेरी इतिहास लोड करण्यात अडचण आली' : 'Failed to load attendance history');
       } finally {
         setLoading(false);
       }
@@ -48,20 +48,22 @@ export const CustomerAttendancePage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            दैनिक हजेरी इतिहास
+            {isMarathi ? 'दैनिक हजेरी इतिहास' : 'Daily Attendance History'}
           </h2>
           <p className="text-xs text-slate-500 font-medium">
-            बारामती मेसवाला येथे घेतलेल्या जेवणाची संपूर्ण नोंद
+            {isMarathi
+              ? 'बारामती मेसवाला येथे घेतलेल्या जेवणाची संपूर्ण नोंद'
+              : 'Complete record of meals attended at Baramati Messwala'}
           </p>
         </div>
 
         {/* Meal Filter Pills */}
         <div className="flex items-center gap-1.5 bg-white p-1 rounded-2xl border border-slate-200 text-xs font-bold">
           {[
-            { id: 'ALL', name: 'सर्व' },
-            { id: 'BREAKFAST', name: 'नाश्ता' },
-            { id: 'LUNCH', name: 'दुपारचे' },
-            { id: 'DINNER', name: 'रात्रीचे' },
+            { id: 'ALL', name: isMarathi ? 'सर्व' : 'All' },
+            { id: 'BREAKFAST', name: isMarathi ? 'नाश्ता' : 'Breakfast' },
+            { id: 'LUNCH', name: isMarathi ? 'दुपारचे' : 'Lunch' },
+            { id: 'DINNER', name: isMarathi ? 'रात्रीचे' : 'Dinner' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -81,27 +83,35 @@ export const CustomerAttendancePage = () => {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mobile-cards-scroll mobile-cards-scroll-compact">
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">एकूण हजेरी</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">
+            {isMarathi ? 'एकूण हजेरी' : 'Total Attendance'}
+          </span>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{records.length}</div>
-          <div className="text-[10px] text-slate-600">एकूण जेवणे</div>
+          <div className="text-[10px] text-slate-600">{isMarathi ? 'एकूण जेवणे' : 'Total Meals'}</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 block">सकाळचा नाश्ता</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 block">
+            {isMarathi ? 'सकाळचा नाश्ता' : 'Breakfast'}
+          </span>
           <div className="text-xl sm:text-2xl font-extrabold text-orange-600 mt-0.5 sm:mt-1">{breakfastCount}</div>
-          <div className="text-[10px] text-slate-600">वेळा नाश्ता</div>
+          <div className="text-[10px] text-slate-600">{isMarathi ? 'वेळा नाश्ता' : 'Breakfasts'}</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">दुपारचे जेवण</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">
+            {isMarathi ? 'दुपारचे जेवण' : 'Lunch'}
+          </span>
           <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5 sm:mt-1">{lunchCount}</div>
-          <div className="text-[10px] text-slate-600">वेळा दुपारचे</div>
+          <div className="text-[10px] text-slate-600">{isMarathi ? 'वेळा दुपारचे' : 'Lunches'}</div>
         </div>
 
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">रात्रीचे जेवण</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+            {isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
+          </span>
           <div className="text-xl sm:text-2xl font-extrabold text-blue-600 mt-0.5 sm:mt-1">{dinnerCount}</div>
-          <div className="text-[10px] text-slate-600">वेळा रात्रीचे</div>
+          <div className="text-[10px] text-slate-600">{isMarathi ? 'वेळा रात्रीचे' : 'Dinners'}</div>
         </div>
       </div>
 
@@ -148,7 +158,7 @@ export const CustomerAttendancePage = () => {
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : 'bg-blue-50 text-blue-700 border border-blue-200'
                   }`}>
-                    {r.mealType === 'BREAKFAST' ? 'नाश्ता' : r.mealType === 'LUNCH' ? 'दुपारचे जेवण' : 'रात्रीचे जेवण'}
+                    {r.mealType === 'BREAKFAST' ? (isMarathi ? 'नाश्ता' : 'Breakfast') : r.mealType === 'LUNCH' ? (isMarathi ? 'दुपारचे जेवण' : 'Lunch') : (isMarathi ? 'रात्रीचे जेवण' : 'Dinner')}
                   </span>
                 </div>
               ))}
@@ -158,11 +168,11 @@ export const CustomerAttendancePage = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                 <tr>
-                  <th className="py-3.5 px-5">तारीख</th>
-                  <th className="py-3.5 px-5">जेवणाचा प्रकार</th>
-                  <th className="py-3.5 px-5">नोंदणी वेळ</th>
-                  <th className="py-3.5 px-5">नोंदणी पद्धत</th>
-                  <th className="py-3.5 px-5 text-right">स्थिती</th>
+                  <th className="py-3.5 px-5">{isMarathi ? 'तारीख' : 'Date'}</th>
+                  <th className="py-3.5 px-5">{isMarathi ? 'जेवणाचा प्रकार' : 'Meal Type'}</th>
+                  <th className="py-3.5 px-5">{isMarathi ? 'नोंदणी वेळ' : 'Time'}</th>
+                  <th className="py-3.5 px-5">{isMarathi ? 'नोंदणी पद्धत' : 'Method'}</th>
+                  <th className="py-3.5 px-5 text-right">{isMarathi ? 'स्थिती' : 'Status'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -184,27 +194,27 @@ export const CustomerAttendancePage = () => {
                         {r.mealType === 'DINNER' && <Moon className="w-3.5 h-3.5" />}
                         <span>
                           {r.mealType === 'BREAKFAST'
-                            ? 'सकाळचा नाश्ता'
+                            ? (isMarathi ? 'सकाळचा नाश्ता' : 'Breakfast')
                             : r.mealType === 'LUNCH'
-                            ? 'दुपारचे जेवण'
-                            : 'रात्रीचे जेवण'}
+                            ? (isMarathi ? 'दुपारचे जेवण' : 'Lunch')
+                            : (isMarathi ? 'रात्रीचे जेवण' : 'Dinner')}
                         </span>
                       </span>
                     </td>
                     <td className="py-3.5 px-5 text-slate-600 font-mono text-[11px]">
-                      {new Date(r.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}
                     </td>
                     <td className="py-3.5 px-5 text-slate-500 text-[11px]">
                       {r.method === 'CUSTOMER_SCANS_MESS'
-                        ? '📱 काउंटर QR स्कॅन'
+                        ? (isMarathi ? '📱 काउंटर QR स्कॅन' : '📱 Counter QR Scan')
                         : r.method === 'STAFF_SCANS_CUSTOMER'
-                        ? '🧑‍🍳 स्टाफ स्कॅन'
-                        : '✍️ मॅन्युअल नोंद'}
+                        ? (isMarathi ? '🧑‍🍳 स्टाफ स्कॅन' : '🧑‍🍳 Staff Scan')
+                        : (isMarathi ? '✍️ मॅन्युअल नोंद' : '✍️ Manual Entry')}
                     </td>
                     <td className="py-3.5 px-5 text-right">
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>हजेरी नोंदवली</span>
+                        <span>{isMarathi ? 'हजेरी नोंदवली' : 'Marked'}</span>
                       </span>
                     </td>
                   </tr>
@@ -216,7 +226,7 @@ export const CustomerAttendancePage = () => {
         ) : (
           <div className="py-16 text-center text-xs text-slate-600 space-y-2">
             <AlertCircle className="w-8 h-8 text-slate-500 mx-auto" />
-            <p>कोणतीही हजेरी नोंद आढळली नाही.</p>
+            <p>{isMarathi ? 'कोणतीही हजेरी नोंद आढळली नाही.' : 'No attendance records found.'}</p>
           </div>
         )}
       </div>

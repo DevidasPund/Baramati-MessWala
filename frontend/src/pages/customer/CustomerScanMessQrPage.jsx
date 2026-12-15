@@ -16,8 +16,10 @@ import {
   buildErrorScanResult,
   buildQueuedScanResult,
 } from '../../utils/scanFeedback';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerScanMessQrPage = () => {
+  const { isMarathi } = useLanguage();
   const [scanning, setScanning] = useState(false);
   const [manualSessionToken, setManualSessionToken] = useState('');
   const [result, setResult] = useState(null);
@@ -64,7 +66,11 @@ export const CustomerScanMessQrPage = () => {
         (error) => {}
       );
     } catch (err) {
-      toast.error('कॅमेरा ॲक्सेस मिळाला नाही. तुम्ही खालील इनपुटमध्ये कोड टाकू शकता.');
+      toast.error(
+        isMarathi
+          ? 'कॅमेरा ॲक्सेस मिळाला नाही. तुम्ही खालील इनपुटमध्ये कोड टाकू शकता.'
+          : 'Camera access denied. You can enter the code in the input below.'
+      );
       setScanning(false);
     }
   };
@@ -90,7 +96,7 @@ export const CustomerScanMessQrPage = () => {
 
   const submitMessScan = async (sessionToken) => {
     if (!sessionToken) {
-      toast.error('कृपया व्हॅलिड QR कोड स्कॅन करा किंवा कोड टाका');
+      toast.error(isMarathi ? 'कृपया व्हॅलिड QR कोड स्कॅन करा किंवा कोड टाका' : 'Please scan a valid QR code or enter the code');
       return;
     }
 
@@ -118,8 +124,8 @@ export const CustomerScanMessQrPage = () => {
       scheduleClearResult();
       toast(
         queuedRes.duplicateInQueue
-          ? 'हा मेस QR स्कॅन आधीच ऑफलाइन रांगेत आहे.'
-          : 'मेस QR स्कॅन ऑफलाइन रांगेत सेव्ह झाला आहे.',
+          ? (isMarathi ? 'हा मेस QR स्कॅन आधीच ऑफलाइन रांगेत आहे.' : 'This Mess QR scan is already in the offline queue.')
+          : (isMarathi ? 'मेस QR स्कॅन ऑफलाइन रांगेत सेव्ह झाला आहे.' : 'Mess QR scan saved to offline queue.'),
         { icon: queuedRes.duplicateInQueue ? '⚠️' : '📴' }
       );
       setManualSessionToken('');
@@ -137,7 +143,7 @@ export const CustomerScanMessQrPage = () => {
       const formatted = buildSuccessScanResult(res);
       setResult(formatted);
       scheduleClearResult();
-      toast.success(formatted.message || 'हजेरी यशस्वी!');
+      toast.success(formatted.message || (isMarathi ? 'हजेरी यशस्वी!' : 'Attendance marked!'));
       try {
         confetti({
           particleCount: 80,
@@ -154,7 +160,9 @@ export const CustomerScanMessQrPage = () => {
           return;
         } catch (queueErr) {
           err = {
-            message: queueErr?.message || 'अवैध मेस QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.',
+            message:
+              queueErr?.message ||
+              (isMarathi ? 'अवैध मेस QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.' : 'Invalid Mess QR code or offline storage error.'),
             code: queueErr?.code || 'OFFLINE_QUEUE_ERROR',
           };
         }
@@ -179,10 +187,12 @@ export const CustomerScanMessQrPage = () => {
       <div className="text-center space-y-1">
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
           <Scan className="w-6 h-6 text-blue-600" />
-          <span>मेस QR स्कॅनर (पद्धत १)</span>
+          <span>{isMarathi ? 'मेस QR स्कॅनर (पद्धत १)' : 'Mess QR Scanner (Method 1)'}</span>
         </h1>
-        <p className="text-xs text-slate-500 font-medium">
-          मेसच्या काऊंटरवरील डायनॅमिक QR कोड स्कॅन करून तात्काळ हजेरी नोंदवा
+        <p className="text-xs text-slate-600 font-medium">
+          {isMarathi
+            ? 'मेसच्या काऊंटरवरील डायनॅमिक QR कोड स्कॅन करून तात्काळ हजेरी नोंदवा'
+            : 'Scan the dynamic QR code at the mess counter to mark attendance instantly'}
         </p>
       </div>
 
@@ -209,7 +219,7 @@ export const CustomerScanMessQrPage = () => {
                 <Camera className="w-8 h-8 text-blue-400" />
               </div>
               <p className="text-xs text-slate-300 font-medium">
-                कॅमेरा सुरू करण्यासाठी खालील बटण दाबा
+                {isMarathi ? 'कॅमेरा सुरू करण्यासाठी खालील बटण दाबा' : 'Press the button below to start the camera'}
               </p>
             </div>
           )}
@@ -229,14 +239,14 @@ export const CustomerScanMessQrPage = () => {
               className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-600/20"
             >
               <Camera className="w-4 h-4" />
-              <span>कॅमेरा सुरू करा</span>
+              <span>{isMarathi ? 'कॅमेरा सुरू करा' : 'Start Camera'}</span>
             </button>
           ) : (
             <button
               onClick={stopCamera}
               className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-rose-600/20"
             >
-              <span>कॅमेरा थांबवा</span>
+              <span>{isMarathi ? 'कॅमेरा थांबवा' : 'Stop Camera'}</span>
             </button>
           )}
         </div>
@@ -244,12 +254,12 @@ export const CustomerScanMessQrPage = () => {
         {/* Manual Token Input Fallback */}
         <div className="pt-4 border-t border-slate-100 space-y-3">
           <label className="block text-xs font-bold text-slate-700">
-            किंवा थेट टोकन / कोड टाका:
+            {isMarathi ? 'किंवा थेट टोकन / कोड टाका:' : 'Or enter token / code directly:'}
           </label>
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="मेस सेशन कोड प्रविष्ट करा..."
+              placeholder={isMarathi ? 'मेस सेशन कोड प्रविष्ट करा...' : 'Enter mess session code...'}
               value={manualSessionToken}
               onChange={(e) => setManualSessionToken(e.target.value)}
               className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500 font-mono"
@@ -259,7 +269,7 @@ export const CustomerScanMessQrPage = () => {
               disabled={loading || !manualSessionToken}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-75 text-white text-xs font-bold rounded-xl transition-all"
             >
-              {loading ? 'नोंद होत आहे...' : 'सादर करा'}
+              {loading ? (isMarathi ? 'नोंद होत आहे...' : 'Marking...') : (isMarathi ? 'सादर करा' : 'Submit')}
             </button>
           </div>
         </div>

@@ -20,8 +20,10 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { MenuSkeleton } from '../../components/common/StatePrimitives';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const FoodMenuPage = () => {
+  const { isMarathi } = useLanguage();
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [menus, setMenus] = useState([]);
   const [rationData, setRationData] = useState(null);
@@ -55,7 +57,7 @@ export const FoodMenuPage = () => {
         setRationData(rationRes.data);
       }
     } catch (err) {
-      toast.error('मेनू माहिती लोड करण्यात अडचण आली');
+      toast.error(isMarathi ? 'मेनू माहिती लोड करण्यात अडचण आली' : 'Failed to load menu');
     } finally {
       setLoading(false);
     }
@@ -68,14 +70,14 @@ export const FoodMenuPage = () => {
   const handleSaveMenu = async (e) => {
     e.preventDefault();
     if (!menuForm.title || !menuForm.items) {
-      toast.error('कृपया मेनूचे शीर्षक आणि पदार्थांची नावे भरा');
+      toast.error(isMarathi ? 'कृपया मेनूचे शीर्षक आणि पदार्थांची नावे भरा' : 'Please enter menu title and items');
       return;
     }
 
     setSubmitting(true);
     try {
       const res = await api.post('/menu', menuForm);
-      toast.success(res.message || 'मेनू यशस्वीरित्या जतन केला!');
+      toast.success(res.message || (isMarathi ? 'मेनू यशस्वीरित्या जतन केला!' : 'Menu saved successfully!'));
       setModalOpen(false);
       setMenuForm({
         date: selectedDate,
@@ -89,29 +91,29 @@ export const FoodMenuPage = () => {
       });
       fetchMenus();
     } catch (err) {
-      toast.error(err.message || 'मेनू सेव्ह करता आला नाही');
+      toast.error(err.message || (isMarathi ? 'मेनू सेव्ह करता आला नाही' : 'Failed to save menu'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteMenu = async (id) => {
-    if (!window.confirm('हा मेनू हटवायचा आहे का?')) return;
+    if (!window.confirm(isMarathi ? 'हा मेनू हटवायचा आहे का?' : 'Delete this menu?')) return;
     try {
       await api.delete(`/menu/${id}`);
-      toast.success('मेनू यशस्वीरित्या हटवण्यात आला');
+      toast.success(isMarathi ? 'मेनू यशस्वीरित्या हटवण्यात आला' : 'Menu deleted successfully');
       fetchMenus();
     } catch (err) {
-      toast.error('मेनू हटवता आला नाही');
+      toast.error(isMarathi ? 'मेनू हटवता आला नाही' : 'Failed to delete menu');
     }
   };
 
   const handleBroadcast = async (id) => {
     try {
       const res = await api.post(`/menu/${id}/broadcast`);
-      toast.success(res.message || 'सर्व सक्रिय ग्राहकांना WhatsApp ब्रॉडकास्ट पाठवला!');
+      toast.success(res.message || (isMarathi ? 'सर्व सक्रिय ग्राहकांना WhatsApp ब्रॉडकास्ट पाठवला!' : 'WhatsApp broadcast prepared for active customers!'));
     } catch (err) {
-      toast.error('ब्रॉडकास्ट पाठवता आला नाही');
+      toast.error(isMarathi ? 'ब्रॉडकास्ट पाठवता आला नाही' : 'Failed to send broadcast');
     }
   };
 
@@ -122,10 +124,12 @@ export const FoodMenuPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <UtensilsCrossed className="w-6 h-6 text-blue-600" />
-            <span>दैनिक मेनू व्यवस्थापन (Food Menu)</span>
+            <span>{isMarathi ? 'दैनिक मेनू व्यवस्थापन' : 'Daily Food Menu Management'}</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium">
-            बारामती मेसवाला • सकाळचा नाश्ता, दुपारचे व रात्रीचे जेवण नियोजन आणि WhatsApp ब्रॉडकास्ट
+            {isMarathi
+              ? 'बारामती मेसवाला • सकाळचा नाश्ता, दुपारचे व रात्रीचे जेवण नियोजन आणि WhatsApp ब्रॉडकास्ट'
+              : 'Baramati Messwala • Breakfast, lunch & dinner planning and WhatsApp broadcast'}
           </p>
         </div>
 
@@ -137,7 +141,7 @@ export const FoodMenuPage = () => {
           className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
         >
           <Plus className="w-4 h-4" />
-          <span>नवीन मेनू जोडा</span>
+          <span>{isMarathi ? 'नवीन मेनू जोडा' : 'Add New Menu'}</span>
         </button>
       </div>
 
@@ -145,7 +149,9 @@ export const FoodMenuPage = () => {
       <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 text-blue-600" />
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">मेनू तारीख:</span>
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {isMarathi ? 'मेनू तारीख:' : 'Menu Date:'}
+          </span>
           <input
             type="date"
             value={selectedDate}
@@ -159,7 +165,7 @@ export const FoodMenuPage = () => {
             onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
             className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold rounded-lg transition-colors"
           >
-            आजचा मेनू
+            {isMarathi ? 'आजचा मेनू' : "Today's Menu"}
           </button>
           <button
             onClick={() => {
@@ -169,7 +175,7 @@ export const FoodMenuPage = () => {
             }}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors"
           >
-            उद्याचा मेनू
+            {isMarathi ? 'उद्याचा मेनू' : "Tomorrow's Menu"}
           </button>
         </div>
       </div>
@@ -182,16 +188,22 @@ export const FoodMenuPage = () => {
               <div className="flex items-center gap-2">
                 <ChefHat className="w-5 h-5 text-emerald-600" />
                 <h2 className="text-base sm:text-lg font-black text-slate-900">
-                  दैनिक रेशन व स्वयंपाक नियोजन (Ration Planner)
+                  {isMarathi ? 'दैनिक रेशन व स्वयंपाक नियोजन' : 'Daily Ration & Kitchen Planner'}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                सक्रिय सबस्क्रिप्शन वजा मंजूर सुट्ट्या आणि अतिरिक्त डबे यावर आधारित अंदाजित स्वयंपाक व कच्चा माल.
+                {isMarathi
+                  ? 'सक्रिय सबस्क्रिप्शन वजा मंजूर सुट्ट्या आणि अतिरिक्त डबे यावर आधारित अंदाजित स्वयंपाक व कच्चा माल.'
+                  : 'Estimated cooking quantities based on active subscriptions minus approved skips plus extra meals.'}
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-bold bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-xl border border-emerald-200">
               <Users className="w-4 h-4 text-emerald-600" />
-              <span>आजचे एकूण अंदाजित जेवण: {rationData.totalDay?.totalMeals || 0} थाळ्या</span>
+              <span>
+                {isMarathi
+                  ? `आजचे एकूण अंदाजित जेवण: ${rationData.totalDay?.totalMeals || 0} थाळ्या`
+                  : `Total Estimated Meals: ${rationData.totalDay?.totalMeals || 0} plates`}
+              </span>
             </div>
           </div>
 
@@ -201,36 +213,36 @@ export const FoodMenuPage = () => {
               <div className="flex items-center justify-between">
                 <div className="font-bold text-sm text-amber-900 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-amber-600" />
-                  <span>दुपारचे जेवण (Lunch)</span>
+                  <span>{isMarathi ? 'दुपारचे जेवण (Lunch)' : 'Lunch'}</span>
                 </div>
                 <span className="text-sm font-black text-amber-950 bg-amber-100/80 px-2.5 py-0.5 rounded-lg">
-                  {rationData.lunch?.expectedDiners || 0} जण
+                  {rationData.lunch?.expectedDiners || 0} {isMarathi ? 'जण' : 'diners'}
                 </span>
               </div>
               <div className="text-[11px] text-amber-800 flex items-center justify-between border-b border-amber-200/40 pb-2">
-                <span>सक्रिय: {rationData.lunch?.activeSubscribers || 0}</span>
-                <span>सुट्टी (Skip): -{rationData.lunch?.approvedSkips || 0}</span>
-                <span>अतिरिक्त: +{rationData.lunch?.extraMeals || 0}</span>
+                <span>{isMarathi ? 'सक्रिय' : 'Active'}: {rationData.lunch?.activeSubscribers || 0}</span>
+                <span>{isMarathi ? 'सुट्टी' : 'Skip'}: -{rationData.lunch?.approvedSkips || 0}</span>
+                <span>{isMarathi ? 'अतिरिक्त' : 'Extra'}: +{rationData.lunch?.extraMeals || 0}</span>
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
-                  <div className="text-[10px] text-slate-500">गहू पीठ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'गहू पीठ' : 'Wheat Flour'}</div>
                   <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.attaKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
-                  <div className="text-[10px] text-slate-500">तांदूळ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'तांदूळ' : 'Rice'}</div>
                   <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.riceKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
-                  <div className="text-[10px] text-slate-500">डाळ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'डाळ' : 'Dal'}</div>
                   <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.dalKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
-                  <div className="text-[10px] text-slate-500">भाजी</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'भाजी' : 'Veggies'}</div>
                   <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.veggiesKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-100">
-                  <div className="text-[10px] text-slate-500">गोड तेल</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'गोड तेल' : 'Oil'}</div>
                   <div className="font-black text-slate-900">{rationData.lunch?.ingredients?.oilLiters || 0} L</div>
                 </div>
               </div>
@@ -241,36 +253,36 @@ export const FoodMenuPage = () => {
               <div className="flex items-center justify-between">
                 <div className="font-bold text-sm text-indigo-900 flex items-center gap-1.5">
                   <Moon className="w-4 h-4 text-indigo-600" />
-                  <span>रात्रीचे जेवण (Dinner)</span>
+                  <span>{isMarathi ? 'रात्रीचे जेवण (Dinner)' : 'Dinner'}</span>
                 </div>
                 <span className="text-sm font-black text-indigo-950 bg-indigo-100/80 px-2.5 py-0.5 rounded-lg">
-                  {rationData.dinner?.expectedDiners || 0} जण
+                  {rationData.dinner?.expectedDiners || 0} {isMarathi ? 'जण' : 'diners'}
                 </span>
               </div>
               <div className="text-[11px] text-indigo-800 flex items-center justify-between border-b border-indigo-200/40 pb-2">
-                <span>सक्रिय: {rationData.dinner?.activeSubscribers || 0}</span>
-                <span>सुट्टी (Skip): -{rationData.dinner?.approvedSkips || 0}</span>
-                <span>अतिरिक्त: +{rationData.dinner?.extraMeals || 0}</span>
+                <span>{isMarathi ? 'सक्रिय' : 'Active'}: {rationData.dinner?.activeSubscribers || 0}</span>
+                <span>{isMarathi ? 'सुट्टी' : 'Skip'}: -{rationData.dinner?.approvedSkips || 0}</span>
+                <span>{isMarathi ? 'अतिरिक्त' : 'Extra'}: +{rationData.dinner?.extraMeals || 0}</span>
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
                 <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
-                  <div className="text-[10px] text-slate-500">गहू पीठ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'गहू पीठ' : 'Wheat Flour'}</div>
                   <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.attaKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
-                  <div className="text-[10px] text-slate-500">तांदूळ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'तांदूळ' : 'Rice'}</div>
                   <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.riceKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
-                  <div className="text-[10px] text-slate-500">डाळ</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'डाळ' : 'Dal'}</div>
                   <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.dalKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
-                  <div className="text-[10px] text-slate-500">भाजी</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'भाजी' : 'Veggies'}</div>
                   <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.veggiesKg || 0} kg</div>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-indigo-100">
-                  <div className="text-[10px] text-slate-500">गोड तेल</div>
+                  <div className="text-[10px] text-slate-500">{isMarathi ? 'गोड तेल' : 'Oil'}</div>
                   <div className="font-black text-slate-900">{rationData.dinner?.ingredients?.oilLiters || 0} L</div>
                 </div>
               </div>
@@ -285,9 +297,9 @@ export const FoodMenuPage = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[
-            { id: 'BREAKFAST', label: 'नाश्ता', timing: 'सकाळी ८:०० ते १०:००', icon: Coffee },
-            { id: 'LUNCH', label: 'दुपारचे जेवण', timing: 'दुपारी १२:०० ते ३:००', icon: Utensils },
-            { id: 'DINNER', label: 'रात्रीचे जेवण', timing: 'संध्याकाळी ७:३० ते १०:३०', icon: Moon },
+            { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast', timing: isMarathi ? 'सकाळी ८:०० ते १०:००' : '8:00 AM – 10:00 AM', icon: Coffee },
+            { id: 'LUNCH', label: isMarathi ? 'दुपारचे जेवण' : 'Lunch', timing: isMarathi ? 'दुपारी १२:०० ते ३:००' : '12:00 PM – 3:00 PM', icon: Utensils },
+            { id: 'DINNER', label: isMarathi ? 'रात्रीचे जेवण' : 'Dinner', timing: isMarathi ? 'संध्याकाळी ७:३० ते १०:३०' : '7:30 PM – 10:30 PM', icon: Moon },
           ].map((meal) => {
             const menu = menus.find((m) => m.mealType === meal.id);
             const Icon = meal.icon;
@@ -314,7 +326,7 @@ export const FoodMenuPage = () => {
                     {menu?.isSpecial && (
                       <span className="px-2 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-bold rounded-md flex items-center gap-1 border border-amber-200">
                         <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                        विशेष मेजवानी
+                        {isMarathi ? 'विशेष मेजवानी' : 'Special Feast'}
                       </span>
                     )}
                   </div>
@@ -322,11 +334,13 @@ export const FoodMenuPage = () => {
                   {menu ? (
                     <div className="space-y-3">
                       <h3 className="text-base font-bold text-slate-900">{menu.title}</h3>
-                      <p className="text-xs text-slate-500 font-medium">{menu.description || 'घरगुती सात्त्विक अन्न'}</p>
+                      <p className="text-xs text-slate-500 font-medium">
+                        {menu.description || (isMarathi ? 'घरगुती सात्त्विक अन्न' : 'Homestyle wholesome food')}
+                      </p>
 
                       <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block mb-1">
-                          समाविष्ट पदार्थ:
+                          {isMarathi ? 'समाविष्ट पदार्थ:' : 'Included Items:'}
                         </span>
                         {Array.isArray(menu.items) ? (
                           menu.items.map((item, idx) => (
@@ -349,7 +363,9 @@ export const FoodMenuPage = () => {
                   ) : (
                     <div className="py-12 text-center text-slate-600 space-y-2">
                       <UtensilsCrossed className="w-8 h-8 mx-auto text-slate-500" />
-                      <p className="text-xs font-medium">या तारखेला {meal.label} मेनू जोडलेला नाही.</p>
+                      <p className="text-xs font-medium">
+                        {isMarathi ? `या तारखेला ${meal.label} मेनू जोडलेला नाही.` : `No ${meal.label} menu added for this date.`}
+                      </p>
                       <button
                         onClick={() => {
                           setMenuForm({
@@ -366,7 +382,7 @@ export const FoodMenuPage = () => {
                         }}
                         className="text-xs font-bold text-blue-600 hover:underline"
                       >
-                        + {meal.label} मेनू तयार करा
+                        + {isMarathi ? `${meal.label} मेनू तयार करा` : `Create ${meal.label} Menu`}
                       </button>
                     </div>
                   )}
@@ -377,10 +393,10 @@ export const FoodMenuPage = () => {
                     <button
                       onClick={() => handleBroadcast(menu.id)}
                       className="px-2.5 py-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-bold rounded-lg flex items-center gap-1.5 transition-colors"
-                      title="सर्व सक्रिय सदस्यांना WhatsApp वर पाठवा"
+                      title={isMarathi ? 'सर्व सक्रिय सदस्यांना WhatsApp वर पाठवा' : 'Broadcast to active members on WhatsApp'}
                     >
                       <Send className="w-3 h-3" />
-                      <span>WhatsApp ब्रॉडकास्ट</span>
+                      <span>{isMarathi ? 'WhatsApp ब्रॉडकास्ट' : 'WhatsApp Broadcast'}</span>
                     </button>
 
                     <button
@@ -402,14 +418,18 @@ export const FoodMenuPage = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">मेनू तयार करा / शेड्यूल करा</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
+              <h3 className="text-base font-bold text-slate-900">
+                {isMarathi ? 'मेनू तयार करा / शेड्यूल करा' : 'Create / Schedule Menu'}
+              </h3>
+              <button onClick={() => setModalOpen(false)} className="text-slate-600 hover:text-slate-900">✕</button>
             </div>
 
             <form onSubmit={handleSaveMenu} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">तारीख</label>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    {isMarathi ? 'तारीख' : 'Date'}
+                  </label>
                   <input
                     type="date"
                     required
@@ -420,25 +440,29 @@ export const FoodMenuPage = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">जेवणाची वेळ</label>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    {isMarathi ? 'जेवणाची वेळ' : 'Meal Type'}
+                  </label>
                   <select
                     value={menuForm.mealType}
                     onChange={(e) => setMenuForm({ ...menuForm, mealType: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold"
                   >
-                    <option value="BREAKFAST">सकाळचा नाश्ता</option>
-                    <option value="LUNCH">दुपारचे जेवण</option>
-                    <option value="DINNER">रात्रीचे जेवण</option>
+                    <option value="BREAKFAST">{isMarathi ? 'सकाळचा नाश्ता' : 'Breakfast'}</option>
+                    <option value="LUNCH">{isMarathi ? 'दुपारचे जेवण' : 'Lunch'}</option>
+                    <option value="DINNER">{isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">मेनू नाव / शीर्षक *</label>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  {isMarathi ? 'मेनू नाव / शीर्षक *' : 'Menu Title *'}
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="उदा. खान्देशी शेवभाजी व बासमती भात किंवा रविवार स्पेशल"
+                  placeholder={isMarathi ? 'उदा. खान्देशी शेवभाजी व बासमती भात किंवा रविवार स्पेशल' : 'e.g. Sunday Special Thali'}
                   value={menuForm.title}
                   onChange={(e) => setMenuForm({ ...menuForm, title: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-medium"
@@ -447,12 +471,12 @@ export const FoodMenuPage = () => {
 
               <div>
                 <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  समाविष्ट पदार्थ (स्वल्पविराम देऊन लिहा) *
+                  {isMarathi ? 'समाविष्ट पदार्थ (स्वल्पविराम देऊन लिहा) *' : 'Items (comma separated) *'}
                 </label>
                 <textarea
                   rows={3}
                   required
-                  placeholder="उदा. चपाती (४ नग), शेवभाजी, मुगाची डाळ, जिरा राईस, कोशिंबीर, पापड"
+                  placeholder={isMarathi ? 'उदा. चपाती (४ नग), शेवभाजी, मुगाची डाळ, जिरा राईस, कोशिंबीर, पापड' : 'e.g. Chapati, Bhaji, Dal, Jeera Rice, Salad'}
                   value={menuForm.items}
                   onChange={(e) => setMenuForm({ ...menuForm, items: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-medium"
@@ -460,10 +484,12 @@ export const FoodMenuPage = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">वर्णन (ऐच्छिक)</label>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  {isMarathi ? 'वर्णन (ऐच्छिक)' : 'Description (Optional)'}
+                </label>
                 <input
                   type="text"
-                  placeholder="उदा. अस्सल घरगुती मसाल्यात बनवलेले रुचकर जेवण"
+                  placeholder={isMarathi ? 'उदा. अस्सल घरगुती मसाल्यात बनवलेले रुचकर जेवण' : 'e.g. Freshly prepared homestyle meal'}
                   value={menuForm.description}
                   onChange={(e) => setMenuForm({ ...menuForm, description: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
@@ -479,16 +505,18 @@ export const FoodMenuPage = () => {
                   className="w-4 h-4 text-blue-600 rounded"
                 />
                 <label htmlFor="specialFeast" className="font-bold text-slate-700">
-                  विशेष मेजवानी म्हणून चिन्हांकित करा (Special Feast)
+                  {isMarathi ? 'विशेष मेजवानी म्हणून चिन्हांकित करा (Special Feast)' : 'Mark as Special Feast'}
                 </label>
               </div>
 
               {menuForm.isSpecial && (
                 <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">विशेष नोंद</label>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    {isMarathi ? 'विशेष नोंद' : 'Special Note'}
+                  </label>
                   <input
                     type="text"
-                    placeholder="उदा. अमर्यादित गुलाबजाम व बासुंदी समाविष्ट"
+                    placeholder={isMarathi ? 'उदा. अमर्यादित गुलाबजाम व बासुंदी समाविष्ट' : 'e.g. Sweet dish included'}
                     value={menuForm.specialNote}
                     onChange={(e) => setMenuForm({ ...menuForm, specialNote: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
@@ -502,14 +530,16 @@ export const FoodMenuPage = () => {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700"
                 >
-                  रद्द करा
+                  {isMarathi ? 'रद्द करा' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
-                  {submitting ? 'जतन होत आहे...' : 'मेनू प्रसिद्ध करा'}
+                  {submitting
+                    ? (isMarathi ? 'जतन होत आहे...' : 'Saving...')
+                    : (isMarathi ? 'मेनू प्रसिद्ध करा' : 'Publish Menu')}
                 </button>
               </div>
             </form>

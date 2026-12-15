@@ -13,6 +13,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { OfflineQueueStatusBanner } from '../../components/common/OfflineQueueStatusBanner';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   useOfflineAttendanceQueue,
   shouldAttemptOfflineQueue,
@@ -29,6 +30,7 @@ import {
 const RESULT_AUTO_CLEAR_MS = 4500;
 
 export const StaffQrScannerPage = () => {
+  const { isMarathi } = useLanguage();
   const [mealType, setMealType] = useState('LUNCH');
   const [manualToken, setManualToken] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -66,9 +68,9 @@ export const StaffQrScannerPage = () => {
             .map((d) => ({
               id: d.attendanceId || `sync_${d.idempotencyKey}`,
               attendanceId: d.attendanceId,
-              name: d.customerName || 'सिंक केलेला ग्राहक',
+              name: d.customerName || (isMarathi ? 'सिंक केलेला ग्राहक' : 'Synced Customer'),
               code: d.customerCode || '',
-              plan: d.planName || 'ऑफलाइन सिंक पूर्ण',
+              plan: d.planName || (isMarathi ? 'ऑफलाइन सिंक पूर्ण' : 'Offline sync complete'),
               mealType: d.mealType || mealType,
               time: d.markedAt || '--:--',
               success: true,
@@ -217,8 +219,8 @@ export const StaffQrScannerPage = () => {
           {
             id: queuedRes.record?.idempotencyKey || Date.now(),
             name: 'ऑफलाइन रांगेत सेव्ह',
-            code: 'सिंक बाकी',
-            plan: 'इंटरनेट आल्यावर सर्व्हरशी सिंक होईल',
+            code: isMarathi ? 'सिंक बाकी' : 'Pending Sync',
+            plan: isMarathi ? 'इंटरनेट आल्यावर सर्व्हरशी सिंक होईल' : 'Will sync automatically when online',
             mealType,
             time: queuedCard.markedAt,
             success: false,
@@ -229,8 +231,8 @@ export const StaffQrScannerPage = () => {
 
       toast(
         queuedRes.duplicateInQueue
-          ? 'हा स्कॅन आधीच ऑफलाइन रांगेत आहे.'
-          : 'ऑफलाइन रांगेत सेव्ह केले (इंटरनेट आल्यावर सिंक होईल).',
+          ? (isMarathi ? 'हा स्कॅन आधीच ऑफलाइन रांगेत आहे.' : 'Scan is already in the offline queue.')
+          : (isMarathi ? 'ऑफलाइन रांगेत सेव्ह केले (इंटरनेट आल्यावर सिंक होईल).' : 'Saved to offline queue (will sync when online).'),
         { icon: queuedRes.duplicateInQueue ? '⚠️' : '📴' }
       );
       setManualToken('');
@@ -278,7 +280,7 @@ export const StaffQrScannerPage = () => {
         ];
       });
 
-      toast.success(formattedResult.message || 'उपस्थिती नोंदवली!');
+      toast.success(formattedResult.message || (isMarathi ? 'उपस्थिती नोंदवली!' : 'Attendance marked!'));
       setManualToken('');
       if (explicitCustomerId) {
         setLookupQuery('');
@@ -291,7 +293,7 @@ export const StaffQrScannerPage = () => {
           return;
         } catch (queueErr) {
           err = {
-            message: queueErr?.message || 'अवैध QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.',
+            message: queueErr?.message || (isMarathi ? 'अवैध QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.' : 'Invalid QR code or offline storage error.'),
             code: queueErr?.code || 'OFFLINE_QUEUE_ERROR',
           };
         }
@@ -308,7 +310,9 @@ export const StaffQrScannerPage = () => {
           id: Date.now(),
           name:
             errorResult.customerName ||
-            (errorResult.alreadyMarked ? 'आधीच नोंदवले' : 'अस्वीकृत'),
+            (errorResult.alreadyMarked
+              ? (isMarathi ? 'आधीच नोंदवले' : 'Already Marked')
+              : (isMarathi ? 'अस्वीकृत' : 'Rejected')),
           code: errorResult.customerCode,
           plan: errorResult.duplicateBanner || errorResult.message,
           mealType: errorResult.mealType,
@@ -357,13 +361,17 @@ export const StaffQrScannerPage = () => {
         () => {}
       );
     } catch (err) {
-      let errMsg = 'कॅमेरा सुरू करता आला नाही. कृपया खाली मॅन्युअल ग्राहक शोध किंवा टोकन वापरा.';
+      let errMsg = isMarathi
+        ? 'कॅमेरा सुरू करता आला नाही. कृपया खाली मॅन्युअल ग्राहक शोध किंवा टोकन वापरा.'
+        : 'Unable to start camera. Use manual customer lookup or token entry below.';
       if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
-        errMsg = 'कॅमेरा परवानगी नाकारली आहे. कृपया ब्राउझर सेटिंग्जमधून कॅमेरा परवानगी चालू करा.';
+        errMsg = isMarathi
+          ? 'कॅमेरा परवानगी नाकारली आहे. कृपया ब्राउझर सेटिंग्जमधून कॅमेरा परवानगी चालू करा.'
+          : 'Camera permission denied. Please enable camera access in browser settings.';
       } else if (err?.name === 'NotFoundError') {
-        errMsg = 'या डिव्हाइसवर कॅमेरा सापडला नाही.';
+        errMsg = isMarathi ? 'या डिव्हाइसवर कॅमेरा सापडला नाही.' : 'No camera found on this device.';
       } else if (err?.name === 'NotReadableError') {
-        errMsg = 'कॅमेरा इतर ॲपमध्ये व्यस्त आहे.';
+        errMsg = isMarathi ? 'कॅमेरा इतर ॲपमध्ये व्यस्त आहे.' : 'Camera is currently in use by another app.';
       }
       setCameraError(errMsg);
       toast.error(errMsg);
@@ -377,15 +385,17 @@ export const StaffQrScannerPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <Scan className="w-6 h-6 text-[#205D48]" />
-            <span>काउंटर QR स्कॅनर टर्मिनल (Staff)</span>
+            <span>{isMarathi ? 'काउंटर QR स्कॅनर टर्मिनल (Staff)' : 'Counter QR Scanner Terminal (Staff)'}</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium">
-            जेवणाच्या वेळी ग्राहकांचा QR कोड स्कॅन करा आणि त्वरित वैधता पडताळणी करा
+            {isMarathi
+              ? 'जेवणाच्या वेळी ग्राहकांचा QR कोड स्कॅन करा आणि त्वरित वैधता पडताळणी करा'
+              : 'Scan customer QR codes at mealtime for instant verification'}
           </p>
         </div>
         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold self-start sm:self-auto ${isLive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
           <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-          {isLive ? 'थेट सिंक सुरू (Live)' : 'सिंक कनेक्ट होत आहे'}
+          {isLive ? (isMarathi ? 'थेट सिंक सुरू (Live)' : 'Live Sync Active') : (isMarathi ? 'सिंक कनेक्ट होत आहे' : 'Connecting...')}
         </span>
       </div>
 
@@ -403,12 +413,14 @@ export const StaffQrScannerPage = () => {
 
       {/* Meal Type Selector */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-bold text-slate-700">सध्याचे जेवण निवडा:</span>
+        <span className="text-xs font-bold text-slate-700">
+          {isMarathi ? 'सध्याचे जेवण निवडा:' : 'Select Meal Session:'}
+        </span>
         <div className="flex gap-2">
           {[
-            { id: 'BREAKFAST', label: 'नाश्ता', icon: Coffee },
-            { id: 'LUNCH', label: 'दुपारचे जेवण', icon: Utensils },
-            { id: 'DINNER', label: 'रात्रीचे जेवण', icon: Moon },
+            { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast', icon: Coffee },
+            { id: 'LUNCH', label: isMarathi ? 'दुपारचे जेवण' : 'Lunch', icon: Utensils },
+            { id: 'DINNER', label: isMarathi ? 'रात्रीचे जेवण' : 'Dinner', icon: Moon },
           ].map((m) => (
             <button
               key={m.id}
@@ -433,7 +445,9 @@ export const StaffQrScannerPage = () => {
             {!scanning && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
                 <Camera className="w-10 h-10 text-slate-300" />
-                <p className="text-xs font-semibold text-slate-300">स्कॅन करण्यासाठी कॅमेरा सुरू करा</p>
+                <p className="text-xs font-semibold text-slate-300">
+                  {isMarathi ? 'स्कॅन करण्यासाठी कॅमेरा सुरू करा' : 'Start camera to scan'}
+                </p>
               </div>
             )}
           </div>
@@ -452,7 +466,7 @@ export const StaffQrScannerPage = () => {
               className="w-full py-3 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors min-h-[44px] cursor-pointer"
             >
               <Camera className="w-4 h-4" />
-              <span>कॅमेरा सुरू करा</span>
+              <span>{isMarathi ? 'कॅमेरा सुरू करा' : 'Start Camera'}</span>
             </button>
           ) : (
             <button
@@ -460,19 +474,19 @@ export const StaffQrScannerPage = () => {
               onClick={stopCamera}
               className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors min-h-[44px] cursor-pointer"
             >
-              <span>कॅमेरा थांबवा</span>
+              <span>{isMarathi ? 'कॅमेरा थांबवा' : 'Stop Camera'}</span>
             </button>
           )}
 
           {/* Manual Token Fallback */}
           <div className="pt-3 border-t border-slate-100 space-y-2">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              QR टोकन मॅन्युअल एंट्री:
+              {isMarathi ? 'QR टोकन मॅन्युअल एंट्री:' : 'Manual QR Token Entry:'}
             </label>
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="उदा. bmw_qr_... किंवा bmw_sqr_..."
+                placeholder={isMarathi ? 'उदा. bmw_qr_... किंवा bmw_sqr_...' : 'e.g. bmw_qr_... or bmw_sqr_...'}
                 value={manualToken}
                 onChange={(e) => setManualToken(e.target.value)}
                 className="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono min-h-[44px]"
@@ -483,7 +497,7 @@ export const StaffQrScannerPage = () => {
                 disabled={loading}
                 className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl disabled:opacity-75 min-h-[44px] cursor-pointer"
               >
-                {loading ? '...' : 'तपासा'}
+                {loading ? '...' : (isMarathi ? 'तपासा' : 'Verify')}
               </button>
             </div>
           </div>
@@ -491,20 +505,22 @@ export const StaffQrScannerPage = () => {
           {/* Manual Customer Code / Phone Lookup Fallback */}
           <div className="pt-3 border-t border-slate-100 space-y-2">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              कॅमेरा नसल्यास ग्राहक शोधा (नाव / कोड / मोबाईल):
+              {isMarathi ? 'कॅमेरा नसल्यास ग्राहक शोधा (नाव / कोड / मोबाईल):' : 'Search customer without camera (Name / Code / Mobile):'}
             </label>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="नाव, BMW कोड किंवा 10-अंकी नंबर..."
+                placeholder={isMarathi ? 'नाव, BMW कोड किंवा 10-अंकी नंबर...' : 'Name, BMW code or 10-digit mobile...'}
                 value={lookupQuery}
                 onChange={(e) => setLookupQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs min-h-[44px]"
               />
             </div>
             {searchingLookup && (
-              <p className="text-[11px] text-slate-600 font-semibold">ग्राहक शोधत आहे...</p>
+              <p className="text-[11px] text-slate-600 font-semibold">
+                {isMarathi ? 'ग्राहक शोधत आहे...' : 'Searching customers...'}
+              </p>
             )}
             {!searchingLookup && lookupResults.length > 0 && (
               <div className="space-y-1.5 max-h-44 overflow-y-auto">
@@ -524,7 +540,7 @@ export const StaffQrScannerPage = () => {
                           {cust.customerCode} • {cust.phone}
                         </p>
                         <p className="text-[10px] font-semibold text-emerald-700">
-                          {sub ? sub.plan?.name : 'सक्रिय प्लॅन नाही'}
+                          {sub ? sub.plan?.name : (isMarathi ? 'सक्रिय प्लॅन नाही' : 'No active plan')}
                         </p>
                       </div>
                       <button
@@ -533,7 +549,7 @@ export const StaffQrScannerPage = () => {
                         onClick={() => handleProcessScan(null, cust.id)}
                         className="px-3 py-2 rounded-lg bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] shrink-0 disabled:opacity-75"
                       >
-                        हजेरी नोंदवा
+                        {isMarathi ? 'हजेरी नोंदवा' : 'Mark Attendance'}
                       </button>
                     </div>
                   );
@@ -546,13 +562,19 @@ export const StaffQrScannerPage = () => {
         {/* Result & Live Recent Scans Card */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xs space-y-5 flex flex-col justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">पडताळणी निकाल (Verification Status)</h3>
-            <p className="text-xs text-slate-600 font-semibold mt-0.5">रिअल-टाइम हजेरी पडताळणी</p>
+            <h3 className="font-bold text-slate-900 text-sm">
+              {isMarathi ? 'पडताळणी निकाल (Verification Status)' : 'Verification Status'}
+            </h3>
+            <p className="text-xs text-slate-600 font-semibold mt-0.5">
+              {isMarathi ? 'रिअल-टाइम हजेरी पडताळणी' : 'Real-time attendance verification'}
+            </p>
           </div>
 
           {!scanResult ? (
             <div className="p-6 border border-dashed border-slate-200 rounded-2xl text-center text-slate-600 text-xs">
-              ग्राहकाचा QR कोड स्कॅन करा किंवा वर ग्राहक शोधून हजेरी नोंदवा.
+              {isMarathi
+                ? 'ग्राहकाचा QR कोड स्कॅन करा किंवा वर ग्राहक शोधून हजेरी नोंदवा.'
+                : 'Scan a customer QR code or search above to mark attendance.'}
             </div>
           ) : (
             <QrScanResultCard result={scanResult} onDismiss={clearScanResult} />
@@ -561,12 +583,16 @@ export const StaffQrScannerPage = () => {
           {/* Live Recent Scans Feed */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-              <span>ताज्या नोंदी (Live Feed)</span>
-              <span className="text-[11px] text-emerald-700">{recentScans.length} नोंदी</span>
+              <span>{isMarathi ? 'ताज्या नोंदी (Live Feed)' : 'Recent Scans (Live Feed)'}</span>
+              <span className="text-[11px] text-emerald-700">
+                {recentScans.length} {isMarathi ? 'नोंदी' : 'scans'}
+              </span>
             </div>
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               {recentScans.length === 0 ? (
-                <p className="text-[11px] text-slate-600 text-center py-3">अद्याप कोणतेही स्कॅन नाहीत.</p>
+                <p className="text-[11px] text-slate-600 text-center py-3">
+                  {isMarathi ? 'अद्याप कोणतेही स्कॅन नाहीत.' : 'No scans recorded yet.'}
+                </p>
               ) : (
                 recentScans.map((s) => (
                   <div

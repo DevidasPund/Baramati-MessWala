@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { formatDateDDMMYYYY } from '../../utils/date';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerNotificationsPage = () => {
+  const { isMarathi } = useLanguage();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -24,11 +26,15 @@ export const CustomerNotificationsPage = () => {
       const list = res?.data?.notifications || [];
       setNotifications(Array.isArray(list) ? list : []);
     } catch {
-      setError('सूचना लोड करण्यात अडचण आली. कृपया पुन्हा प्रयत्न करा.');
+      setError(
+        isMarathi
+          ? 'सूचना लोड करण्यात अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+          : 'Failed to load notifications. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isMarathi]);
 
   useEffect(() => {
     fetchNotifs();
@@ -67,10 +73,12 @@ export const CustomerNotificationsPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#24352D] tracking-tight flex items-center gap-2">
             <Bell className="w-6 h-6 text-[#205D48]" />
-            <span>सूचना आणि मेस घोषणा</span>
+            <span>{isMarathi ? 'सूचना आणि मेस घोषणा' : 'Notifications & Announcements'}</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium">
-            जेवणाच्या वेळा, रविवार स्पेशल मेनू, बिल स्मरणपत्र आणि महत्त्वाच्या सूचना
+            {isMarathi
+              ? 'जेवणाच्या वेळा, रविवार स्पेशल मेनू, बिल स्मरणपत्र आणि महत्त्वाच्या सूचना'
+              : 'Meal timings, Sunday specials, billing reminders, and mess announcements'}
           </p>
         </div>
 
@@ -80,7 +88,7 @@ export const CustomerNotificationsPage = () => {
           className="px-3 py-2 min-h-[40px] bg-white border border-slate-200 rounded-xl text-xs font-bold text-[#205D48] flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>रिफ्रेश</span>
+          <span>{isMarathi ? 'रिफ्रेश' : 'Refresh'}</span>
         </button>
       </div>
 
@@ -98,14 +106,20 @@ export const CustomerNotificationsPage = () => {
             onClick={fetchNotifs}
             className="px-4 py-2 bg-[#205D48] text-white rounded-xl text-xs font-bold cursor-pointer"
           >
-            पुन्हा प्रयत्न करा
+            {isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}
           </button>
         </div>
       ) : notifications.length === 0 ? (
         <div className="bg-white p-10 rounded-3xl border border-slate-200 text-center space-y-2">
           <Bell className="w-8 h-8 text-slate-500 mx-auto" />
-          <p className="text-sm font-bold text-slate-700">सध्या कोणतीही नवीन सूचना नाही.</p>
-          <p className="text-xs text-slate-500">पेमेंट, सबस्क्रिप्शन आणि बिलासंबंधी सर्व अपडेट्स येथे दिसतील.</p>
+          <p className="text-sm font-bold text-slate-700">
+            {isMarathi ? 'सध्या कोणतीही नवीन सूचना नाही.' : 'No notifications right now.'}
+          </p>
+          <p className="text-xs text-slate-500">
+            {isMarathi
+              ? 'पेमेंट, सबस्क्रिप्शन आणि बिलासंबंधी सर्व अपडेट्स येथे दिसतील.'
+              : 'Updates on payments, subscriptions, and bills will appear here.'}
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -128,14 +142,14 @@ export const CustomerNotificationsPage = () => {
                 <div className="flex-1 space-y-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-sm font-bold text-slate-900">
-                      {notif.title || notif.type || 'सूचना'}
+                      {notif.title || notif.type || (isMarathi ? 'सूचना' : 'Notification')}
                     </h3>
                     <span className="text-[10px] font-semibold text-slate-600 shrink-0">
                       {notif.createdAt
                         ? formatDateDDMMYYYY(notif.createdAt)
                         : notif.date
                         ? formatDateDDMMYYYY(notif.date, notif.date)
-                        : 'नवीन'}
+                        : (isMarathi ? 'नवीन' : 'New')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-medium break-words">

@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const ForgotPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { isMarathi, toggleLang } = useLanguage();
 
   // Steps: 'REQUEST_LINK' | 'LINK_SENT' | 'VERIFYING_TOKEN' | 'RESET_PASSWORD' | 'SUCCESS' | 'TOKEN_EXPIRED'
   const [step, setStep] = useState('REQUEST_LINK');
@@ -77,7 +79,7 @@ export const ForgotPasswordPage = () => {
     const cleanInput = identifier.trim();
 
     if (!cleanInput) {
-      toast.error('कृपया आपला नोंदणीकृत मोबाइल नंबर प्रविष्ट करा.');
+      toast.error(isMarathi ? 'कृपया आपला नोंदणीकृत मोबाइल नंबर प्रविष्ट करा.' : 'Please enter your registered mobile number.');
       return;
     }
 
@@ -93,10 +95,10 @@ export const ForgotPasswordPage = () => {
         setStep('NO_DELIVERY_PROVIDER');
       } else {
         setStep('LINK_SENT');
-        toast.success(res.message || 'पासवर्ड रीसेट विनंती स्वीकारली.');
+        toast.success(res.message || (isMarathi ? 'पासवर्ड रीसेट विनंती स्वीकारली.' : 'Password reset request accepted.'));
       }
     } catch (err) {
-      const msg = err.response?.data?.message || 'पासवर्ड रीसेट विनंती पाठवता आली नाही.';
+      const msg = err.response?.data?.message || (isMarathi ? 'पासवर्ड रीसेट विनंती पाठवता आली नाही.' : 'Failed to send password reset request.');
       toast.error(msg);
     } finally {
       setLoading(false);
@@ -108,18 +110,18 @@ export const ForgotPasswordPage = () => {
     e.preventDefault();
 
     if (!token) {
-      toast.error('रीसेट टोकन उपलब्ध नाही. कृपया नवीन लिंक मिळवा.');
+      toast.error(isMarathi ? 'रीसेट टोकन उपलब्ध नाही. कृपया नवीन लिंक मिळवा.' : 'Reset token is missing. Please request a new link.');
       setStep('TOKEN_EXPIRED');
       return;
     }
 
     if (newPassword.length < 6) {
-      toast.error('नवीन पासवर्ड किमान ६ अक्षरे किंवा अंकांचा असावा.');
+      toast.error(isMarathi ? 'नवीन पासवर्ड किमान ६ अक्षरे किंवा अंकांचा असावा.' : 'New password must be at least 6 characters.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      toast.error('दोन्ही पासवर्ड जुळत नाहीत.');
+      toast.error(isMarathi ? 'दोन्ही पासवर्ड जुळत नाहीत.' : 'Passwords do not match.');
       return;
     }
 
@@ -130,7 +132,7 @@ export const ForgotPasswordPage = () => {
         newPassword,
       });
 
-      toast.success(res.message || 'पासवर्ड यशस्वीरीत्या बदलला!');
+      toast.success(res.message || (isMarathi ? 'पासवर्ड यशस्वीरीत्या बदलला!' : 'Password reset successfully!'));
       setStep('SUCCESS');
     } catch (err) {
       const msg = err.response?.data?.message || 'Invalid or expired password reset token.';
@@ -174,15 +176,19 @@ export const ForgotPasswordPage = () => {
             <div className="absolute -inset-1 rounded-full border border-[#FFC533]/40 pointer-events-none" />
           </Link>
 
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/30 text-amber-100 text-[11px] font-bold border border-amber-300/30 hover:bg-black/45 cursor-pointer z-10"
+          >
+            {isMarathi ? 'EN' : 'मराठी'}
+          </button>
           <h1 className="text-2xl sm:text-[28px] font-black text-white tracking-wide drop-shadow-md leading-none mt-1">
-            डबेवाला
+            {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
           </h1>
           <p className="text-xs sm:text-sm font-bold text-amber-100 tracking-normal mt-0.5">
-            बारामतीचा डबेवाला – पासवर्ड रीसेट
+            {isMarathi ? 'मेसमेट – पासवर्ड रीसेट' : 'MessMate – Password Reset'}
           </p>
-          <div className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-[#D70D2E] text-white border border-[#FFC533]/40 shadow-xs">
-            शाखा नं. ११
-          </div>
         </section>
 
         {/* ========================================================
@@ -194,10 +200,10 @@ export const ForgotPasswordPage = () => {
             <div className="text-center py-8 space-y-4">
               <div className="w-12 h-12 border-3 border-[#D70D2E] border-t-transparent rounded-full animate-spin mx-auto" />
               <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                रीसेट टोकन पडताळत आहे...
+                {isMarathi ? 'रीसेट टोकन पडताळत आहे...' : 'Verifying reset token...'}
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-300">
-                सुरक्षेसाठी टोकन तपासणी सुरू आहे, कृपया थांबा.
+                {isMarathi ? 'सुरक्षेसाठी टोकन तपासणी सुरू आहे, कृपया थांबा.' : 'Please wait while we verify your reset link.'}
               </p>
             </div>
           )}
@@ -207,17 +213,17 @@ export const ForgotPasswordPage = () => {
             <div className="space-y-4">
               <div className="text-center mb-5">
                 <h2 className="text-xl sm:text-[22px] font-extrabold text-gray-900 dark:text-white leading-tight">
-                  पासवर्ड विसरलात?
+                  {isMarathi ? 'पासवर्ड विसरलात?' : 'Forgot Password?'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1">
-                  आपला नोंदणीकृत मोबाइल नंबर टाका
+                  {isMarathi ? 'आपला नोंदणीकृत मोबाइल नंबर टाका' : 'Enter your registered mobile number'}
                 </p>
               </div>
 
               <form onSubmit={handleRequestReset} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    नोंदणीकृत मोबाइल नंबर (Mobile Number)
+                    {isMarathi ? 'नोंदणीकृत मोबाइल नंबर' : 'Registered Mobile Number'}
                   </label>
                   <div className="relative flex items-center">
                     <div className="absolute left-3.5 flex items-center gap-1.5 pointer-events-none text-gray-500 dark:text-gray-300">
@@ -235,7 +241,7 @@ export const ForgotPasswordPage = () => {
                       autoComplete="tel"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value.replace(/[^0-9]/g, ''))}
-                      placeholder="१०-अंकी मोबाइल नंबर"
+                      placeholder={isMarathi ? '१०-अंकी मोबाइल नंबर' : '10-digit mobile number'}
                       className="w-full pl-17 pr-4 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                   </div>
@@ -249,10 +255,10 @@ export const ForgotPasswordPage = () => {
                   {loading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>तपासत आहे...</span>
+                      <span>{isMarathi ? 'तपासत आहे...' : 'Checking...'}</span>
                     </>
                   ) : (
-                    <span>रीसेट लिंक मिळवा →</span>
+                    <span>{isMarathi ? 'रीसेट लिंक मिळवा →' : 'Request Reset Link →'}</span>
                   )}
                 </button>
               </form>
@@ -265,7 +271,11 @@ export const ForgotPasswordPage = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#1E7E34] dark:text-emerald-400 hover:underline py-1"
                 >
-                  <span>पिन विसरलात? थेट मालकांशी संपर्क करा (WhatsApp)</span>
+                  <span>
+                    {isMarathi
+                      ? 'पिन विसरलात? थेट मालकांशी संपर्क करा (WhatsApp)'
+                      : 'Forgot PIN? Contact Owner on WhatsApp'}
+                  </span>
                 </a>
               </div>
 
@@ -274,7 +284,7 @@ export const ForgotPasswordPage = () => {
                   to="/login"
                   className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
-                  ← लॉगिन पृष्ठावर परत जा (Back to Login)
+                  {isMarathi ? '← लॉगिन पृष्ठावर परत जा' : '← Back to Login'}
                 </Link>
               </div>
             </div>
@@ -289,17 +299,23 @@ export const ForgotPasswordPage = () => {
 
               <div>
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  रीसेट लिंक पाठवली आहे!
+                  {isMarathi ? 'रीसेट लिंक पाठवली आहे!' : 'Reset Request Accepted!'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-1.5 leading-relaxed">
-                  आपला नंबर नोंदणीकृत असल्यास व्हॉट्सॲपवर पासवर्ड रीसेट लिंक पाठवण्यात आली आहे. कृपया आपला व्हॉट्सॲप मेसेज तपासून त्या लिंकवर क्लिक करा.
+                  {isMarathi
+                    ? 'आपला नंबर नोंदणीकृत असल्यास व्हॉट्सॲपवर पासवर्ड रीसेट लिंक पाठवण्यात आली आहे. कृपया आपला व्हॉट्सॲप मेसेज तपासून त्या लिंकवर क्लिक करा.'
+                    : 'If your number is registered, a password reset link has been sent. Please check your messages and open the link.'}
                 </p>
               </div>
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300 text-left space-y-1">
-                <div className="font-bold">⏰ वेळ मर्यादा: १५ मिनिटे</div>
+                <div className="font-bold">
+                  {isMarathi ? '⏰ वेळ मर्यादा: १५ मिनिटे' : '⏰ Valid for 15 minutes'}
+                </div>
                 <div className="text-[11px] text-amber-700 dark:text-amber-400">
-                  सुरक्षेसाठी ही लिंक फक्त एकदाच वापरता येईल.
+                  {isMarathi
+                    ? 'सुरक्षेसाठी ही लिंक फक्त एकदाच वापरता येईल.'
+                    : 'For security, this link can only be used once.'}
                 </div>
               </div>
 
@@ -308,7 +324,7 @@ export const ForgotPasswordPage = () => {
                   to="/login"
                   className="w-full h-[48px] bg-[#D70D2E] hover:bg-[#b50a24] text-white font-extrabold text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  ← लॉगिन पृष्ठावर परत जा
+                  {isMarathi ? '← लॉगिन पृष्ठावर परत जा' : '← Back to Login'}
                 </Link>
                 <button
                   type="button"
@@ -318,7 +334,7 @@ export const ForgotPasswordPage = () => {
                   }}
                   className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
                 >
-                  दुसरा नंबर वापरायचा आहे? (Try another number)
+                  {isMarathi ? 'दुसरा नंबर वापरायचा आहे?' : 'Try another number'}
                 </button>
               </div>
             </div>
@@ -333,17 +349,19 @@ export const ForgotPasswordPage = () => {
 
               <div>
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  एसएमएस / व्हॉट्सॲप सेवा उपलब्ध नाही
+                  {isMarathi ? 'एसएमएस / व्हॉट्सॲप सेवा उपलब्ध नाही' : 'Automated Reset Delivery Unavailable'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-1.5 leading-relaxed">
-                  मेस सिस्टीममध्ये स्वयंचलित एसएमएस किंवा व्हॉट्सॲप गेटवे सक्रिय नाही. आपला पिन किंवा पासवर्ड रीसेट करण्यासाठी थेट मेस मालकाशी संपर्क साधा.
+                  {isMarathi
+                    ? 'मेस सिस्टीममध्ये स्वयंचलित एसएमएस किंवा व्हॉट्सॲप गेटवे सक्रिय नाही. आपला पिन किंवा पासवर्ड रीसेट करण्यासाठी थेट मेस मालकाशी संपर्क साधा.'
+                    : 'Automated SMS/WhatsApp gateway is currently disabled. Please contact the mess owner directly to reset your password or PIN.'}
                 </p>
               </div>
 
               <div className="p-3 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 text-xs text-gray-700 dark:text-gray-300 text-left space-y-1.5">
                 <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 text-[#D70D2E]" />
-                  <span>मेस हेल्पलाइन / मालक संपर्क:</span>
+                  <span>{isMarathi ? 'मेस हेल्पलाइन / मालक संपर्क:' : 'Mess Helpline / Owner Contact:'}</span>
                 </div>
                 <div className="text-sm font-extrabold text-[#D70D2E]">
                   +91 {ownerPhone}
@@ -358,7 +376,7 @@ export const ForgotPasswordPage = () => {
                 className="w-full h-[48px] bg-[#1E7E34] hover:bg-[#155724] text-white font-extrabold text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>थेट मालकांशी संपर्क करा (WhatsApp)</span>
+                <span>{isMarathi ? 'थेट मालकांशी संपर्क करा (WhatsApp)' : 'Contact Owner on WhatsApp'}</span>
               </a>
 
               <div className="pt-2 text-center space-y-2">
@@ -366,7 +384,7 @@ export const ForgotPasswordPage = () => {
                   to="/login"
                   className="block text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
-                  ← लॉगिन पृष्ठावर परत जा
+                  {isMarathi ? '← लॉगिन पृष्ठावर परत जा' : '← Back to Login'}
                 </Link>
                 <button
                   type="button"
@@ -376,7 +394,7 @@ export const ForgotPasswordPage = () => {
                   }}
                   className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
                 >
-                  दुसरा नंबर वापरायचा आहे? (Try another number)
+                  {isMarathi ? 'दुसरा नंबर वापरायचा आहे?' : 'Try another number'}
                 </button>
               </div>
             </div>
@@ -387,10 +405,12 @@ export const ForgotPasswordPage = () => {
             <div className="space-y-4">
               <div className="text-center mb-5">
                 <h2 className="text-xl sm:text-[22px] font-extrabold text-gray-900 dark:text-white leading-tight">
-                  नवीन पासवर्ड सेट करा
+                  {isMarathi ? 'नवीन पासवर्ड सेट करा' : 'Set New Password'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1">
-                  {accountHolder ? `${accountHolder} यांच्या खात्यासाठी` : 'नवीन पासवर्ड किंवा PIN प्रविष्ट करा'}
+                  {accountHolder
+                    ? (isMarathi ? `${accountHolder} यांच्या खात्यासाठी` : `For ${accountHolder}'s account`)
+                    : (isMarathi ? 'नवीन पासवर्ड किंवा PIN प्रविष्ट करा' : 'Enter your new password or PIN')}
                 </p>
               </div>
 
@@ -398,7 +418,7 @@ export const ForgotPasswordPage = () => {
                 {/* New Password */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    नवीन पासवर्ड (New Password)
+                    {isMarathi ? 'नवीन पासवर्ड' : 'New Password'}
                   </label>
                   <div className="relative flex items-center">
                     <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-600">
@@ -411,7 +431,7 @@ export const ForgotPasswordPage = () => {
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="किमान ६ अक्षरे किंवा अंक"
+                      placeholder={isMarathi ? 'किमान ६ अक्षरे किंवा अंक' : 'Minimum 6 characters'}
                       className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                     <button
@@ -427,7 +447,7 @@ export const ForgotPasswordPage = () => {
                 {/* Confirm Password */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    पासवर्डची पुष्टी करा (Confirm Password)
+                    {isMarathi ? 'पासवर्डची पुष्टी करा' : 'Confirm Password'}
                   </label>
                   <div className="relative flex items-center">
                     <div className="absolute left-3.5 flex items-center pointer-events-none text-gray-600">
@@ -440,7 +460,7 @@ export const ForgotPasswordPage = () => {
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="नवीन पासवर्ड पुन्हा प्रविष्ट करा"
+                      placeholder={isMarathi ? 'नवीन पासवर्ड पुन्हा प्रविष्ट करा' : 'Re-enter new password'}
                       className="w-full pl-10 pr-11 h-[48px] sm:h-[50px] bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white text-sm font-medium placeholder:text-[#556159] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D70D2E]/25 focus:border-[#D70D2E] transition-all"
                     />
                     <button
@@ -456,12 +476,12 @@ export const ForgotPasswordPage = () => {
                 {/* Inline Validation Warnings */}
                 {confirmPassword && newPassword !== confirmPassword && (
                   <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                    ⚠️ दोन्ही पासवर्ड जुळत नाहीत (Passwords do not match)
+                    {isMarathi ? '⚠️ दोन्ही पासवर्ड जुळत नाहीत' : '⚠️ Passwords do not match'}
                   </p>
                 )}
                 {newPassword && newPassword.length < 6 && (
                   <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                    ℹ️ पासवर्ड किमान ६ अक्षरे किंवा अंकांचा असावा.
+                    {isMarathi ? 'ℹ️ पासवर्ड किमान ६ अक्षरे किंवा अंकांचा असावा.' : 'ℹ️ Password must be at least 6 characters.'}
                   </p>
                 )}
 
@@ -473,10 +493,10 @@ export const ForgotPasswordPage = () => {
                   {loading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>पासवर्ड बदलत आहे...</span>
+                      <span>{isMarathi ? 'पासवर्ड बदलत आहे...' : 'Updating password...'}</span>
                     </>
                   ) : (
-                    <span>पासवर्ड जतन करा (Save Password) →</span>
+                    <span>{isMarathi ? 'पासवर्ड जतन करा →' : 'Save Password →'}</span>
                   )}
                 </button>
               </form>
@@ -486,7 +506,7 @@ export const ForgotPasswordPage = () => {
                   to="/login"
                   className="text-xs font-bold text-gray-500 hover:text-[#D70D2E] dark:text-gray-300 transition-colors"
                 >
-                  रद्द करा (Cancel)
+                  {isMarathi ? 'रद्द करा' : 'Cancel'}
                 </Link>
               </div>
             </div>
@@ -501,10 +521,12 @@ export const ForgotPasswordPage = () => {
 
               <div className="space-y-1">
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  पासवर्ड यशस्वीरीत्या बदलला!
+                  {isMarathi ? 'पासवर्ड यशस्वीरीत्या बदलला!' : 'Password Reset Successful!'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 leading-relaxed">
-                  आपला नवीन पासवर्ड सक्रिय झाला आहे. आता आपण थेट लॉगिन करू शकता.
+                  {isMarathi
+                    ? 'आपला नवीन पासवर्ड सक्रिय झाला आहे. आता आपण थेट लॉगिन करू शकता.'
+                    : 'Your new password is now active. You can log in immediately.'}
                 </p>
               </div>
 
@@ -513,7 +535,7 @@ export const ForgotPasswordPage = () => {
                 onClick={() => navigate('/login')}
                 className="w-full h-[48px] bg-[#D70D2E] hover:bg-[#b50a24] text-white font-extrabold text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer mt-4"
               >
-                <span>लॉगिन करा (Proceed to Login) →</span>
+                <span>{isMarathi ? 'लॉगिन करा →' : 'Proceed to Login →'}</span>
               </button>
             </div>
           )}
@@ -527,10 +549,12 @@ export const ForgotPasswordPage = () => {
 
               <div className="space-y-1">
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  रीसेट लिंक कालबाह्य झाली आहे
+                  {isMarathi ? 'रीसेट लिंक कालबाह्य झाली आहे' : 'Reset Link Expired'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 leading-relaxed">
-                  {tokenError || 'ही पासवर्ड रीसेट लिंक अमान्य आहे किंवा तिचा १५ मिनिटांचा वेळ संपला आहे.'}
+                  {tokenError || (isMarathi
+                    ? 'ही पासवर्ड रीसेट लिंक अमान्य आहे किंवा तिचा १५ मिनिटांचा वेळ संपला आहे.'
+                    : 'This password reset link is invalid or has expired after 15 minutes.')}
                 </p>
               </div>
 
@@ -545,7 +569,7 @@ export const ForgotPasswordPage = () => {
                   className="w-full h-[48px] bg-[#D70D2E] hover:bg-[#b50a24] text-white font-extrabold text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  <span>नवीन रीसेट लिंक मिळवा (Request New Link)</span>
+                  <span>{isMarathi ? 'नवीन रीसेट लिंक मिळवा' : 'Request New Link'}</span>
                 </button>
 
                 <a
@@ -554,7 +578,7 @@ export const ForgotPasswordPage = () => {
                   rel="noopener noreferrer"
                   className="w-full h-[44px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
-                  <span>थेट मालकांशी बोला (Contact Owner on WhatsApp)</span>
+                  <span>{isMarathi ? 'थेट मालकांशी बोला (WhatsApp)' : 'Contact Owner on WhatsApp'}</span>
                 </a>
               </div>
 
@@ -563,7 +587,7 @@ export const ForgotPasswordPage = () => {
                   to="/login"
                   className="text-xs font-bold text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
                 >
-                  ← लॉगिन पृष्ठावर जा
+                  {isMarathi ? '← लॉगिन पृष्ठावर जा' : '← Back to Login'}
                 </Link>
               </div>
             </div>

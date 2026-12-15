@@ -23,8 +23,10 @@ import api from '../../services/api';
 import { buildWhatsAppUrl } from '../../utils/phone';
 import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
 import { getTodayISTInputValue } from '../../utils/date';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const DabbaManagementPage = () => {
+  const { isMarathi } = useLanguage();
   const todayStr = getTodayISTInputValue();
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedMeal, setSelectedMeal] = useState('LUNCH'); // BREAKFAST, LUNCH, DINNER
@@ -64,7 +66,7 @@ export const DabbaManagementPage = () => {
         setData(res.data);
       }
     } catch (err) {
-      toast.error('डबा माहिती लोड करताना त्रुटी आली.');
+      toast.error(isMarathi ? 'डबा माहिती लोड करताना त्रुटी आली.' : 'Failed to load dabba records.');
     } finally {
       setLoading(false);
     }
@@ -84,10 +86,10 @@ export const DabbaManagementPage = () => {
         mealType: selectedMeal,
         remarks: 'डबा स्वीकारला',
       });
-      toast.success(`${customerName} यांना डबा दिला व हजेरी नोंदवली गेली!`);
+      toast.success(isMarathi ? `${customerName} यांना डबा दिला व हजेरी नोंदवली गेली!` : `Dabba marked given & attendance recorded for ${customerName}!`);
       fetchDabbaRecords();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'डबा नोंदणी अयशस्वी.');
+      toast.error(err.response?.data?.message || (isMarathi ? 'डबा नोंदणी अयशस्वी.' : 'Failed to mark dabba given.'));
     } finally {
       setActionLoading(false);
     }
@@ -103,10 +105,10 @@ export const DabbaManagementPage = () => {
         mealType: selectedMeal,
         remarks: 'डबा परत जमा झाला',
       });
-      toast.success(`${customerName} यांचा डबा परत जमा म्हणून नोंदवला!`);
+      toast.success(isMarathi ? `${customerName} यांचा डबा परत जमा म्हणून नोंदवला!` : `Dabba marked returned for ${customerName}!`);
       fetchDabbaRecords();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'डबा परतीची नोंद अयशस्वी.');
+      toast.error(err.response?.data?.message || (isMarathi ? 'डबा परतीची नोंद अयशस्वी.' : 'Failed to mark dabba returned.'));
     } finally {
       setActionLoading(false);
     }
@@ -120,10 +122,10 @@ export const DabbaManagementPage = () => {
         date: selectedDate,
         mealType: selectedMeal,
       });
-      toast.success(res.message || 'सर्व ग्राहकांसाठी डबा तयार केला.');
+      toast.success(res.message || (isMarathi ? 'सर्व ग्राहकांसाठी डबा तयार केला.' : 'Prepared dabbas for all active customers.'));
       fetchDabbaRecords();
     } catch (err) {
-      toast.error('डबा तयार करताना त्रुटी आली.');
+      toast.error(isMarathi ? 'डबा तयार करताना त्रुटी आली.' : 'Failed to prepare dabbas.');
     } finally {
       setActionLoading(false);
     }
@@ -132,7 +134,7 @@ export const DabbaManagementPage = () => {
   // Correction submit
   const handleCorrectionSubmit = async () => {
     if (!correctionModal.reason.trim()) {
-      toast.error('दुरुस्तीचे कारण नमूद करणे अनिवार्य आहे.');
+      toast.error(isMarathi ? 'दुरुस्तीचे कारण नमूद करणे अनिवार्य आहे.' : 'Correction reason is required.');
       return;
     }
     setActionLoading(true);
@@ -142,11 +144,11 @@ export const DabbaManagementPage = () => {
         reason: correctionModal.reason,
         removeAttendance: correctionModal.removeAttendance,
       });
-      toast.success('नोंदीमध्ये सुधारणा करण्यात आली.');
+      toast.success(isMarathi ? 'नोंदीमध्ये सुधारणा करण्यात आली.' : 'Record corrected successfully.');
       setCorrectionModal({ open: false, item: null, status: 'GIVEN', reason: '', removeAttendance: false });
       fetchDabbaRecords();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'सुधारणा करताना त्रुटी आली.');
+      toast.error(err.response?.data?.message || (isMarathi ? 'सुधारणा करताना त्रुटी आली.' : 'Failed to correct record.'));
     } finally {
       setActionLoading(false);
     }
@@ -169,11 +171,15 @@ export const DabbaManagementPage = () => {
 
   // 1-Tap "डबा निघाला" WhatsApp Alert to Customer
   const handleSendDabbaDispatched = (cust) => {
-    const mealLabel = selectedMeal === 'LUNCH' ? 'दुपारचा' : selectedMeal === 'DINNER' ? 'रात्रीचा' : 'सकाळचा';
-    const text = `नमस्कार ${cust.name} जी,\n\nबारामतीचा डबेवाला (शाखा नं. १९) कडून आपला आजचा ${mealLabel} डबा वितरणासाठी निघाला आहे! डबा काही वेळात पोहोचेल.\n\n- बारामतीचा डबेवाला`;
+    const mealLabel = isMarathi
+      ? selectedMeal === 'LUNCH' ? 'दुपारचा' : selectedMeal === 'DINNER' ? 'रात्रीचा' : 'सकाळचा'
+      : selectedMeal === 'LUNCH' ? 'Lunch' : selectedMeal === 'DINNER' ? 'Dinner' : 'Breakfast';
+    const text = isMarathi
+      ? `नमस्कार ${cust.name} जी,\n\nबारामती मेसवाला कडून आपला आजचा ${mealLabel} डबा वितरणासाठी निघाला आहे! डबा काही वेळात पोहोचेल.\n\n- बारामती मेसवाला`
+      : `Hello ${cust.name},\n\nYour ${mealLabel} tiffin from Baramati Messwala is out for delivery and will reach you shortly!\n\n- Baramati Messwala`;
     const waUrl = buildWhatsAppUrl(cust.phone, text);
     if (!waUrl || waUrl === '#') {
-      toast.error('ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही.');
+      toast.error(isMarathi ? 'ग्राहकाचा वैध मोबाईल नंबर उपलब्ध नाही.' : 'Valid customer mobile unavailable.');
       return;
     }
     window.open(waUrl, '_blank');
@@ -186,10 +192,12 @@ export const DabbaManagementPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-[#2D312E] flex items-center gap-2">
             <ShoppingBag className="w-6 h-6 text-[#205D48]" />
-            <span>दैनिक डबा व हजेरी व्यवस्थापन (Daily Dabba & Attendance)</span>
+            <span>{isMarathi ? 'दैनिक डबा व हजेरी व्यवस्थापन' : 'Daily Dabba & Attendance'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            डबा दिल्यावरच हजेरी नोंदवली जाते. डबा परत जमा केल्यावर कोणतीही नवीन हजेरी जोडली जात नाही.
+            {isMarathi
+              ? 'डबा दिल्यावरच हजेरी नोंदवली जाते. डबा परत जमा केल्यावर कोणतीही नवीन हजेरी जोडली जात नाही.'
+              : 'Attendance is marked when tiffin is given; returning a dabba does not add duplicate attendance.'}
           </p>
         </div>
 
@@ -200,14 +208,14 @@ export const DabbaManagementPage = () => {
             className="flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">सर्व डबे तयार करा</span>
-            <span className="sm:hidden">तयार करा</span>
+            <span className="hidden sm:inline">{isMarathi ? 'सर्व डबे तयार करा' : 'Batch Prepare'}</span>
+            <span className="sm:hidden">{isMarathi ? 'तयार करा' : 'Prepare'}</span>
           </button>
 
           <button
             onClick={fetchDabbaRecords}
             className="p-2 bg-[#205D48] text-white rounded-xl hover:bg-[#184837] transition-all shadow-xs"
-            title="रिफ्रेश करा"
+            title={isMarathi ? 'रिफ्रेश करा' : 'Refresh'}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -229,9 +237,9 @@ export const DabbaManagementPage = () => {
         {/* Meal Selector Tabs */}
         <div className="flex items-center bg-slate-100 p-1 rounded-xl">
           {[
-            { id: 'LUNCH', label: 'दुपारचे जेवण (Lunch)' },
-            { id: 'DINNER', label: 'रात्रीचे जेवण (Dinner)' },
-            { id: 'BREAKFAST', label: 'नाश्ता (Breakfast)' },
+            { id: 'LUNCH', label: isMarathi ? 'दुपारचे जेवण (Lunch)' : 'Lunch' },
+            { id: 'DINNER', label: isMarathi ? 'रात्रीचे जेवण (Dinner)' : 'Dinner' },
+            { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता (Breakfast)' : 'Breakfast' },
           ].map((m) => (
             <button
               key={m.id}
@@ -263,7 +271,7 @@ export const DabbaManagementPage = () => {
         >
           <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
             <Clock className="w-3.5 h-3.5" />
-            <span>द्यायचे डबे (To Give)</span>
+            <span>{isMarathi ? 'द्यायचे डबे (To Give)' : 'To Give'}</span>
           </div>
           <div className="text-xl sm:text-2xl font-black text-amber-900 mt-1">
             {data.summary.toBeGivenCount}
@@ -280,7 +288,7 @@ export const DabbaManagementPage = () => {
         >
           <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>दिलेले डबे (Given / हजेरी)</span>
+            <span>{isMarathi ? 'दिलेले डबे (Given)' : 'Given'}</span>
           </div>
           <div className="text-xl sm:text-2xl font-black text-emerald-900 mt-1">
             {data.summary.givenCount}
@@ -297,7 +305,7 @@ export const DabbaManagementPage = () => {
         >
           <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1">
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>जमा झालेले डबे (Returned)</span>
+            <span>{isMarathi ? 'जमा झालेले डबे (Returned)' : 'Returned'}</span>
           </div>
           <div className="text-xl sm:text-2xl font-black text-blue-900 mt-1">
             {data.summary.returnedCount}
@@ -314,7 +322,7 @@ export const DabbaManagementPage = () => {
         >
           <div className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>परत न आलेले (Pending Return)</span>
+            <span>{isMarathi ? 'परत न आलेले (Pending Return)' : 'Pending Return'}</span>
           </div>
           <div className="text-xl sm:text-2xl font-black text-rose-900 mt-1">
             {data.summary.notReturnedCount}
@@ -330,7 +338,7 @@ export const DabbaManagementPage = () => {
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="ग्राहकाचे नाव किंवा mobile number ने शोधा..."
+          placeholder={isMarathi ? 'ग्राहकाचे नाव किंवा mobile number ने शोधा...' : 'Search by customer name or mobile...'}
           className="w-full pl-9 pr-3 py-2 bg-white border border-[#EAE3D2] rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#205D48]/30 shadow-xs"
         />
       </div>
@@ -339,7 +347,7 @@ export const DabbaManagementPage = () => {
       {availableRoutes.length > 1 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold scrollbar-none">
           <span className="text-slate-600 text-[11px] shrink-0 font-medium mr-1 flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5" /> रूट:
+            <MapPin className="w-3.5 h-3.5" /> {isMarathi ? 'रूट:' : 'Route:'}
           </span>
           {availableRoutes.map((route) => (
             <button
@@ -351,7 +359,7 @@ export const DabbaManagementPage = () => {
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
-              {route === 'ALL' ? 'सर्व रूट्स' : route}
+              {route === 'ALL' ? (isMarathi ? 'सर्व रूट्स' : 'All Routes') : route}
             </button>
           ))}
         </div>
@@ -367,8 +375,12 @@ export const DabbaManagementPage = () => {
       ) : currentList.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
           <ShoppingBag className="w-10 h-10 text-slate-500 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">या यादीत कोणतेही रेकॉर्ड आढळले नाहीत.</div>
-          <p className="text-xs text-slate-600">निवडलेल्या तारीख आणि वेळेनुसार ग्राहक माहिती उपलब्ध नाही.</p>
+          <div className="font-bold text-slate-700 text-sm">
+            {isMarathi ? 'या यादीत कोणतेही रेकॉर्ड आढळले नाहीत.' : 'No records found in this list.'}
+          </div>
+          <p className="text-xs text-slate-600">
+            {isMarathi ? 'निवडलेल्या तारीख आणि वेळेनुसार ग्राहक माहिती उपलब्ध नाही.' : 'No customers match the selected date and meal.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -415,7 +427,11 @@ export const DabbaManagementPage = () => {
                         : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {isReturned ? 'डबा जमा' : isGiven ? 'डबा दिला (हजेरी ✅)' : 'द्यायचा आहे'}
+                    {isReturned
+                      ? (isMarathi ? 'डबा जमा' : 'Returned')
+                      : isGiven
+                      ? (isMarathi ? 'डबा दिला (हजेरी ✅)' : 'Given ✅')
+                      : (isMarathi ? 'द्यायचा आहे' : 'To Give')}
                   </span>
                 </div>
 
@@ -423,24 +439,23 @@ export const DabbaManagementPage = () => {
                 {(dabba?.givenAt || dabba?.returnedAt) && (
                   <div className="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-xl flex items-center justify-between border border-slate-100">
                     {dabba?.givenAt && (
-                      <span>दिला: {new Date(dabba.givenAt).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{isMarathi ? 'दिला:' : 'Given:'} {new Date(dabba.givenAt).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
                     )}
                     {dabba?.returnedAt && (
-                      <span>जमा: {new Date(dabba.returnedAt).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{isMarathi ? 'जमा:' : 'Returned:'} {new Date(dabba.returnedAt).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
                     )}
                   </div>
                 )}
 
-                {/* 1-Click Action Buttons & 1-Tap WhatsApp "डबा निघाला" */}
+                {/* 1-Click Action Buttons & 1-Tap WhatsApp */}
                 <div className="flex items-center gap-2 pt-1">
-                  {/* 1-Tap "डबा निघाला" WhatsApp Button */}
                   <button
                     onClick={() => handleSendDabbaDispatched(customer)}
-                    title="डबा निघाला WhatsApp मेसेज पाठवा"
+                    title={isMarathi ? 'डबा निघाला WhatsApp मेसेज पाठवा' : 'Send Dabba Dispatched WhatsApp'}
                     className="min-h-[42px] px-3 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-300 rounded-xl transition-all flex items-center gap-1.5 text-xs font-bold shrink-0"
                   >
                     <Send className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>डबा निघाला</span>
+                    <span>{isMarathi ? 'डबा निघाला' : 'Dispatched'}</span>
                   </button>
 
                   {!isGiven && !isReturned && (
@@ -450,7 +465,7 @@ export const DabbaManagementPage = () => {
                       className="flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 bg-[#205D48] hover:bg-[#184837] active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>डबा दिला (हजेरी)</span>
+                      <span>{isMarathi ? 'डबा दिला (हजेरी)' : 'Mark Given'}</span>
                     </button>
                   )}
 
@@ -461,14 +476,14 @@ export const DabbaManagementPage = () => {
                       className="flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
                     >
                       <RotateCcw className="w-4 h-4" />
-                      <span>डबा परत जमा करा (Returned)</span>
+                      <span>{isMarathi ? 'डबा परत जमा करा' : 'Mark Returned'}</span>
                     </button>
                   )}
 
                   {isReturned && (
                     <div className="flex-1 min-h-[38px] flex items-center justify-center gap-1 text-xs text-blue-700 font-bold bg-blue-50 rounded-xl">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>डबा यशस्वीरीत्या जमा झाला</span>
+                      <span>{isMarathi ? 'डबा यशस्वीरीत्या जमा झाला' : 'Returned'}</span>
                     </div>
                   )}
 
@@ -484,7 +499,7 @@ export const DabbaManagementPage = () => {
                           removeAttendance: false,
                         })
                       }
-                      title="दुरुस्ती करा"
+                      title={isMarathi ? 'दुरुस्ती करा' : 'Correct Record'}
                       className="min-h-[42px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -503,24 +518,25 @@ export const DabbaManagementPage = () => {
           <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-xl border border-slate-200">
             <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
               <Edit3 className="w-5 h-5 text-[#205D48]" />
-              <span>डबा नोंदीमध्ये दुरुस्ती (Correction)</span>
+              <span>{isMarathi ? 'डबा नोंदीमध्ये दुरुस्ती (Correction)' : 'Correct Dabba Record'}</span>
             </h3>
 
             <p className="text-xs text-slate-600">
-              ग्राहक <span className="font-bold text-slate-900">{correctionModal.item.customer.name}</span> साठी
-              स्थिती बदला:
+              {isMarathi ? 'ग्राहक' : 'Customer'}{' '}
+              <span className="font-bold text-slate-900">{correctionModal.item.customer.name}</span>{' '}
+              {isMarathi ? 'साठी स्थिती बदला:' : '— select new status:'}
             </p>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">नवीन स्थिती</label>
+              <label className="text-[11px] font-bold text-slate-700">{isMarathi ? 'नवीन स्थिती' : 'New Status'}</label>
               <select
                 value={correctionModal.status}
                 onChange={(e) => setCorrectionModal({ ...correctionModal, status: e.target.value })}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold bg-slate-50 focus:bg-white"
               >
-                <option value="PREPARED">तयार आहे (PREPARED)</option>
-                <option value="GIVEN">डबा दिला (GIVEN)</option>
-                <option value="RETURNED">डबा परत जमा (RETURNED)</option>
+                <option value="PREPARED">{isMarathi ? 'तयार आहे (PREPARED)' : 'Prepared'}</option>
+                <option value="GIVEN">{isMarathi ? 'डबा दिला (GIVEN)' : 'Given'}</option>
+                <option value="RETURNED">{isMarathi ? 'डबा परत जमा (RETURNED)' : 'Returned'}</option>
               </select>
             </div>
 
@@ -534,17 +550,19 @@ export const DabbaManagementPage = () => {
                   }
                   className="rounded text-[#205D48] focus:ring-[#205D48]"
                 />
-                <span>हजेरी नोंदणी सुद्धा काढून टाका</span>
+                <span>{isMarathi ? 'हजेरी नोंदणी सुद्धा काढून टाका' : 'Also remove linked attendance'}</span>
               </label>
             )}
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">दुरुस्तीचे कारण (अनिवार्य)</label>
+              <label className="text-[11px] font-bold text-slate-700">
+                {isMarathi ? 'दुरुस्तीचे कारण (अनिवार्य)' : 'Reason (Required)'}
+              </label>
               <input
                 type="text"
                 value={correctionModal.reason}
                 onChange={(e) => setCorrectionModal({ ...correctionModal, reason: e.target.value })}
-                placeholder="उदा. चुकीने क्लिक झाले, ग्राहक अनुपस्थित होता..."
+                placeholder={isMarathi ? 'उदा. चुकीने क्लिक झाले, ग्राहक अनुपस्थित होता...' : 'e.g. Accidental click, customer absent'}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#205D48]/30"
               />
             </div>
@@ -554,14 +572,16 @@ export const DabbaManagementPage = () => {
                 onClick={() => setCorrectionModal({ open: false, item: null, status: 'GIVEN', reason: '', removeAttendance: false })}
                 className="flex-1 py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200"
               >
-                रद्द करा
+                {isMarathi ? 'रद्द करा' : 'Cancel'}
               </button>
               <button
                 disabled={actionLoading}
                 onClick={handleCorrectionSubmit}
                 className="flex-1 py-2 text-xs font-bold text-white bg-[#205D48] hover:bg-[#184837] rounded-xl"
               >
-                {actionLoading ? 'जतन होत आहे...' : 'दुरुस्ती जतन करा'}
+                {actionLoading
+                  ? (isMarathi ? 'जतन होत आहे...' : 'Saving...')
+                  : (isMarathi ? 'दुरुस्ती जतन करा' : 'Save Correction')}
               </button>
             </div>
           </div>

@@ -12,36 +12,38 @@ import {
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { ReportsAnalyticsCharts } from '../../components/admin/ReportsAnalyticsCharts';
+import { useLanguage } from '../../context/LanguageContext';
 
 const REPORT_CATALOG = [
-  { id: 'daily-collection', label: 'दैनिक वसुली (Daily Collection)' },
-  { id: 'monthly-revenue', label: 'मासिक महसूल (Monthly Revenue)' },
-  { id: 'outstanding-payments', label: 'थकबाकी अहवाल (Outstanding)' },
-  { id: 'payment-verification', label: 'पेमेंट पडताळणी (Verification)' },
-  { id: 'customers', label: 'ग्राहक अहवाल (Customers)' },
-  { id: 'daily-attendance', label: 'दैनिक हजेरी (Daily Attendance)' },
-  { id: 'meal-attendance', label: 'जेवणनिहाय हजेरी (Meal Attendance)' },
-  { id: 'subscriptions', label: 'सबस्क्रिप्शन (Subscriptions)' },
-  { id: 'subscription-expiry', label: 'सबस्क्रिप्शन समाप्ती (Expiry)' },
-  { id: 'extra-meals', label: 'अतिरिक्त जेवण (Extra Meals)' },
-  { id: 'meal-skips', label: 'जेवण सुट्टी (Meal Skips)' },
-  { id: 'feedback-complaints', label: 'तक्रारी व अभिप्राय (Feedback)' },
+  { id: 'daily-collection', labelMr: 'दैनिक वसुली (Daily Collection)', labelEn: 'Daily Collection' },
+  { id: 'monthly-revenue', labelMr: 'मासिक महसूल (Monthly Revenue)', labelEn: 'Monthly Revenue' },
+  { id: 'outstanding-payments', labelMr: 'थकबाकी अहवाल (Outstanding)', labelEn: 'Outstanding Payments' },
+  { id: 'payment-verification', labelMr: 'पेमेंट पडताळणी (Verification)', labelEn: 'Payment Verification' },
+  { id: 'customers', labelMr: 'ग्राहक अहवाल (Customers)', labelEn: 'Customers Report' },
+  { id: 'daily-attendance', labelMr: 'दैनिक हजेरी (Daily Attendance)', labelEn: 'Daily Attendance' },
+  { id: 'meal-attendance', labelMr: 'जेवणनिहाय हजेरी (Meal Attendance)', labelEn: 'Meal Attendance' },
+  { id: 'subscriptions', labelMr: 'सबस्क्रिप्शन (Subscriptions)', labelEn: 'Subscriptions' },
+  { id: 'subscription-expiry', labelMr: 'सबस्क्रिप्शन समाप्ती (Expiry)', labelEn: 'Subscription Expiry' },
+  { id: 'extra-meals', labelMr: 'अतिरिक्त जेवण (Extra Meals)', labelEn: 'Extra Meals' },
+  { id: 'meal-skips', labelMr: 'जेवण सुट्टी (Meal Skips)', labelEn: 'Meal Skips' },
+  { id: 'feedback-complaints', labelMr: 'तक्रारी व अभिप्राय (Feedback)', labelEn: 'Feedback & Complaints' },
 ];
 
 const DATE_PRESETS = [
-  { id: 'today', label: 'आज' },
-  { id: 'yesterday', label: 'काल' },
-  { id: 'last_7_days', label: 'मागील ७ दिवस' },
-  { id: 'current_month', label: 'हा महिना' },
-  { id: 'previous_month', label: 'मागील महिना' },
-  { id: 'last_6_months', label: 'मागील ६ महिने' },
-  { id: 'custom', label: 'कस्टम' },
+  { id: 'today', labelMr: 'आज', labelEn: 'Today' },
+  { id: 'yesterday', labelMr: 'काल', labelEn: 'Yesterday' },
+  { id: 'last_7_days', labelMr: 'मागील ७ दिवस', labelEn: 'Last 7 Days' },
+  { id: 'current_month', labelMr: 'हा महिना', labelEn: 'This Month' },
+  { id: 'previous_month', labelMr: 'मागील महिना', labelEn: 'Last Month' },
+  { id: 'last_6_months', labelMr: 'मागील ६ महिने', labelEn: 'Last 6 Months' },
+  { id: 'custom', labelMr: 'कस्टम', labelEn: 'Custom' },
 ];
 
 const getTodayISTStr = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 export const ReportsPage = () => {
+  const { isMarathi } = useLanguage();
   const [preset, setPreset] = useState('current_month');
   const [startDate, setStartDate] = useState(() => {
     const today = getTodayISTStr();
@@ -62,7 +64,11 @@ export const ReportsPage = () => {
 
   const fetchAnalytics = useCallback(async () => {
     if (isInvalidCustomRange) {
-      setAnalyticsError('सुरुवात तारीख शेवटच्या तारखेपेक्षा मोठी असू शकत नाही. (Start date cannot exceed end date.)');
+      setAnalyticsError(
+        isMarathi
+          ? 'सुरुवात तारीख शेवटच्या तारखेपेक्षा मोठी असू शकत नाही.'
+          : 'Start date cannot exceed end date.'
+      );
       setLoading(false);
       return;
     }
@@ -76,13 +82,16 @@ export const ReportsPage = () => {
         setReport(res.data);
       }
     } catch (err) {
-      const msg = err?.response?.data?.message || err?.message || 'अहवाल माहिती लोड करता आली नाही';
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        (isMarathi ? 'अहवाल माहिती लोड करता आली नाही' : 'Failed to load analytics report');
       setAnalyticsError(msg);
       toast.error(msg);
     } finally {
       setLoading(false);
     }
-  }, [preset, startDate, endDate, isInvalidCustomRange]);
+  }, [preset, startDate, endDate, isInvalidCustomRange, isMarathi]);
 
   const fetchBusinessReport = useCallback(async () => {
     if (isInvalidCustomRange) {
@@ -98,11 +107,11 @@ export const ReportsPage = () => {
         setTableData(res.data);
       }
     } catch {
-      toast.error('तपशीलवार अहवाल लोड करता आला नाही');
+      toast.error(isMarathi ? 'तपशीलवार अहवाल लोड करता आला नाही' : 'Failed to load detailed report');
     } finally {
       setTableLoading(false);
     }
-  }, [selectedType, preset, startDate, endDate, page, isInvalidCustomRange]);
+  }, [selectedType, preset, startDate, endDate, page, isInvalidCustomRange, isMarathi]);
 
   useEffect(() => {
     fetchAnalytics();
@@ -124,9 +133,13 @@ export const ReportsPage = () => {
     try {
       const apiPath = `/reports/export/${endpoint}?type=${encodeURIComponent(typeOverride)}&preset=${encodeURIComponent(preset)}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
       await downloadProtectedFile(apiPath, `MessMate_${typeOverride}_${startDate}_${endDate}.${ext}`);
-      toast.success(`${ext.toUpperCase()} अहवाल डाउनलोड सुरू झाले!`);
+      toast.success(
+        isMarathi
+          ? `${ext.toUpperCase()} अहवाल डाउनलोड सुरू झाले!`
+          : `${ext.toUpperCase()} report download started!`
+      );
     } catch (err) {
-      toast.error(err.message || 'अहवाल डाउनलोड करता आला नाही.');
+      toast.error(err.message || (isMarathi ? 'अहवाल डाउनलोड करता आला नाही.' : 'Failed to download report.'));
     } finally {
       setExporting(null);
     }
@@ -138,10 +151,12 @@ export const ReportsPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-[#24352D] tracking-tight flex items-center gap-2">
             <BarChart3 className="w-6 h-6 text-[#205D48] shrink-0" />
-            <span>मेस व्यवसाय अहवाल व ॲनालिटिक्स (Reports)</span>
+            <span>{isMarathi ? 'मेस व्यवसाय अहवाल व ॲनालिटिक्स' : 'Mess Business Reports & Analytics'}</span>
           </h1>
           <p className="text-xs text-[#556159] font-medium">
-            बारामती मेसवाला • १२ व्यवसाय अहवाल, अचूक तारीख फिल्टर आणि Excel / CSV / PDF निर्यात
+            {isMarathi
+              ? 'बारामती मेसवाला • १२ व्यवसाय अहवाल, अचूक तारीख फिल्टर आणि Excel / CSV / PDF निर्यात'
+              : 'Baramati Messwala • 12 business reports, date filters, and Excel / CSV / PDF export'}
           </p>
         </div>
 
@@ -159,7 +174,7 @@ export const ReportsPage = () => {
                     : 'bg-white text-slate-700 border border-slate-200 hover:bg-[#FAF6ED]'
                 }`}
               >
-                {p.label}
+                {isMarathi ? p.labelMr : p.labelEn}
               </button>
             ))}
           </div>
@@ -176,7 +191,7 @@ export const ReportsPage = () => {
               }}
               className="min-w-0 flex-1 sm:flex-none px-2 py-1.5 min-h-[36px] bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold"
             />
-            <span className="text-xs text-slate-600 font-semibold">ते</span>
+            <span className="text-xs text-slate-600 font-semibold">{isMarathi ? 'ते' : 'to'}</span>
             <input
               type="date"
               value={endDate}
@@ -204,37 +219,53 @@ export const ReportsPage = () => {
       ) : report?.summary ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 min-w-0 max-w-full">
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण जमा महसूल</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+              {isMarathi ? 'एकूण जमा महसूल' : 'Total Collected Revenue'}
+            </span>
             <div className="text-xl sm:text-2xl font-black text-emerald-700 break-words">
               ₹{Number(report.summary.totalRevenue).toLocaleString('en-IN')}
             </div>
-            <p className="text-[10px] text-slate-600 font-medium">प्रत्यक्ष प्रमाणित रोख + UPI</p>
-          </div>
-
-          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण हजेरी नोंदी</span>
-            <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
-              {report.summary.totalAttendance}
-            </div>
-            <p className="text-[10px] text-slate-600 font-medium break-words">
-              नाश्ता: {report.summary.breakfastCount} | दुपार: {report.summary.lunchCount} | रात्र: {report.summary.dinnerCount}
+            <p className="text-[10px] text-slate-600 font-medium">
+              {isMarathi ? 'प्रत्यक्ष प्रमाणित रोख + UPI' : 'Verified Cash + UPI payments'}
             </p>
           </div>
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">मंजूर अतिरिक्त जेवणे</span>
-            <div className="text-xl sm:text-2xl font-black text-blue-700 font-mono">
-              {report.summary.totalExtraMeals}
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+              {isMarathi ? 'एकूण हजेरी नोंदी' : 'Total Attendance'}
+            </span>
+            <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
+              {report.summary.totalAttendance}
             </div>
-            <p className="text-[10px] text-slate-600 font-medium">बिलिंगमध्ये समाविष्ट केलेले</p>
+            <p className="text-[10px] text-slate-600 font-medium break-words">
+              {isMarathi
+                ? `नाश्ता: ${report.summary.breakfastCount} | दुपार: ${report.summary.lunchCount} | रात्र: ${report.summary.dinnerCount}`
+                : `Breakfast: ${report.summary.breakfastCount} | Lunch: ${report.summary.lunchCount} | Dinner: ${report.summary.dinnerCount}`}
+            </p>
           </div>
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">नवीन ग्राहक नोंदणी</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+              {isMarathi ? 'मंजूर अतिरिक्त जेवणे' : 'Approved Extra Meals'}
+            </span>
+            <div className="text-xl sm:text-2xl font-black text-blue-700 font-mono">
+              {report.summary.totalExtraMeals}
+            </div>
+            <p className="text-[10px] text-slate-600 font-medium">
+              {isMarathi ? 'बिलिंगमध्ये समाविष्ट केलेले' : 'Included in billing'}
+            </p>
+          </div>
+
+          <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+              {isMarathi ? 'नवीन ग्राहक नोंदणी' : 'New Customer Registrations'}
+            </span>
             <div className="text-xl sm:text-2xl font-black text-indigo-700 font-mono">
               {report.summary.newCustomers}
             </div>
-            <p className="text-[10px] text-slate-600 font-medium">या कालावधीत जोडलेले सभासद</p>
+            <p className="text-[10px] text-slate-600 font-medium">
+              {isMarathi ? 'या कालावधीत जोडलेले सभासद' : 'Members joined in period'}
+            </p>
           </div>
         </div>
       ) : null}
@@ -252,7 +283,9 @@ export const ReportsPage = () => {
       <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs space-y-4 min-w-0 max-w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <label className="text-xs font-bold text-slate-700">अहवाल निवडा:</label>
+            <label className="text-xs font-bold text-slate-700">
+              {isMarathi ? 'अहवाल निवडा:' : 'Select Report:'}
+            </label>
             <select
               value={selectedType}
               onChange={(e) => {
@@ -263,7 +296,7 @@ export const ReportsPage = () => {
             >
               {REPORT_CATALOG.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.label}
+                  {isMarathi ? item.labelMr : item.labelEn}
                 </option>
               ))}
             </select>
@@ -305,11 +338,11 @@ export const ReportsPage = () => {
           {tableLoading ? (
             <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>अहवाल लोड होत आहे...</span>
+              <span>{isMarathi ? 'अहवाल लोड होत आहे...' : 'Loading report...'}</span>
             </div>
           ) : !tableData?.rows?.length ? (
             <div className="p-8 text-center text-xs font-semibold text-slate-500">
-              निवडलेल्या कालावधीत कोणतीही नोंद उपलब्ध नाही.
+              {isMarathi ? 'निवडलेल्या कालावधीत कोणतीही नोंद उपलब्ध नाही.' : 'No records found for the selected period.'}
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">
@@ -341,7 +374,9 @@ export const ReportsPage = () => {
         {tableData?.pagination && tableData.pagination.totalPages > 1 && (
           <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
             <span>
-              एकूण नोंदी: <strong>{tableData.pagination.total}</strong> | पृष्ठ {tableData.pagination.page} / {tableData.pagination.totalPages}
+              {isMarathi
+                ? `एकूण नोंदी: ${tableData.pagination.total} | पृष्ठ ${tableData.pagination.page} / ${tableData.pagination.totalPages}`
+                : `Total records: ${tableData.pagination.total} | Page ${tableData.pagination.page} / ${tableData.pagination.totalPages}`}
             </span>
             <div className="flex items-center gap-2">
               <button

@@ -3,8 +3,10 @@ import { Utensils, Plus, Calendar, Clock, CheckCircle2, AlertCircle, Sparkles, S
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { OneTapMealSkipCard } from '../../components/customer/OneTapMealSkipCard';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerExtraMealsPage = () => {
+  const { isMarathi } = useLanguage();
   const [activeTab, setActiveTab] = useState('book'); // 'book', 'skip', 'history'
   const [extraMeals, setExtraMeals] = useState([]);
   const [mealRequests, setMealRequests] = useState([]);
@@ -42,7 +44,7 @@ export const CustomerExtraMealsPage = () => {
       if (emRes?.data?.extraMeals) setExtraMeals(emRes.data.extraMeals);
       if (reqRes?.data?.requests) setMealRequests(reqRes.data.requests);
     } catch (err) {
-      toast.error('माहिती लोड करण्यात अडचण आली');
+      toast.error(isMarathi ? 'माहिती लोड करण्यात अडचण आली' : 'Failed to load data');
     } finally {
       setLoading(false);
     }
@@ -57,11 +59,11 @@ export const CustomerExtraMealsPage = () => {
     setSubmitting(true);
     try {
       const res = await api.post('/extra-meals/book', extraForm);
-      toast.success(res.message || 'अतिरिक्त जेवण यशस्वीरित्या नोंदवले गेले!');
+      toast.success(res.message || (isMarathi ? 'अतिरिक्त जेवण यशस्वीरित्या नोंदवले गेले!' : 'Extra meal booked successfully!'));
       fetchHistory();
       setActiveTab('history');
     } catch (err) {
-      toast.error(err.message || 'नोंदणी अयशस्वी झाली');
+      toast.error(err.message || (isMarathi ? 'नोंदणी अयशस्वी झाली' : 'Booking failed'));
     } finally {
       setSubmitting(false);
     }
@@ -72,11 +74,11 @@ export const CustomerExtraMealsPage = () => {
     setSubmitting(true);
     try {
       const res = await api.post('/extra-meals/requests', skipForm);
-      toast.success(res.message || 'जेवण बंद करण्याची विनंती यशस्वीरित्या पाठवली!');
+      toast.success(res.message || (isMarathi ? 'जेवण बंद करण्याची विनंती यशस्वीरित्या पाठवली!' : 'Meal skip request submitted successfully!'));
       fetchHistory();
       setActiveTab('history');
     } catch (err) {
-      toast.error(err.message || 'विनंती पाठवण्यात त्रुटी आली');
+      toast.error(err.message || (isMarathi ? 'विनंती पाठवण्यात त्रुटी आली' : 'Failed to submit request'));
     } finally {
       setSubmitting(false);
     }
@@ -97,10 +99,12 @@ export const CustomerExtraMealsPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            अतिरिक्त जेवण व जेवण बंद विनंती
+            {isMarathi ? 'अतिरिक्त जेवण व जेवण बंद विनंती' : 'Extra Meals & Meal Skip Requests'}
           </h2>
-          <p className="text-xs text-slate-500 font-medium">
-            मित्र किंवा पाहुण्यांसाठी जास्तीचे जेवण नोंदवा किंवा गैरहजेरीच्या दिवशी जेवण बंद करा
+          <p className="text-xs text-slate-600 font-medium">
+            {isMarathi
+              ? 'मित्र किंवा पाहुण्यांसाठी जास्तीचे जेवण नोंदवा किंवा गैरहजेरीच्या दिवशी जेवण बंद करा'
+              : 'Book extra meals for friends or guests, or skip meals on days you are away'}
           </p>
         </div>
 
@@ -115,7 +119,7 @@ export const CustomerExtraMealsPage = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            अतिरिक्त जेवण
+            {isMarathi ? 'अतिरिक्त जेवण' : 'Extra Meal'}
           </button>
           <button
             type="button"
@@ -126,7 +130,7 @@ export const CustomerExtraMealsPage = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            जेवण बंद विनंती
+            {isMarathi ? 'जेवण बंद विनंती' : 'Skip Meal'}
           </button>
           <button
             type="button"
@@ -137,7 +141,7 @@ export const CustomerExtraMealsPage = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            विनंती इतिहास
+            {isMarathi ? 'विनंती इतिहास' : 'History'}
           </button>
         </div>
       </div>
@@ -147,37 +151,39 @@ export const CustomerExtraMealsPage = () => {
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm max-w-2xl mx-auto space-y-6">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
             <Sparkles className="w-5 h-5 text-purple-600" />
-            <h3 className="text-base font-extrabold text-slate-900">अतिरिक्त जेवण किंवा पाहुण्यांचे जेवण नोंदवा</h3>
+            <h3 className="text-base font-extrabold text-slate-900">
+              {isMarathi ? 'अतिरिक्त जेवण किंवा पाहुण्यांचे जेवण नोंदवा' : 'Book Extra Meal or Guest Thali'}
+            </h3>
           </div>
 
           <form onSubmit={handleBookExtraMeal} className="space-y-4 text-xs font-medium">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  जेवणाची श्रेणी *
+                  {isMarathi ? 'जेवणाची श्रेणी *' : 'Meal Category *'}
                 </label>
                 <select
                   value={extraForm.mealCategory}
                   onChange={(e) => setExtraForm({ ...extraForm, mealCategory: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="EXTRA_MEAL">स्वतःसाठी अतिरिक्त डिश (Extra Meal)</option>
-                  <option value="GUEST_MEAL">पाहुण्यांचे जेवण (Guest Special Thali)</option>
+                  <option value="EXTRA_MEAL">{isMarathi ? 'स्वतःसाठी अतिरिक्त डिश (Extra Meal)' : 'Extra Plate for Self (Extra Meal)'}</option>
+                  <option value="GUEST_MEAL">{isMarathi ? 'पाहुण्यांचे जेवण (Guest Special Thali)' : 'Guest Meal (Guest Special Thali)'}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  जेवणाचा प्रकार *
+                  {isMarathi ? 'जेवणाचा प्रकार *' : 'Meal Type *'}
                 </label>
                 <select
                   value={extraForm.mealType}
                   onChange={(e) => setExtraForm({ ...extraForm, mealType: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="BREAKFAST">सकाळचा नाश्ता (₹४०)</option>
-                  <option value="LUNCH">दुपारचे जेवण (₹९०)</option>
-                  <option value="DINNER">रात्रीचे जेवण (₹९०)</option>
+                  <option value="BREAKFAST">{isMarathi ? 'सकाळचा नाश्ता (₹४०)' : 'Morning Breakfast (₹40)'}</option>
+                  <option value="LUNCH">{isMarathi ? 'दुपारचे जेवण (₹९०)' : 'Afternoon Lunch (₹90)'}</option>
+                  <option value="DINNER">{isMarathi ? 'रात्रीचे जेवण (₹९०)' : 'Night Dinner (₹90)'}</option>
                 </select>
               </div>
             </div>
@@ -185,7 +191,7 @@ export const CustomerExtraMealsPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  तारीख *
+                  {isMarathi ? 'तारीख *' : 'Date *'}
                 </label>
                 <input
                   type="date"
@@ -198,7 +204,7 @@ export const CustomerExtraMealsPage = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  ताटांची संख्या (Quantity) *
+                  {isMarathi ? 'ताटांची संख्या (Quantity) *' : 'Quantity (Plates) *'}
                 </label>
                 <input
                   type="number"
@@ -214,11 +220,11 @@ export const CustomerExtraMealsPage = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                विशेष टिप्पणी / पाहुण्याचे नाव (पर्यायी)
+                {isMarathi ? 'विशेष टिप्पणी / पाहुण्याचे नाव (पर्यायी)' : 'Note / Guest Name (Optional)'}
               </label>
               <input
                 type="text"
-                placeholder="उदा. कॉलेजचा मित्र येत आहे, १ अतिरिक्त ताट"
+                placeholder={isMarathi ? 'उदा. कॉलेजचा मित्र येत आहे, १ अतिरिक्त ताट' : 'e.g. College friend visiting, 1 extra plate'}
                 value={extraForm.requestReason}
                 onChange={(e) => setExtraForm({ ...extraForm, requestReason: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-500"
@@ -229,14 +235,16 @@ export const CustomerExtraMealsPage = () => {
             <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200/80 flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
-                  दर: ₹{currentRate} / ताट
+                  {isMarathi ? `दर: ₹${currentRate} / ताट` : `Rate: ₹${currentRate} / plate`}
                 </div>
                 <div className="text-xs text-blue-600 font-medium">
-                  {extraForm.count} ताट x ₹{currentRate}
+                  {isMarathi ? `${extraForm.count} ताट x ₹${currentRate}` : `${extraForm.count} plate(s) x ₹${currentRate}`}
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider block">एकूण आकारणी</span>
+                <span className="text-[10px] text-slate-600 uppercase tracking-wider block">
+                  {isMarathi ? 'एकूण आकारणी' : 'Total Charge'}
+                </span>
                 <span className="text-xl font-black text-blue-700 font-mono">₹{totalAmount}</span>
               </div>
             </div>
@@ -247,7 +255,7 @@ export const CustomerExtraMealsPage = () => {
               className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs"
             >
               <Plus className="w-4 h-4" />
-              <span>अतिरिक्त जेवण बुक करा (Book Extra Meal)</span>
+              <span>{isMarathi ? 'अतिरिक्त जेवण बुक करा (Book Extra Meal)' : 'Book Extra Meal'}</span>
             </button>
           </form>
         </div>
@@ -266,8 +274,12 @@ export const CustomerExtraMealsPage = () => {
           {/* Extra meals table */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">अतिरिक्त जेवण नोंदी (Extra Meals)</h3>
-              <span className="text-xs text-slate-600 font-medium">{extraMeals.length} नोंदी</span>
+              <h3 className="text-sm font-bold text-slate-900">
+                {isMarathi ? 'अतिरिक्त जेवण नोंदी (Extra Meals)' : 'Extra Meal Records'}
+              </h3>
+              <span className="text-xs text-slate-600 font-medium">
+                {isMarathi ? `${extraMeals.length} नोंदी` : `${extraMeals.length} records`}
+              </span>
             </div>
 
             {extraMeals.length > 0 ? (
@@ -275,11 +287,11 @@ export const CustomerExtraMealsPage = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
                     <tr>
-                      <th className="py-3 px-5">तारीख</th>
-                      <th className="py-3 px-5">जेवणाचा प्रकार</th>
-                      <th className="py-3 px-5 text-center">संख्या</th>
-                      <th className="py-3 px-5 text-right">रक्कम</th>
-                      <th className="py-3 px-5 text-right">स्थिती</th>
+                      <th className="py-3 px-5">{isMarathi ? 'तारीख' : 'Date'}</th>
+                      <th className="py-3 px-5">{isMarathi ? 'जेवणाचा प्रकार' : 'Meal Type'}</th>
+                      <th className="py-3 px-5 text-center">{isMarathi ? 'संख्या' : 'Qty'}</th>
+                      <th className="py-3 px-5 text-right">{isMarathi ? 'रक्कम' : 'Amount'}</th>
+                      <th className="py-3 px-5 text-right">{isMarathi ? 'स्थिती' : 'Status'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -293,7 +305,7 @@ export const CustomerExtraMealsPage = () => {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             em.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
                           }`}>
-                            {em.status === 'APPROVED' ? 'मंजूर' : 'प्रलंबित'}
+                            {em.status === 'APPROVED' ? (isMarathi ? 'मंजूर' : 'Approved') : (isMarathi ? 'प्रलंबित' : 'Pending')}
                           </span>
                         </td>
                       </tr>
@@ -302,15 +314,21 @@ export const CustomerExtraMealsPage = () => {
                 </table>
               </div>
             ) : (
-              <div className="py-10 text-center text-xs text-slate-600">कोणतीही अतिरिक्त जेवण नोंद नाही.</div>
+              <div className="py-10 text-center text-xs text-slate-600">
+                {isMarathi ? 'कोणतीही अतिरिक्त जेवण नोंद नाही.' : 'No extra meal records found.'}
+              </div>
             )}
           </div>
 
           {/* Skip requests table */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">जेवण बंद विनंत्या (Meal Skip Requests)</h3>
-              <span className="text-xs text-slate-600 font-medium">{mealRequests.length} विनंत्या</span>
+              <h3 className="text-sm font-bold text-slate-900">
+                {isMarathi ? 'जेवण बंद विनंत्या (Meal Skip Requests)' : 'Meal Skip Requests'}
+              </h3>
+              <span className="text-xs text-slate-600 font-medium">
+                {isMarathi ? `${mealRequests.length} विनंत्या` : `${mealRequests.length} requests`}
+              </span>
             </div>
 
             {mealRequests.length > 0 ? (
@@ -318,10 +336,10 @@ export const CustomerExtraMealsPage = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
                     <tr>
-                      <th className="py-3 px-5">कालावधी</th>
-                      <th className="py-3 px-5">प्रकार</th>
-                      <th className="py-3 px-5">कारण</th>
-                      <th className="py-3 px-5 text-right">स्थिती</th>
+                      <th className="py-3 px-5">{isMarathi ? 'कालावधी' : 'Date / Period'}</th>
+                      <th className="py-3 px-5">{isMarathi ? 'प्रकार' : 'Type'}</th>
+                      <th className="py-3 px-5">{isMarathi ? 'कारण' : 'Reason'}</th>
+                      <th className="py-3 px-5 text-right">{isMarathi ? 'स्थिती' : 'Status'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -333,7 +351,7 @@ export const CustomerExtraMealsPage = () => {
                         <td className="py-3 px-5 font-semibold text-slate-800">{req.mealType}</td>
                         <td className="py-3 px-5 text-slate-600">
                           {req.reason || '-'}
-                          {req.extensionDaysApplied > 0 ? ' (+1 दिवस मुदतवाढ)' : ''}
+                          {req.extensionDaysApplied > 0 ? (isMarathi ? ' (+1 दिवस मुदतवाढ)' : ' (+1 day extension)') : ''}
                         </td>
                         <td className="py-3 px-5 text-right">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -343,7 +361,11 @@ export const CustomerExtraMealsPage = () => {
                               ? 'bg-amber-50 text-amber-700'
                               : 'bg-rose-50 text-rose-700'
                           }`}>
-                            {req.status === 'APPROVED' ? '✓ मंजूर' : req.status === 'PENDING' ? '⏳ प्रलंबित' : 'नाकारले'}
+                            {req.status === 'APPROVED'
+                              ? (isMarathi ? '✓ मंजूर' : '✓ Approved')
+                              : req.status === 'PENDING'
+                              ? (isMarathi ? '⏳ प्रलंबित' : '⏳ Pending')
+                              : (isMarathi ? 'नाकारले' : 'Rejected')}
                           </span>
                         </td>
                       </tr>
@@ -352,7 +374,9 @@ export const CustomerExtraMealsPage = () => {
                 </table>
               </div>
             ) : (
-              <div className="py-10 text-center text-xs text-slate-600">कोणतीही जेवण बंद विनंती नाही.</div>
+              <div className="py-10 text-center text-xs text-slate-600">
+                {isMarathi ? 'कोणतीही जेवण बंद विनंती नाही.' : 'No meal skip requests found.'}
+              </div>
             )}
           </div>
         </div>

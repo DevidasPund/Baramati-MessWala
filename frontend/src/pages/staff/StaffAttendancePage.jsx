@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { CalendarCheck, Search, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const StaffAttendancePage = () => {
+  const { isMarathi } = useLanguage();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mealType, setMealType] = useState('ALL');
@@ -26,7 +28,7 @@ export const StaffAttendancePage = () => {
         setRecords(res.data.records);
       }
     } catch (err) {
-      toast.error('Failed to load attendance');
+      toast.error(isMarathi ? 'हजेरी लोड करता आली नाही' : 'Failed to load attendance');
     } finally {
       setLoading(false);
     }
@@ -40,8 +42,14 @@ export const StaffAttendancePage = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Today's Meal Attendance</h2>
-          <p className="text-xs text-slate-500">Real-time scan logs for {new Date().toLocaleDateString()}</p>
+          <h2 className="text-xl font-bold text-slate-900">
+            {isMarathi ? 'आजची जेवण हजेरी' : "Today's Meal Attendance"}
+          </h2>
+          <p className="text-xs text-slate-500">
+            {isMarathi
+              ? `${new Date().toLocaleDateString('en-IN')} साठी रिअल-टाइम स्कॅन नोंदी`
+              : `Real-time scan logs for ${new Date().toLocaleDateString('en-IN')}`}
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -55,7 +63,13 @@ export const StaffAttendancePage = () => {
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
               }`}
             >
-              {tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}
+              {tab === 'ALL'
+                ? (isMarathi ? 'सर्व' : 'All')
+                : tab === 'BREAKFAST'
+                ? (isMarathi ? 'नाश्ता' : 'Breakfast')
+                : tab === 'LUNCH'
+                ? (isMarathi ? 'दुपार' : 'Lunch')
+                : (isMarathi ? 'रात्र' : 'Dinner')}
             </button>
           ))}
         </div>
@@ -63,17 +77,19 @@ export const StaffAttendancePage = () => {
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs text-slate-600">Loading today's scans...</div>
+          <div className="text-center py-20 text-xs text-slate-600">
+            {isMarathi ? 'आजचे स्कॅन लोड होत आहेत...' : "Loading today's scans..."}
+          </div>
         ) : records.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-5">Code</th>
-                  <th className="py-3 px-5">Member Name</th>
-                  <th className="py-3 px-5">Meal</th>
-                  <th className="py-3 px-5">Time</th>
-                  <th className="py-3 px-5">Method</th>
+                  <th className="py-3 px-5">{isMarathi ? 'कोड' : 'Code'}</th>
+                  <th className="py-3 px-5">{isMarathi ? 'सभासदाचे नाव' : 'Member Name'}</th>
+                  <th className="py-3 px-5">{isMarathi ? 'जेवण' : 'Meal'}</th>
+                  <th className="py-3 px-5">{isMarathi ? 'वेळ' : 'Time'}</th>
+                  <th className="py-3 px-5">{isMarathi ? 'पद्धत' : 'Method'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -82,10 +98,12 @@ export const StaffAttendancePage = () => {
                     <td className="py-3.5 px-5 font-bold text-blue-600">{r.customer?.customerCode}</td>
                     <td className="py-3.5 px-5 font-bold text-slate-900">{r.customer?.name}</td>
                     <td className="py-3.5 px-5">
-                      <span className="font-bold text-emerald-700">{r.mealType}</span>
+                      <span className="font-bold text-emerald-700">
+                        {r.mealType === 'BREAKFAST' ? (isMarathi ? 'नाश्ता' : 'Breakfast') : r.mealType === 'LUNCH' ? (isMarathi ? 'दुपार' : 'Lunch') : (isMarathi ? 'रात्र' : 'Dinner')}
+                      </span>
                     </td>
                     <td className="py-3.5 px-5 text-slate-600">
-                      {new Date(r.scanTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}
                     </td>
                     <td className="py-3.5 px-5 text-slate-500 font-mono text-[11px]">{r.method}</td>
                   </tr>
@@ -94,7 +112,9 @@ export const StaffAttendancePage = () => {
             </table>
           </div>
         ) : (
-          <p className="text-center py-16 text-xs text-slate-600">No attendance marked yet today.</p>
+          <p className="text-center py-16 text-xs text-slate-600">
+            {isMarathi ? 'आज अद्याप कोणतीही हजेरी नोंदवली नाही.' : 'No attendance marked yet today.'}
+          </p>
         )}
       </div>
     </div>

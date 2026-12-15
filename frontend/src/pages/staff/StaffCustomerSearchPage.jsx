@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Search, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 const STAFF_PAGE_LIMIT = 20;
 
 export const StaffCustomerSearchPage = () => {
+  const { isMarathi } = useLanguage();
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -49,7 +51,9 @@ export const StaffCustomerSearchPage = () => {
       if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || controller.signal.aborted) {
         return;
       }
-      const msg = 'Failed to search customer directory. Please try again.';
+      const msg = isMarathi
+        ? 'ग्राहक यादी शोधण्यात अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+        : 'Failed to search customer directory. Please try again.';
       setFetchError(msg);
       toast.error(msg);
     } finally {
@@ -79,8 +83,14 @@ export const StaffCustomerSearchPage = () => {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <div>
-        <h2 className="text-xl font-bold text-slate-900">Customer Directory Search</h2>
-        <p className="text-xs text-slate-600">Quickly verify active meal plan, phone number, and status</p>
+        <h2 className="text-xl font-bold text-slate-900">
+          {isMarathi ? 'ग्राहक यादी शोध' : 'Customer Directory Search'}
+        </h2>
+        <p className="text-xs text-slate-600">
+          {isMarathi
+            ? 'सक्रिय मेस प्लॅन, मोबाईल नंबर आणि स्थिती त्वरित तपासा'
+            : 'Quickly verify active meal plan, phone number, and status'}
+        </p>
       </div>
 
       <form onSubmit={handleSearch} className="flex gap-2">
@@ -88,13 +98,17 @@ export const StaffCustomerSearchPage = () => {
           <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-3" />
           <input
             type="text"
-            placeholder="Search by customer name, phone number, or BMW-2026-..."
+            placeholder={
+              isMarathi
+                ? 'ग्राहकाचे नाव, मोबाईल नंबर किंवा BMW-2026-... ने शोधा'
+                : 'Search by customer name, phone number, or BMW-2026-...'
+            }
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(1);
             }}
-            aria-label="Search customer directory"
+            aria-label={isMarathi ? 'ग्राहक शोधा' : 'Search customer directory'}
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-blue-600 shadow-2xs"
           />
         </div>
@@ -103,7 +117,7 @@ export const StaffCustomerSearchPage = () => {
           disabled={loading}
           className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
         >
-          {loading ? 'Searching...' : 'Search'}
+          {loading ? (isMarathi ? 'शोधत आहे...' : 'Searching...') : (isMarathi ? 'शोधा' : 'Search')}
         </button>
       </form>
 
@@ -111,7 +125,7 @@ export const StaffCustomerSearchPage = () => {
       <div className="space-y-3">
         {loading ? (
           <div className="p-8 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
-            Loading customer directory...
+            {isMarathi ? 'ग्राहक यादी लोड होत आहे...' : 'Loading customer directory...'}
           </div>
         ) : fetchError ? (
           <div className="p-8 text-center space-y-3 bg-white rounded-2xl border border-rose-200">
@@ -123,7 +137,7 @@ export const StaffCustomerSearchPage = () => {
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry</span>
+              <span>{isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>
             </button>
           </div>
         ) : results.length > 0 ? (
@@ -156,13 +170,19 @@ export const StaffCustomerSearchPage = () => {
                 <div className="p-3 bg-slate-50 rounded-xl text-xs space-y-1">
                   {activeSub ? (
                     <>
-                      <div className="font-bold text-slate-800">Plan: {activeSub.plan.name}</div>
+                      <div className="font-bold text-slate-800">
+                        {isMarathi ? 'प्लॅन:' : 'Plan:'} {activeSub.plan.name}
+                      </div>
                       <div className="text-slate-600 text-[11px]">
-                        Valid till: <strong>{new Date(activeSub.endDate).toLocaleDateString()}</strong> | Included: {activeSub.plan.includedMeals.join(', ')}
+                        {isMarathi ? 'वैधता:' : 'Valid till:'}{' '}
+                        <strong>{new Date(activeSub.endDate).toLocaleDateString('en-IN')}</strong> |{' '}
+                        {isMarathi ? 'समाविष्ट:' : 'Included:'} {activeSub.plan.includedMeals.join(', ')}
                       </div>
                     </>
                   ) : (
-                    <div className="text-slate-600 italic">No active subscription found. Cannot dine.</div>
+                    <div className="text-slate-600 italic">
+                      {isMarathi ? 'सक्रिय सबस्क्रिप्शन नाही.' : 'No active subscription found. Cannot dine.'}
+                    </div>
                   )}
                 </div>
               </div>
@@ -171,8 +191,10 @@ export const StaffCustomerSearchPage = () => {
         ) : (
           <div className="p-10 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
             {debouncedQuery
-              ? `No matching customers found for "${debouncedQuery}".`
-              : 'No customers found in directory.'}
+              ? (isMarathi
+                ? `"${debouncedQuery}" साठी कोणताही ग्राहक आढळला नाही.`
+                : `No matching customers found for "${debouncedQuery}".`)
+              : (isMarathi ? 'यादीत कोणताही ग्राहक आढळला नाही.' : 'No customers found in directory.')}
           </div>
         )}
       </div>
@@ -180,7 +202,9 @@ export const StaffCustomerSearchPage = () => {
       {!loading && !fetchError && pagination.total > 0 && (
         <div className="px-4 py-3 bg-white rounded-2xl border border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
           <span>
-            Page {page} of {Math.max(1, pagination.totalPages)} ({pagination.total} total)
+            {isMarathi
+              ? `पृष्ठ ${page} / ${Math.max(1, pagination.totalPages)} (एकूण ${pagination.total})`
+              : `Page ${page} of ${Math.max(1, pagination.totalPages)} (${pagination.total} total)`}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -189,7 +213,7 @@ export const StaffCustomerSearchPage = () => {
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
-              Previous
+              {isMarathi ? 'मागे' : 'Previous'}
             </button>
             <button
               type="button"
@@ -197,7 +221,7 @@ export const StaffCustomerSearchPage = () => {
               onClick={() => setPage((p) => p + 1)}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
-              Next
+              {isMarathi ? 'पुढे' : 'Next'}
             </button>
           </div>
         </div>

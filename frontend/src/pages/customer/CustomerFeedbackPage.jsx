@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Star, MessageSquare, AlertCircle, CheckCircle2, Clock, Send, ThumbsUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerFeedbackPage = () => {
+  const { isMarathi } = useLanguage();
   const [activeTab, setActiveTab] = useState('rate'); // 'rate' or 'complaint'
   const [rating, setRating] = useState(5);
   const [foodRating, setFoodRating] = useState(5);
@@ -41,10 +43,10 @@ export const CustomerFeedbackPage = () => {
         hygieneRating,
         comments,
       });
-      toast.success(res.message || 'आपल्या बहुमूल्य अभिप्रायाबद्दल धन्यवाद!');
+      toast.success(res.message || (isMarathi ? 'आपल्या बहुमूल्य अभिप्रायाबद्दल धन्यवाद!' : 'Thank you for your valuable feedback!'));
       setComments('');
     } catch (err) {
-      toast.error('अभिप्राय नोंदवता आला नाही.');
+      toast.error(isMarathi ? 'अभिप्राय नोंदवता आला नाही.' : 'Could not submit feedback.');
     } finally {
       setSubmittingRating(false);
     }
@@ -53,7 +55,7 @@ export const CustomerFeedbackPage = () => {
   const handleSubmitComplaint = async (e) => {
     e.preventDefault();
     if (!subject || !description) {
-      toast.error('विषय आणि तपशील भरणे आवश्यक आहे');
+      toast.error(isMarathi ? 'विषय आणि तपशील भरणे आवश्यक आहे' : 'Subject and description are required');
       return;
     }
 
@@ -64,12 +66,17 @@ export const CustomerFeedbackPage = () => {
         description,
         category,
       });
-      toast.success(res.message || 'तक्रार यशस्वीरित्या नोंदवली गेली. प्रशासन लवकरच संपर्क करेल.');
+      toast.success(
+        res.message ||
+          (isMarathi
+            ? 'तक्रार यशस्वीरित्या नोंदवली गेली. प्रशासन लवकरच संपर्क करेल.'
+            : 'Complaint submitted successfully. Management will contact you soon.')
+      );
       setSubject('');
       setDescription('');
       fetchComplaints();
     } catch (err) {
-      toast.error(err.message || 'तक्रार नोंदवता आली नाही');
+      toast.error(err.message || (isMarathi ? 'तक्रार नोंदवता आली नाही' : 'Could not submit complaint'));
     } finally {
       setSubmittingComplaint(false);
     }
@@ -81,10 +88,12 @@ export const CustomerFeedbackPage = () => {
       <div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
           <MessageSquare className="w-6 h-6 text-blue-600" />
-          <span>अभिप्राय व तक्रार निवारण</span>
+          <span>{isMarathi ? 'अभिप्राय व तक्रार निवारण' : 'Feedback & Complaints'}</span>
         </h1>
-        <p className="text-xs text-slate-500 font-medium">
-          आपला अनुभव शेअर करा किंवा सेवेबद्दल तक्रार असल्यास बारामती मेस व्यवस्थापनाला कळवा
+        <p className="text-xs text-slate-600 font-medium">
+          {isMarathi
+            ? 'आपला अनुभव शेअर करा किंवा सेवेबद्दल तक्रार असल्यास बारामती मेस व्यवस्थापनाला कळवा'
+            : 'Share your dining experience or report any service issue to Baramati Mess management'}
         </p>
       </div>
 
@@ -98,7 +107,7 @@ export const CustomerFeedbackPage = () => {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          ⭐ जेवणाचा अभिप्राय द्या
+          {isMarathi ? '⭐ जेवणाचा अभिप्राय द्या' : '⭐ Rate Your Meal'}
         </button>
         <button
           onClick={() => setActiveTab('complaint')}
@@ -108,7 +117,7 @@ export const CustomerFeedbackPage = () => {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          ⚠️ तक्रार नोंदवा
+          {isMarathi ? '⚠️ तक्रार नोंदवा' : '⚠️ File a Complaint'}
         </button>
       </div>
 
@@ -118,7 +127,7 @@ export const CustomerFeedbackPage = () => {
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-2">
-                एकूण जेवणाचा अनुभव (Overall Rating)
+                {isMarathi ? 'एकूण जेवणाचा अनुभव (Overall Rating)' : 'Overall Meal Experience'}
               </label>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -137,7 +146,7 @@ export const CustomerFeedbackPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  अन्नाचा दर्जा (Food Quality): {foodRating}/5
+                  {isMarathi ? 'अन्नाचा दर्जा (Food Quality):' : 'Food Quality:'} {foodRating}/5
                 </label>
                 <input
                   type="range"
@@ -151,7 +160,7 @@ export const CustomerFeedbackPage = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  स्वच्छता (Hygiene): {hygieneRating}/5
+                  {isMarathi ? 'स्वच्छता (Hygiene):' : 'Hygiene:'} {hygieneRating}/5
                 </label>
                 <input
                   type="range"
@@ -166,11 +175,11 @@ export const CustomerFeedbackPage = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                तुमच्या प्रतिक्रिया किंवा सुधारणा सूचना:
+                {isMarathi ? 'तुमच्या प्रतिक्रिया किंवा सुधारणा सूचना:' : 'Your comments or suggestions:'}
               </label>
               <textarea
                 rows="4"
-                placeholder="जेवणाची चव कशी वाटली? पोळ्या, आमटी, भाज्यांबद्दल आपले मत लिहा..."
+                placeholder={isMarathi ? 'जेवणाची चव कशी वाटली? पोळ्या, आमटी, भाज्यांबद्दल आपले मत लिहा...' : 'How was the taste? Share your thoughts on chapatis, dal, and curries...'}
                 value={comments}
                 onChange={(e) => setComments(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500 font-sans"
@@ -184,7 +193,7 @@ export const CustomerFeedbackPage = () => {
             className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 disabled:opacity-75"
           >
             <Send className="w-4 h-4" />
-            <span>{submittingRating ? 'पाठवत आहे...' : 'अभिप्राय पाठवा'}</span>
+            <span>{submittingRating ? (isMarathi ? 'पाठवत आहे...' : 'Submitting...') : (isMarathi ? 'अभिप्राय पाठवा' : 'Submit Feedback')}</span>
           </button>
         </form>
       )}
@@ -195,29 +204,29 @@ export const CustomerFeedbackPage = () => {
           <form onSubmit={handleSubmitComplaint} className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xl space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                तक्रारीचा प्रकार (Category)
+                {isMarathi ? 'तक्रारीचा प्रकार (Category)' : 'Complaint Category'}
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-500"
               >
-                <option value="FOOD_QUALITY">जेवणाचा दर्जा / चव</option>
-                <option value="HYGIENE">स्वच्छता किंवा भांडी</option>
-                <option value="TIMING">जेवणाची वेळ / उशीर</option>
-                <option value="STAFF_BEHAVIOR">कर्मचाऱ्यांचे वर्तन</option>
-                <option value="BILLING">बिल किंवा पेमेंट प्रश्न</option>
-                <option value="OTHER">इतर तक्रार</option>
+                <option value="FOOD_QUALITY">{isMarathi ? 'जेवणाचा दर्जा / चव' : 'Food Quality / Taste'}</option>
+                <option value="HYGIENE">{isMarathi ? 'स्वच्छता किंवा भांडी' : 'Hygiene or Utensils'}</option>
+                <option value="TIMING">{isMarathi ? 'जेवणाची वेळ / उशीर' : 'Meal Timing / Delay'}</option>
+                <option value="STAFF_BEHAVIOR">{isMarathi ? 'कर्मचाऱ्यांचे वर्तन' : 'Staff Behavior'}</option>
+                <option value="BILLING">{isMarathi ? 'बिल किंवा पेमेंट प्रश्न' : 'Billing or Payment Query'}</option>
+                <option value="OTHER">{isMarathi ? 'इतर तक्रार' : 'Other Issue'}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                तक्रारीचा विषय (Subject)
+                {isMarathi ? 'तक्रारीचा विषय (Subject)' : 'Subject'}
               </label>
               <input
                 type="text"
-                placeholder="उदा. पोळ्या वेळेवर उपलब्ध नव्हत्या"
+                placeholder={isMarathi ? 'उदा. पोळ्या वेळेवर उपलब्ध नव्हत्या' : 'e.g. Chapatis were not available on time'}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-rose-500 font-medium"
@@ -226,11 +235,11 @@ export const CustomerFeedbackPage = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                तपशील (Detailed Description)
+                {isMarathi ? 'तपशील (Detailed Description)' : 'Detailed Description'}
               </label>
               <textarea
                 rows="4"
-                placeholder="नेमकी काय अडचण आली ते सविस्तर लिहा..."
+                placeholder={isMarathi ? 'नेमकी काय अडचण आली ते सविस्तर लिहा...' : 'Describe the issue in detail...'}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-rose-500"
@@ -243,14 +252,14 @@ export const CustomerFeedbackPage = () => {
               className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-rose-600/20 disabled:opacity-75"
             >
               <AlertCircle className="w-4 h-4" />
-              <span>{submittingComplaint ? 'नोंद होत आहे...' : 'तक्रार दाखल करा'}</span>
+              <span>{submittingComplaint ? (isMarathi ? 'नोंद होत आहे...' : 'Submitting...') : (isMarathi ? 'तक्रार दाखल करा' : 'Submit Complaint')}</span>
             </button>
           </form>
 
           {/* Previous Complaints */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              मागील तक्रारींची स्थिती
+            <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+              {isMarathi ? 'मागील तक्रारींची स्थिती' : 'Previous Complaints Status'}
             </h3>
             {myComplaints.length > 0 ? (
               myComplaints.map((c) => (
@@ -264,14 +273,16 @@ export const CustomerFeedbackPage = () => {
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       }`}
                     >
-                      {c.status === 'RESOLVED' ? 'निवारण झाले' : 'प्रलंबित'}
+                      {c.status === 'RESOLVED' ? (isMarathi ? 'निवारण झाले' : 'Resolved') : (isMarathi ? 'प्रलंबित' : 'Pending')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 font-medium">{c.description}</p>
                 </div>
               ))
             ) : (
-              <p className="text-xs text-slate-600 font-medium">कोणतीही प्रलंबित तक्रार नाही.</p>
+              <p className="text-xs text-slate-600 font-medium">
+                {isMarathi ? 'कोणतीही प्रलंबित तक्रार नाही.' : 'No pending complaints.'}
+              </p>
             )}
           </div>
         </div>

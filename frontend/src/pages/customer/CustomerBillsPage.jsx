@@ -27,8 +27,10 @@ import {
   isValidUpiIntentPayload,
   isLikelyMobileUpiDevice,
 } from '../../utils/upi';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerBillsPage = () => {
+  const { isMarathi } = useLanguage();
   const [invoices, setInvoices] = useState([]);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +61,7 @@ export const CustomerBillsPage = () => {
       if (invRes?.data?.invoices) setInvoices(invRes.data.invoices);
       if (payRes?.data?.payments) setPayments(payRes.data.payments);
     } catch {
-      toast.error('बिल व पेमेंट माहिती लोड करण्यात अडचण आली');
+      toast.error(isMarathi ? 'बिल व पेमेंट माहिती लोड करण्यात अडचण आली' : 'Failed to load bills and payment details');
     } finally {
       setLoading(false);
     }
@@ -92,12 +94,16 @@ export const CustomerBillsPage = () => {
       });
       const intent = res?.data;
       if (!isValidUpiIntentPayload(intent)) {
-        setUpiError('मेसचे UPI पेमेंट तपशील अवैध आहेत. कृपया व्यवस्थापकांशी संपर्क साधा.');
+        setUpiError(
+          isMarathi
+            ? 'मेसचे UPI पेमेंट तपशील अवैध आहेत. कृपया व्यवस्थापकांशी संपर्क साधा.'
+            : 'Mess UPI payment details are invalid. Please contact the administrator.'
+        );
         return;
       }
       setUpiIntent(intent);
     } catch (err) {
-      setUpiError(err.message || 'UPI पेमेंट लिंक तयार करता आली नाही.');
+      setUpiError(err.message || (isMarathi ? 'UPI पेमेंट लिंक तयार करता आली नाही.' : 'Could not generate UPI payment link.'));
     } finally {
       setLoadingUpi(false);
     }
@@ -105,13 +111,15 @@ export const CustomerBillsPage = () => {
 
   const handleOpenUpiApp = () => {
     if (!upiIntent?.upiUrl || !isValidUpiIntentPayload(upiIntent)) {
-      toast.error('वैध UPI पेमेंट तपशील उपलब्ध नाहीत.');
+      toast.error(isMarathi ? 'वैध UPI पेमेंट तपशील उपलब्ध नाहीत.' : 'Valid UPI payment details are not available.');
       return;
     }
 
     if (!isLikelyMobileUpiDevice()) {
       setUpiLaunchNotice(
-        'तुम्ही डेस्कटॉप/लॅपटॉपवर आहात. कृपया फोनवरील PhonePe, Google Pay किंवा BHIM अॅपने वरील QR कोड स्कॅन करा आणि नंतर खाली १२-अंकी UTR क्रमांक टाका.'
+        isMarathi
+          ? 'तुम्ही डेस्कटॉप/लॅपटॉपवर आहात. कृपया फोनवरील PhonePe, Google Pay किंवा BHIM अॅपने वरील QR कोड स्कॅन करा आणि नंतर खाली १२-अंकी UTR क्रमांक टाका.'
+          : 'You are on a desktop/laptop. Please scan the QR code above using PhonePe, Google Pay, or BHIM on your phone and enter the 12-digit UTR number below.'
       );
       return;
     }
@@ -119,11 +127,15 @@ export const CustomerBillsPage = () => {
     try {
       window.location.href = upiIntent.upiUrl;
       setUpiLaunchNotice(
-        'UPI अॅप न उघडल्यास वरील QR कोड स्कॅन करा किंवा UPI ID कॉपी करून पेमेंट पूर्ण करा.'
+        isMarathi
+          ? 'UPI अॅप न उघडल्यास वरील QR कोड स्कॅन करा किंवा UPI ID कॉपी करून पेमेंट पूर्ण करा.'
+          : 'If the UPI app does not open, scan the QR code above or copy the UPI ID to complete payment.'
       );
     } catch {
       setUpiLaunchNotice(
-        'या डिव्हाइसवर थेट UPI अॅप उघडता आले नाही. कृपया वरील QR कोड स्कॅन करून पेमेंट करा.'
+        isMarathi
+          ? 'या डिव्हाइसवर थेट UPI अॅप उघडता आले नाही. कृपया वरील QR कोड स्कॅन करून पेमेंट करा.'
+          : 'Could not open a UPI app directly on this device. Please scan the QR code above to pay.'
       );
     }
   };
@@ -132,9 +144,9 @@ export const CustomerBillsPage = () => {
     if (!upiIntent?.upiId) return;
     try {
       await navigator.clipboard.writeText(upiIntent.upiId);
-      toast.success(`UPI ID कॉपी झाला: ${upiIntent.upiId}`);
+      toast.success(isMarathi ? `UPI ID कॉपी झाला: ${upiIntent.upiId}` : `UPI ID copied: ${upiIntent.upiId}`);
     } catch {
-      toast.error('UPI ID कॉपी करता आला नाही');
+      toast.error(isMarathi ? 'UPI ID कॉपी करता आला नाही' : 'Could not copy UPI ID');
     }
   };
 
@@ -160,7 +172,7 @@ export const CustomerBillsPage = () => {
   const handleSubmitPayment = async (e) => {
     e.preventDefault();
     if (!upiIntent || !isValidUpiIntentPayload(upiIntent)) {
-      toast.error('वैध UPI पेमेंट तपशील लोड होणे आवश्यक आहे.');
+      toast.error(isMarathi ? 'वैध UPI पेमेंट तपशील लोड होणे आवश्यक आहे.' : 'Valid UPI payment details must be loaded.');
       return;
     }
 
@@ -194,11 +206,16 @@ export const CustomerBillsPage = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      toast.success(res.message || 'पेमेंट यशस्वीरित्या सादर केले! ॲडमिन मंजुरी प्रलंबित आहे.');
+      toast.success(
+        res.message ||
+          (isMarathi
+            ? 'पेमेंट यशस्वीरित्या सादर केले! ॲडमिन मंजुरी प्रलंबित आहे.'
+            : 'Payment submitted successfully! Pending admin approval.')
+      );
       setPayModalOpen(false);
       fetchBillingData();
     } catch (err) {
-      toast.error(err.message || 'पेमेंट सादर करण्यात त्रुटी आली');
+      toast.error(err.message || (isMarathi ? 'पेमेंट सादर करण्यात त्रुटी आली' : 'Failed to submit payment'));
     } finally {
       setSubmittingPayment(false);
     }
@@ -216,7 +233,7 @@ export const CustomerBillsPage = () => {
       setProofModal({ open: true, url, loading: false, paymentNumber: payment.paymentNumber });
     } catch (err) {
       setProofModal({ open: false, url: null, loading: false, paymentNumber: '' });
-      toast.error(err.message || 'स्क्रीनशॉट उघडता आला नाही');
+      toast.error(err.message || (isMarathi ? 'स्क्रीनशॉट उघडता आला नाही' : 'Could not open screenshot'));
     }
   };
 
@@ -238,10 +255,12 @@ export const CustomerBillsPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            माझे मासिक बिल व UPI पेमेंट
+            {isMarathi ? 'माझे मासिक बिल व UPI पेमेंट' : 'My Monthly Bills & UPI Payments'}
           </h2>
           <p className="text-xs text-slate-600 font-medium">
-            मासिक स्टेटमेंट पाहा, अधिकृत UPI द्वारे पैसे भरा आणि मंजुरीनंतर PDF पावती डाउनलोड करा
+            {isMarathi
+              ? 'मासिक स्टेटमेंट पाहा, अधिकृत UPI द्वारे पैसे भरा आणि मंजुरीनंतर PDF पावती डाउनलोड करा'
+              : 'View monthly statements, pay via official UPI, and download PDF receipts after approval'}
           </p>
         </div>
 
@@ -255,7 +274,11 @@ export const CustomerBillsPage = () => {
             className="min-h-[44px] px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
           >
             <CreditCard className="w-4 h-4 text-[#FFC94A]" />
-            <span>थकबाकी भरा — Pay Now (₹{totalOutstanding.toLocaleString('en-IN')})</span>
+            <span>
+              {isMarathi
+                ? `थकबाकी भरा — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`
+                : `Pay Due — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`}
+            </span>
           </button>
         )}
       </div>
@@ -263,27 +286,39 @@ export const CustomerBillsPage = () => {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 min-w-0 max-w-full">
         <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण बाकी रक्कम</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+            {isMarathi ? 'एकूण बाकी रक्कम' : 'Total Balance Due'}
+          </span>
           <div className={`text-lg sm:text-2xl font-extrabold mt-0.5 sm:mt-1 break-words ${totalOutstanding > 0 ? 'text-[#B8322C]' : 'text-[#1A6B48]'}`}>
             ₹{totalOutstanding.toLocaleString('en-IN')}
           </div>
           <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
-            {totalOutstanding > 0 ? 'कृपया लवकरात लवकर भरा' : 'सर्व बिले पूर्ण भरली'}
+            {totalOutstanding > 0
+              ? isMarathi ? 'कृपया लवकरात लवकर भरा' : 'Please pay at the earliest'
+              : isMarathi ? 'सर्व बिले पूर्ण भरली' : 'All bills fully paid'}
           </div>
         </div>
 
         <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण बिले</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+            {isMarathi ? 'एकूण बिले' : 'Total Bills'}
+          </span>
           <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
-          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">मासिक स्टेटमेंट्स</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
+            {isMarathi ? 'मासिक स्टेटमेंट्स' : 'Monthly statements'}
+          </div>
         </div>
 
         <div className="min-w-0 max-w-full col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#1A6B48] block break-words">एकूण भरलेली रक्कम</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#1A6B48] block break-words">
+            {isMarathi ? 'एकूण भरलेली रक्कम' : 'Total Paid'}
+          </span>
           <div className="text-lg sm:text-2xl font-extrabold text-[#1A6B48] mt-0.5 sm:mt-1 break-words">
             ₹{payments.filter((p) => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">यशस्वी जमा व्यवहार</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
+            {isMarathi ? 'यशस्वी जमा व्यवहार' : 'Verified transactions'}
+          </div>
         </div>
       </div>
 
@@ -292,9 +327,13 @@ export const CustomerBillsPage = () => {
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#205D48]" />
-            <h3 className="text-sm font-bold text-[#24352D]">मासिक बिल स्टेटमेंट यादी</h3>
+            <h3 className="text-sm font-bold text-[#24352D]">
+              {isMarathi ? 'मासिक बिल स्टेटमेंट यादी' : 'Monthly Bill Statements'}
+            </h3>
           </div>
-          <span className="text-xs text-slate-600 font-medium">एकूण: {invoices.length} बिले</span>
+          <span className="text-xs text-slate-600 font-medium">
+            {isMarathi ? `एकूण: ${invoices.length} बिले` : `Total: ${invoices.length} bills`}
+          </span>
         </div>
 
         {loading ? (
@@ -310,7 +349,7 @@ export const CustomerBillsPage = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="font-bold text-slate-900 font-mono">{inv.invoiceNumber}</span>
-                      <span className="text-slate-600 ml-2">महिना: {inv.billingMonth}</span>
+                      <span className="text-slate-600 ml-2">{isMarathi ? 'महिना:' : 'Month:'} {inv.billingMonth}</span>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       inv.status === 'PAID'
@@ -319,13 +358,17 @@ export const CustomerBillsPage = () => {
                         ? 'bg-amber-50 text-amber-800 border border-amber-200'
                         : 'bg-rose-50 text-rose-800 border border-rose-200'
                     }`}>
-                      {inv.status === 'PAID' ? '✓ पूर्ण भरले' : inv.status === 'PARTIALLY_PAID' ? 'अंशतः बाकी' : 'थकबाकी'}
+                      {inv.status === 'PAID'
+                        ? (isMarathi ? '✓ पूर्ण भरले' : '✓ Paid')
+                        : inv.status === 'PARTIALLY_PAID'
+                        ? (isMarathi ? 'अंशतः बाकी' : 'Partially Paid')
+                        : (isMarathi ? 'थकबाकी' : 'Due')}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-xl text-[11px]">
-                    <div><span className="text-slate-600 block">एकूण</span><span className="font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
-                    <div><span className="text-slate-600 block">जमा</span><span className="font-bold text-[#1A6B48]">₹{Number(inv.paidAmount).toLocaleString('en-IN')}</span></div>
-                    <div><span className="text-slate-600 block">बाकी</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-[#B8322C]' : 'text-slate-600'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">{isMarathi ? 'एकूण' : 'Total'}</span><span className="font-bold">₹{Number(inv.totalAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">{isMarathi ? 'जमा' : 'Paid'}</span><span className="font-bold text-[#1A6B48]">₹{Number(inv.paidAmount).toLocaleString('en-IN')}</span></div>
+                    <div><span className="text-slate-600 block">{isMarathi ? 'बाकी' : 'Due'}</span><span className={`font-bold ${Number(inv.balanceDue) > 0 ? 'text-[#B8322C]' : 'text-slate-600'}`}>₹{Number(inv.balanceDue).toLocaleString('en-IN')}</span></div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -334,7 +377,7 @@ export const CustomerBillsPage = () => {
                       className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 min-h-[40px] cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>PDF बिल</span>
+                      <span>{isMarathi ? 'PDF बिल' : 'PDF Bill'}</span>
                     </button>
                     {Number(inv.balanceDue) > 0 && (
                       <button
@@ -355,13 +398,13 @@ export const CustomerBillsPage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                   <tr>
-                    <th className="py-3.5 px-5">बिल क्रमांक</th>
-                    <th className="py-3.5 px-5">महिना</th>
-                    <th className="py-3.5 px-5 text-right">एकूण रक्कम</th>
-                    <th className="py-3.5 px-5 text-right">भरलेली रक्कम</th>
-                    <th className="py-3.5 px-5 text-right">बाकी रक्कम</th>
-                    <th className="py-3.5 px-5 text-center">स्थिती</th>
-                    <th className="py-3.5 px-5 text-right">कृती</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'बिल क्रमांक' : 'Invoice No.'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'महिना' : 'Month'}</th>
+                    <th className="py-3.5 px-5 text-right">{isMarathi ? 'एकूण रक्कम' : 'Total Amount'}</th>
+                    <th className="py-3.5 px-5 text-right">{isMarathi ? 'भरलेली रक्कम' : 'Paid Amount'}</th>
+                    <th className="py-3.5 px-5 text-right">{isMarathi ? 'बाकी रक्कम' : 'Balance Due'}</th>
+                    <th className="py-3.5 px-5 text-center">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                    <th className="py-3.5 px-5 text-right">{isMarathi ? 'कृती' : 'Action'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -388,7 +431,11 @@ export const CustomerBillsPage = () => {
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
                             : 'bg-rose-50 text-rose-800 border border-rose-200'
                         }`}>
-                          {inv.status === 'PAID' ? '✓ पूर्ण भरले' : inv.status === 'PARTIALLY_PAID' ? 'अंशतः बाकी' : 'थकबाकी'}
+                          {inv.status === 'PAID'
+                            ? (isMarathi ? '✓ पूर्ण भरले' : '✓ Paid')
+                            : inv.status === 'PARTIALLY_PAID'
+                            ? (isMarathi ? 'अंशतः बाकी' : 'Partially Paid')
+                            : (isMarathi ? 'थकबाकी' : 'Due')}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-right space-x-2">
@@ -396,10 +443,10 @@ export const CustomerBillsPage = () => {
                           type="button"
                           onClick={() => downloadProtectedFile(`/invoices/${inv.id}/pdf`, `Invoice_${inv.invoiceNumber}.pdf`).catch((e) => toast.error(e.message))}
                           className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg text-[11px] transition-colors cursor-pointer"
-                          title="PDF बिल डाउनलोड करा"
+                          title={isMarathi ? 'PDF बिल डाउनलोड करा' : 'Download PDF bill'}
                         >
                           <Download className="w-3.5 h-3.5" />
-                          <span>PDF बिल</span>
+                          <span>{isMarathi ? 'PDF बिल' : 'PDF Bill'}</span>
                         </button>
 
                         {Number(inv.balanceDue) > 0 && (
@@ -422,7 +469,7 @@ export const CustomerBillsPage = () => {
         ) : (
           <div className="py-16 text-center text-xs text-slate-600 space-y-2">
             <Receipt className="w-8 h-8 text-slate-500 mx-auto" />
-            <p>कोणतेही मासिक बिल स्टेटमेंट उपलब्ध नाही.</p>
+            <p>{isMarathi ? 'कोणतेही मासिक बिल स्टेटमेंट उपलब्ध नाही.' : 'No monthly bill statements available.'}</p>
           </div>
         )}
       </div>
@@ -432,9 +479,13 @@ export const CustomerBillsPage = () => {
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-[#1A6B48]" />
-            <h3 className="text-sm font-bold text-slate-900">पेमेंट व PDF पावती इतिहास (Payment Records)</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              {isMarathi ? 'पेमेंट व PDF पावती इतिहास (Payment Records)' : 'Payment & PDF Receipt History'}
+            </h3>
           </div>
-          <span className="text-xs text-slate-600 font-medium">एकूण: {payments.length} नोंदी</span>
+          <span className="text-xs text-slate-600 font-medium">
+            {isMarathi ? `एकूण: ${payments.length} नोंदी` : `Total: ${payments.length} records`}
+          </span>
         </div>
 
         {payments.length > 0 ? (
@@ -459,7 +510,11 @@ export const CustomerBillsPage = () => {
                           ? 'bg-amber-50 text-amber-800 border border-amber-200'
                           : 'bg-rose-50 text-rose-800 border border-rose-200'
                       }`}>
-                        {p.status === 'VERIFIED' ? '✓ मंजूर (Approved)' : p.status === 'PENDING' ? 'प्रलंबित (Pending)' : 'नाकारले (Rejected)'}
+                        {p.status === 'VERIFIED'
+                          ? (isMarathi ? '✓ मंजूर (Approved)' : '✓ Approved')
+                          : p.status === 'PENDING'
+                          ? (isMarathi ? 'प्रलंबित (Pending)' : 'Pending')
+                          : (isMarathi ? 'नाकारले (Rejected)' : 'Rejected')}
                       </span>
                     </div>
                   </div>
@@ -474,7 +529,7 @@ export const CustomerBillsPage = () => {
                         className="px-3 py-2 min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>स्क्रीनशॉट</span>
+                        <span>{isMarathi ? 'स्क्रीनशॉट' : 'Screenshot'}</span>
                       </button>
                     )}
                     {p.status === 'VERIFIED' ? (
@@ -484,11 +539,13 @@ export const CustomerBillsPage = () => {
                         className="flex-1 px-3 py-2 min-h-[40px] rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5 text-[#FFC94A]" />
-                        <span>PDF पावती (Receipt)</span>
+                        <span>{isMarathi ? 'PDF पावती (Receipt)' : 'PDF Receipt'}</span>
                       </button>
                     ) : (
                       <span className="text-[11px] text-slate-600 self-center">
-                        {p.status === 'PENDING' ? 'मंजुरीनंतर PDF पावती मिळेल' : 'नाकारलेल्या पेमेंटसाठी पावती नाही'}
+                        {p.status === 'PENDING'
+                          ? (isMarathi ? 'मंजुरीनंतर PDF पावती मिळेल' : 'PDF receipt available after approval')
+                          : (isMarathi ? 'नाकारलेल्या पेमेंटसाठी पावती नाही' : 'No receipt for rejected payment')}
                       </span>
                     )}
                   </div>
@@ -501,13 +558,13 @@ export const CustomerBillsPage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                   <tr>
-                    <th className="py-3.5 px-5">पेमेंट पावती क्र.</th>
-                    <th className="py-3.5 px-5">रक्कम</th>
-                    <th className="py-3.5 px-5">पद्धत</th>
-                    <th className="py-3.5 px-5">व्यवहार क्रमांक (UTR)</th>
-                    <th className="py-3.5 px-5">तारीख</th>
-                    <th className="py-3.5 px-5">स्थिती</th>
-                    <th className="py-3.5 px-5 text-right">पावती / पुरावा</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'पेमेंट पावती क्र.' : 'Receipt No.'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'रक्कम' : 'Amount'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'पद्धत' : 'Method'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'व्यवहार क्रमांक (UTR)' : 'Transaction Ref (UTR)'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'तारीख' : 'Date'}</th>
+                    <th className="py-3.5 px-5">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                    <th className="py-3.5 px-5 text-right">{isMarathi ? 'पावती / पुरावा' : 'Receipt / Proof'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -518,7 +575,7 @@ export const CustomerBillsPage = () => {
                         ₹{Number(p.amount).toLocaleString('en-IN')}
                       </td>
                       <td className="py-3.5 px-5 font-semibold text-slate-800">
-                        {p.paymentMethod === 'UPI' ? 'ऑनलाइन UPI' : 'रोख (Cash)'}
+                        {p.paymentMethod === 'UPI' ? (isMarathi ? 'ऑनलाइन UPI' : 'Online UPI') : (isMarathi ? 'रोख (Cash)' : 'Cash')}
                       </td>
                       <td className="py-3.5 px-5 font-mono text-[11px] text-slate-600">{p.transactionRef || '-'}</td>
                       <td className="py-3.5 px-5 text-slate-600">{formatDateDDMMYYYY(p.createdAt)}</td>
@@ -530,7 +587,11 @@ export const CustomerBillsPage = () => {
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
                             : 'bg-rose-50 text-rose-800 border border-rose-200'
                         }`}>
-                          {p.status === 'VERIFIED' ? '✓ मंजूर (Verified)' : p.status === 'PENDING' ? '⏳ प्रलंबित' : 'नाकारले'}
+                          {p.status === 'VERIFIED'
+                            ? (isMarathi ? '✓ मंजूर (Verified)' : '✓ Verified')
+                            : p.status === 'PENDING'
+                            ? (isMarathi ? '⏳ प्रलंबित' : '⏳ Pending')
+                            : (isMarathi ? 'नाकारले' : 'Rejected')}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-right space-x-2">
@@ -541,7 +602,7 @@ export const CustomerBillsPage = () => {
                             className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg text-[11px] cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            <span>स्क्रीनशॉट</span>
+                            <span>{isMarathi ? 'स्क्रीनशॉट' : 'Screenshot'}</span>
                           </button>
                         )}
                         {p.status === 'VERIFIED' ? (
@@ -551,11 +612,11 @@ export const CustomerBillsPage = () => {
                             className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-lg text-[11px] cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5 text-[#FFC94A]" />
-                            <span>PDF पावती</span>
+                            <span>{isMarathi ? 'PDF पावती' : 'PDF Receipt'}</span>
                           </button>
                         ) : (
                           <span className="text-[11px] text-slate-600">
-                            {p.status === 'PENDING' ? 'मंजुरीनंतर' : '—'}
+                            {p.status === 'PENDING' ? (isMarathi ? 'मंजुरीनंतर' : 'After approval') : '—'}
                           </span>
                         )}
                       </td>
@@ -566,7 +627,9 @@ export const CustomerBillsPage = () => {
             </div>
           </>
         ) : (
-          <div className="py-12 text-center text-xs text-slate-600">अद्याप कोणतीही पेमेंट नोंद नाही.</div>
+          <div className="py-12 text-center text-xs text-slate-600">
+            {isMarathi ? 'अद्याप कोणतीही पेमेंट नोंद नाही.' : 'No payment records yet.'}
+          </div>
         )}
       </div>
 
@@ -576,13 +639,15 @@ export const CustomerBillsPage = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-7 space-y-4 border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">UPI द्वारे पेमेंट करा</h3>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {isMarathi ? 'UPI द्वारे पेमेंट करा' : 'Pay via UPI'}
+                </h3>
                 <p className="text-[11px] font-mono text-slate-600">{selectedInvoice.invoiceNumber}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setPayModalOpen(false)}
-                aria-label="बंद करा"
+                aria-label={isMarathi ? 'बंद करा' : 'Close'}
                 className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -592,13 +657,15 @@ export const CustomerBillsPage = () => {
             {loadingUpi ? (
               <div className="py-10 text-center space-y-2 text-xs text-slate-600">
                 <div className="w-7 h-7 border-3 border-[#205D48] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="font-bold">अधिकृत UPI पेमेंट तपशील लोड होत आहेत...</p>
+                <p className="font-bold">
+                  {isMarathi ? 'अधिकृत UPI पेमेंट तपशील लोड होत आहेत...' : 'Loading official UPI payment details...'}
+                </p>
               </div>
             ) : upiError ? (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2">
                 <div className="flex items-center gap-2 font-extrabold">
                   <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
-                  <span>UPI पेमेंट उपलब्ध नाही</span>
+                  <span>{isMarathi ? 'UPI पेमेंट उपलब्ध नाही' : 'UPI payment unavailable'}</span>
                 </div>
                 <p className="leading-relaxed">{upiError}</p>
               </div>
@@ -607,7 +674,9 @@ export const CustomerBillsPage = () => {
                 {/* Amount Banner */}
                 <div className="rounded-2xl bg-[#F0F6F2] border border-[#CCE6D8] p-4 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[11px] font-extrabold text-[#123F30]">देय रक्कम (Payable Amount)</div>
+                    <div className="text-[11px] font-extrabold text-[#123F30]">
+                      {isMarathi ? 'देय रक्कम (Payable Amount)' : 'Payable Amount'}
+                    </div>
                     <div className="text-[11px] text-slate-600">{upiIntent.businessName} • {upiIntent.currency}</div>
                   </div>
                   <div className="text-2xl font-black text-[#123F30] font-mono">
@@ -623,16 +692,20 @@ export const CustomerBillsPage = () => {
                   <div className="space-y-2 text-xs">
                     <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">
                       <CheckCircle2 className="w-3 h-3" />
-                      <span>अधिकृत UPI QR</span>
+                      <span>{isMarathi ? 'अधिकृत UPI QR' : 'Official UPI QR'}</span>
                     </div>
                     <div>
-                      <div className="text-[10px] font-bold text-slate-600 uppercase">देय रक्कम</div>
+                      <div className="text-[10px] font-bold text-slate-600 uppercase">
+                        {isMarathi ? 'देय रक्कम' : 'Payable Amount'}
+                      </div>
                       <div className="text-lg font-black text-[#123F30] font-mono">
                         ₹{Number(upiIntent.amount).toLocaleString('en-IN')} ({upiIntent.currency})
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-bold text-slate-600 uppercase">प्राप्तकर्ता</div>
+                      <div className="text-[10px] font-bold text-slate-600 uppercase">
+                        {isMarathi ? 'प्राप्तकर्ता' : 'Payee'}
+                      </div>
                       <div className="font-bold text-slate-900">{upiIntent.payeeName}</div>
                     </div>
                     <div>
@@ -642,7 +715,7 @@ export const CustomerBillsPage = () => {
                         <button
                           type="button"
                           onClick={handleCopyUpiId}
-                          title="UPI ID कॉपी करा"
+                          title={isMarathi ? 'UPI ID कॉपी करा' : 'Copy UPI ID'}
                           className="p-1 rounded-lg bg-white border border-[#EAE3D2] text-[#205D48] hover:bg-[#F0F6F2] shrink-0 cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -665,7 +738,11 @@ export const CustomerBillsPage = () => {
                     className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                   >
                     <Smartphone className="w-4 h-4 text-[#FFC94A]" />
-                    <span>Pay Now — ₹{Number(upiIntent.amount).toLocaleString('en-IN')} UPI अॅपने भरा</span>
+                    <span>
+                      {isMarathi
+                        ? `Pay Now — ₹${Number(upiIntent.amount).toLocaleString('en-IN')} UPI अॅपने भरा`
+                        : `Pay Now — ₹${Number(upiIntent.amount).toLocaleString('en-IN')} via UPI App`}
+                    </span>
                   </button>
 
                   {upiLaunchNotice && (
@@ -678,7 +755,9 @@ export const CustomerBillsPage = () => {
                 {/* Manual Verification Submission Form */}
                 <form onSubmit={handleSubmitPayment} className="space-y-3.5 text-xs pt-3 border-t border-slate-100">
                   <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
-                    <span className="font-bold text-slate-700">नोंदवली जाणारी रक्कम (Verified Balance):</span>
+                    <span className="font-bold text-slate-700">
+                      {isMarathi ? 'नोंदवली जाणारी रक्कम (Verified Balance):' : 'Amount to Record (Verified Balance):'}
+                    </span>
                     <span className="font-mono font-black text-sm text-[#123F30]">
                       ₹{Number(upiIntent.amount).toLocaleString('en-IN')}
                     </span>
@@ -686,12 +765,12 @@ export const CustomerBillsPage = () => {
 
                   <div>
                     <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      UPI UTR / व्यवहार क्रमांक (१२ अंकी) *
+                      {isMarathi ? 'UPI UTR / व्यवहार क्रमांक (१२ अंकी) *' : 'UPI UTR / Transaction Ref (12 digits) *'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="उदा. 432109876543"
+                      placeholder={isMarathi ? 'उदा. 432109876543' : 'e.g. 432109876543'}
                       value={transactionRef}
                       onChange={(e) => setTransactionRef(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#205D48] font-mono text-xs min-h-[44px]"
@@ -701,7 +780,9 @@ export const CustomerBillsPage = () => {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="font-bold text-slate-700 uppercase tracking-wider">
-                        पेमेंट स्क्रीनशॉट (ऐच्छिक • JPG/PNG/WebP, कमाल 5MB)
+                        {isMarathi
+                          ? 'पेमेंट स्क्रीनशॉट (ऐच्छिक • JPG/PNG/WebP, कमाल 5MB)'
+                          : 'Payment Screenshot (Optional • JPG/PNG/WebP, max 5MB)'}
                       </label>
                       {screenshotFile && (
                         <button
@@ -712,7 +793,7 @@ export const CustomerBillsPage = () => {
                           }}
                           className="text-[11px] font-bold text-[#B8322C] hover:underline cursor-pointer"
                         >
-                          काढून टाका
+                          {isMarathi ? 'काढून टाका' : 'Remove'}
                         </button>
                       )}
                     </div>
@@ -728,7 +809,7 @@ export const CustomerBillsPage = () => {
                         <span className="truncate">
                           {screenshotFile
                             ? `${screenshotFile.name} (${(screenshotFile.size / 1024).toFixed(0)} KB)`
-                            : 'स्क्रीनशॉट निवडा (ऐच्छिक)'}
+                            : (isMarathi ? 'स्क्रीनशॉट निवडा (ऐच्छिक)' : 'Choose screenshot (optional)')}
                         </span>
                       </div>
                     </div>
@@ -740,7 +821,11 @@ export const CustomerBillsPage = () => {
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2 text-[11px] text-slate-700">
                     <ShieldCheck className="w-4 h-4 text-[#205D48] shrink-0 mt-0.5" />
                     <span>
-                      सादर केल्यानंतर पेमेंट स्थिती <strong>प्रलंबित (Pending)</strong> राहील. ॲडमिन पडताळणीनंतर अधिकृत PDF पावती उपलब्ध होईल.
+                      {isMarathi ? (
+                        <>सादर केल्यानंतर पेमेंट स्थिती <strong>प्रलंबित (Pending)</strong> राहील. ॲडमिन पडताळणीनंतर अधिकृत PDF पावती उपलब्ध होईल.</>
+                      ) : (
+                        <>After submission, payment status remains <strong>Pending</strong>. Official PDF receipt is available after admin verification.</>
+                      )}
                     </span>
                   </div>
 
@@ -752,11 +837,11 @@ export const CustomerBillsPage = () => {
                     {submittingPayment ? (
                       <>
                         <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>सादर करत आहे...</span>
+                        <span>{isMarathi ? 'सादर करत आहे...' : 'Submitting...'}</span>
                       </>
                     ) : (
                       <>
-                        <span>पेमेंट पडताळणीसाठी सादर करा</span>
+                        <span>{isMarathi ? 'पेमेंट पडताळणीसाठी सादर करा' : 'Submit Payment for Verification'}</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -779,18 +864,20 @@ export const CustomerBillsPage = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-900">
-              <span>पेमेंट स्क्रीनशॉट ({proofModal.paymentNumber})</span>
+              <span>{isMarathi ? 'पेमेंट स्क्रीनशॉट' : 'Payment Screenshot'} ({proofModal.paymentNumber})</span>
               <button
                 type="button"
                 onClick={closeProofModal}
-                aria-label="बंद करा"
+                aria-label={isMarathi ? 'बंद करा' : 'Close'}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             {proofModal.loading ? (
-              <div className="py-12 text-center text-xs text-slate-600">लोड होत आहे...</div>
+              <div className="py-12 text-center text-xs text-slate-600">
+                {isMarathi ? 'लोड होत आहे...' : 'Loading...'}
+              </div>
             ) : proofModal.url ? (
               <img
                 src={proofModal.url}

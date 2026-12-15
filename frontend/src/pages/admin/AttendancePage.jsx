@@ -18,8 +18,10 @@ import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
 import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const AttendancePage = () => {
+  const { isMarathi } = useLanguage();
   const [searchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useState(
     () => searchParams.get('date') || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -59,11 +61,11 @@ export const AttendancePage = () => {
         setPagination(res.data.pagination);
       }
     } catch (err) {
-      toast.error('हजेरी नोंदी लोड करण्यात अडचण आली');
+      toast.error(isMarathi ? 'हजेरी नोंदी लोड करण्यात अडचण आली' : 'Failed to load attendance records');
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, mealType, search, page]);
+  }, [selectedDate, mealType, search, page, isMarathi]);
 
   useEffect(() => {
     fetchAttendance();
@@ -96,31 +98,31 @@ export const AttendancePage = () => {
   const handleManualSubmit = async (e) => {
     e.preventDefault();
     if (!manualData.customerId) {
-      toast.error('कृपया ग्राहक निवडा');
+      toast.error(isMarathi ? 'कृपया ग्राहक निवडा' : 'Please select a customer');
       return;
     }
 
     setSubmittingManual(true);
     try {
       const res = await api.post('/attendance/manual', manualData);
-      toast.success(res.message || 'हजेरी यशस्वीरित्या नोंदवली गेली!');
+      toast.success(res.message || (isMarathi ? 'हजेरी यशस्वीरित्या नोंदवली गेली!' : 'Attendance recorded successfully!'));
       setManualModalOpen(false);
       fetchAttendance();
     } catch (err) {
-      toast.error(err.message || 'हजेरी नोंदवता आली नाही');
+      toast.error(err.message || (isMarathi ? 'हजेरी नोंदवता आली नाही' : 'Failed to record attendance'));
     } finally {
       setSubmittingManual(false);
     }
   };
 
   const handleDelete = async (id, name, meal) => {
-    if (!window.confirm(`${name} (${meal}) ची हजेरी नोंद हटवायची आहे का?`)) return;
+    if (!window.confirm(isMarathi ? `${name} (${meal}) ची हजेरी नोंद हटवायची आहे का?` : `Delete attendance for ${name} (${meal})?`)) return;
     try {
       await api.delete(`/attendance/${id}`);
-      toast.success('हजेरी नोंद हटवण्यात आली');
+      toast.success(isMarathi ? 'हजेरी नोंद हटवण्यात आली' : 'Attendance record deleted');
       fetchAttendance();
     } catch (err) {
-      toast.error('हजेरी हटवता आली नाही');
+      toast.error(isMarathi ? 'हजेरी हटवता आली नाही' : 'Failed to delete attendance');
     }
   };
 
@@ -128,9 +130,9 @@ export const AttendancePage = () => {
     try {
       const apiPath = `/attendance/export/excel?date=${selectedDate}${mealType !== 'ALL' ? `&mealType=${mealType}` : ''}`;
       await downloadProtectedFile(apiPath, `Attendance_${selectedDate}.xlsx`);
-      toast.success('हजेरी Excel डाउनलोड सुरू झाले!');
+      toast.success(isMarathi ? 'हजेरी Excel डाउनलोड सुरू झाले!' : 'Attendance Excel download started!');
     } catch (err) {
-      toast.error(err.message || 'Excel डाउनलोड करता आले नाही.');
+      toast.error(err.message || (isMarathi ? 'Excel डाउनलोड करता आले नाही.' : 'Failed to export Excel.'));
     }
   };
 
@@ -141,13 +143,17 @@ export const AttendancePage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-[#24352D] tracking-tight flex items-center gap-2">
             <CalendarCheck className="w-6 h-6 text-[#205D48]" />
-            <span>दैनिक हजेरी व्यवस्थापन (Attendance)</span>
+            <span>{isMarathi ? 'दैनिक हजेरी व्यवस्थापन' : 'Daily Attendance Management'}</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium flex items-center gap-2 flex-wrap">
-            <span>बारामती मेसवाला • रियल-टाइम QR स्कॅन व हजेरी नोंदी (डुप्लिकेट स्कॅन प्रतिबंधक)</span>
+            <span>
+              {isMarathi
+                ? 'बारामती मेसवाला • रियल-टाइम QR स्कॅन व हजेरी नोंदी (डुप्लिकेट स्कॅन प्रतिबंधक)'
+                : 'Baramati Messwala • Real-time QR scan & attendance logs'}
+            </span>
             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isLive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-              {isLive ? 'थेट सिंक (Live)' : 'कनेक्ट होत आहे'}
+              {isLive ? (isMarathi ? 'थेट सिंक (Live)' : 'Live Sync') : (isMarathi ? 'कनेक्ट होत आहे' : 'Connecting')}
             </span>
           </p>
         </div>
@@ -158,7 +164,7 @@ export const AttendancePage = () => {
             className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors"
           >
             <Scan className="w-3.5 h-3.5" />
-            <span>QR स्कॅनर उघडा</span>
+            <span>{isMarathi ? 'QR स्कॅनर उघडा' : 'Open QR Scanner'}</span>
           </Link>
 
           <button
@@ -166,16 +172,16 @@ export const AttendancePage = () => {
             className="min-h-[44px] px-3.5 py-2 bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#24352D] text-xs font-bold rounded-xl border border-[#EAE3D2] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>मॅन्युअल हजेरी</span>
+            <span>{isMarathi ? 'मॅन्युअल हजेरी' : 'Manual Entry'}</span>
           </button>
 
           <button
             onClick={handleExportExcel}
             className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-[#FAF6ED] text-[#24352D] text-xs font-bold rounded-xl border border-[#EAE3D2] flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Excel अहवाल डाउनलोड करा"
+            title={isMarathi ? 'Excel अहवाल डाउनलोड करा' : 'Export Excel report'}
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Excel निर्यात</span>
+            <span className="hidden md:inline">{isMarathi ? 'Excel निर्यात' : 'Export Excel'}</span>
           </button>
         </div>
       </div>
@@ -195,17 +201,17 @@ export const AttendancePage = () => {
             onClick={() => { setSelectedDate(new Date().toISOString().split('T')[0]); setPage(1); }}
             className="min-h-[40px] px-3 py-1.5 text-xs font-bold text-[#205D48] bg-[#FAF6ED] hover:bg-[#F4F6F1] border border-[#EAE3D2] rounded-lg transition-colors cursor-pointer"
           >
-            आज
+            {isMarathi ? 'आज' : 'Today'}
           </button>
         </div>
 
         {/* Meal Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl w-full sm:w-auto justify-center">
           {[
-            { id: 'ALL', label: 'सर्व जेवणे' },
-            { id: 'BREAKFAST', label: 'नाश्ता' },
-            { id: 'LUNCH', label: 'दुपार' },
-            { id: 'DINNER', label: 'रात्र' },
+            { id: 'ALL', label: isMarathi ? 'सर्व जेवणे' : 'All Meals' },
+            { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast' },
+            { id: 'LUNCH', label: isMarathi ? 'दुपार' : 'Lunch' },
+            { id: 'DINNER', label: isMarathi ? 'रात्र' : 'Dinner' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -226,7 +232,7 @@ export const AttendancePage = () => {
           <Search className="w-3.5 h-3.5 text-slate-600 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder="नाव किंवा कोडने शोधा..."
+            placeholder={isMarathi ? 'नाव किंवा कोडने शोधा...' : 'Search by name or code...'}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500 font-medium"
@@ -269,21 +275,21 @@ export const AttendancePage = () => {
                       {r.mealType === 'BREAKFAST' && <Coffee className="w-3 h-3" />}
                       {r.mealType === 'LUNCH' && <Utensils className="w-3 h-3" />}
                       {r.mealType === 'DINNER' && <Moon className="w-3 h-3" />}
-                      {r.mealType === 'BREAKFAST' ? 'नाश्ता' : r.mealType === 'LUNCH' ? 'दुपार' : 'रात्र'}
+                      {r.mealType === 'BREAKFAST' ? (isMarathi ? 'नाश्ता' : 'Breakfast') : r.mealType === 'LUNCH' ? (isMarathi ? 'दुपार' : 'Lunch') : (isMarathi ? 'रात्र' : 'Dinner')}
                     </span>
                   </div>
 
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs flex items-center justify-between text-slate-500">
                     <span className="font-mono font-semibold">
-                      {new Date(r.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </span>
                     <span className="text-[11px]">
-                      {r.method === 'CUSTOMER_SCANS_MESS' ? 'मेस QR' : r.method === 'STAFF_SCANS_CUSTOMER' ? 'काउंटर स्कॅन' : 'मॅन्युअल'}
+                      {r.method === 'CUSTOMER_SCANS_MESS' ? (isMarathi ? 'मेस QR' : 'Mess QR') : r.method === 'STAFF_SCANS_CUSTOMER' ? (isMarathi ? 'काउंटर स्कॅन' : 'Counter Scan') : (isMarathi ? 'मॅन्युअल' : 'Manual')}
                     </span>
                     <button
                       onClick={() => handleDelete(r.id, r.customer?.name, r.mealType)}
                       className="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
-                      title="हटवा"
+                      title={isMarathi ? 'हटवा' : 'Delete'}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -297,13 +303,13 @@ export const AttendancePage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="py-3 px-5">ग्राहक कोड</th>
-                    <th className="py-3 px-5">सभासदाचे नाव</th>
-                    <th className="py-3 px-5">जेवणाचा प्रकार</th>
-                    <th className="py-3 px-5">स्कॅन वेळ</th>
-                    <th className="py-3 px-5">पद्धत</th>
-                    <th className="py-3 px-5">नोंदणीकर्ता</th>
-                    <th className="py-3 px-5 text-right">कृती</th>
+                    <th className="py-3 px-5">{isMarathi ? 'ग्राहक कोड' : 'Customer Code'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'सभासदाचे नाव' : 'Member Name'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'जेवणाचा प्रकार' : 'Meal Type'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'स्कॅन वेळ' : 'Scan Time'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'पद्धत' : 'Method'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'नोंदणीकर्ता' : 'Recorded By'}</th>
+                    <th className="py-3 px-5 text-right">{isMarathi ? 'कृती' : 'Action'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -415,20 +421,20 @@ export const AttendancePage = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">जेवणाचा प्रकार</label>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">{isMarathi ? 'जेवणाचा प्रकार' : 'Meal Type'}</label>
                   <select
                     value={manualData.mealType}
                     onChange={(e) => setManualData({ ...manualData, mealType: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold"
                   >
-                    <option value="BREAKFAST">सकाळचा नाश्ता</option>
-                    <option value="LUNCH">दुपारचे जेवण</option>
-                    <option value="DINNER">रात्रीचे जेवण</option>
+                    <option value="BREAKFAST">{isMarathi ? 'सकाळचा नाश्ता' : 'Breakfast'}</option>
+                    <option value="LUNCH">{isMarathi ? 'दुपारचे जेवण' : 'Lunch'}</option>
+                    <option value="DINNER">{isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">तारीख</label>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">{isMarathi ? 'तारीख' : 'Date'}</label>
                   <input
                     type="date"
                     value={manualData.date}
@@ -439,10 +445,10 @@ export const AttendancePage = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">नोंद / कारण</label>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">{isMarathi ? 'नोंद / कारण' : 'Notes / Reason'}</label>
                 <input
                   type="text"
-                  placeholder="उदा. फोन बंद होता, व्यवस्थापकाने प्रत्यक्ष नोंदवले"
+                  placeholder={isMarathi ? 'उदा. फोन बंद होता, व्यवस्थापकाने प्रत्यक्ष नोंदवले' : 'e.g. Marked manually by admin'}
                   value={manualData.notes}
                   onChange={(e) => setManualData({ ...manualData, notes: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
@@ -455,14 +461,14 @@ export const AttendancePage = () => {
                   onClick={() => setManualModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700"
                 >
-                  रद्द करा
+                  {isMarathi ? 'रद्द करा' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingManual}
                   className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
                 >
-                  {submittingManual ? 'नोंद होत आहे...' : 'हजेरी जतन करा'}
+                  {submittingManual ? (isMarathi ? 'नोंद होत आहे...' : 'Saving...') : (isMarathi ? 'हजेरी जतन करा' : 'Save Attendance')}
                 </button>
               </div>
             </form>
