@@ -74,12 +74,12 @@ export const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           
-          {/* Brand Logo & Name - Baramaticha Dabewala */}
+          {/* Brand Logo & Name - Baramati Messwala (MessMate) */}
           <Link to="/" className="flex items-center gap-3 group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
               <img
                 src="/images/baramati-logo.png"
-                alt="बारामतीचा डबेवाला अधिकृत लोगो"
+                alt={isMarathi ? 'बारामती मेसवाला अधिकृत लोगो' : 'Baramati Messwala Official Logo'}
                 className="w-12 h-12 object-contain group-hover:scale-105 transition-transform"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -91,24 +91,24 @@ export const Navbar = () => {
               {/* Fallback brand emblem if logo image file is pending upload */}
               <div
                 style={{ display: 'none' }}
-                className="w-12 h-12 rounded-xl bg-[#d6112b] border border-[#ffc933]/50 flex-col items-center justify-center text-white shadow-md shadow-red-950/20 group-hover:scale-105 transition-transform"
+                className="w-12 h-12 rounded-xl bg-[#205D48] border border-[#FFC94A]/50 flex-col items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform"
               >
-                <span className="text-[9px] font-black tracking-tight text-[#ffc933] leading-none">शाखा १९</span>
+                <span className="text-[9px] font-black tracking-tight text-[#FFC94A] leading-none">BM</span>
                 <Utensils className="w-5 h-5 text-white mt-0.5" />
               </div>
             </div>
 
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-xl tracking-tight text-[#2B1208] dark:text-amber-100 font-marathi">
-                  बारामतीचा डबेवाला
+                <span className="font-black text-xl tracking-tight text-[#123F30] dark:text-amber-100 font-marathi">
+                  {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
                 </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-black bg-[#ffc933] text-[#2B1208] rounded shadow-xs font-marathi">
-                  शाखा नं. १९
+                <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-black bg-[#FFC94A] text-[#123F30] rounded shadow-xs font-sans">
+                  MessMate
                 </span>
               </div>
-              <p className="text-xs text-[#d6112b] font-bold tracking-wide font-marathi">
-                मोजकेच पण, चांगलं जेवण...
+              <p className="text-xs text-[#205D48] font-bold tracking-wide font-marathi">
+                {isMarathi ? 'स्वच्छ, ताजे आणि घरगुती जेवण...' : 'Fresh, Hygienic & Homestyle Meals...'}
               </p>
             </div>
           </Link>
@@ -164,7 +164,7 @@ export const Navbar = () => {
 
             {/* Social / WhatsApp quick connect */}
             <a
-              href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
+              href="https://wa.me/919209184035?text=नमस्कार%20बारामती%20मेसवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
               target="_blank"
               rel="noreferrer"
               title="WhatsApp: +91 9209184035"
@@ -295,7 +295,7 @@ export const Navbar = () => {
               className="flex items-center justify-center gap-2 w-full py-3 text-sm font-extrabold text-[#123F30] bg-[#FFC94A] hover:bg-[#f5be35] rounded-xl font-marathi min-h-[44px] shadow-xs transition-colors"
             />
             <a
-              href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
+              href="https://wa.me/919209184035?text=नमस्कार%20बारामती%20मेसवाला%2C%20मला%20डबा%2Fमेस%20प्लॅनबद्दल%20चौकशी%20करायची%20आहे."
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-center gap-2 w-full py-3 text-sm font-bold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 rounded-xl border border-emerald-300 font-marathi min-h-[44px] transition-colors"

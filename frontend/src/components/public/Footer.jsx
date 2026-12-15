@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Utensils, MapPin, Phone, Mail, Clock, Instagram, MessageCircle } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const Footer = () => {
+  const { isMarathi } = useLanguage();
   return (
-    <footer id="contact" className="bg-[#1E0E07] text-[#E8DFD0] pt-16 pb-12 border-t border-[#381E11]">
+    <footer id="contact" className="bg-[#123F30] text-[#FAF6ED] pt-16 pb-12 border-t border-[#205D48]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           
@@ -14,7 +16,7 @@ export const Footer = () => {
               <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
                 <img
                   src="/images/baramati-logo.png"
-                  alt="बारामतीचा डबेवाला अधिकृत लोगो"
+                  alt={isMarathi ? 'बारामती मेसवाला अधिकृत लोगो' : 'Baramati Messwala Official Logo'}
                   className="w-12 h-12 object-contain"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -25,39 +27,41 @@ export const Footer = () => {
                 />
                 <div
                   style={{ display: 'none' }}
-                  className="w-12 h-12 rounded-xl bg-[#d6112b] border border-[#ffc933]/40 flex-col items-center justify-center text-white shadow-md shadow-red-950/30"
+                  className="w-12 h-12 rounded-xl bg-[#205D48] border border-[#FFC94A]/40 flex-col items-center justify-center text-white shadow-md"
                 >
-                  <span className="text-[9px] font-black tracking-tight text-[#ffc933] leading-none">शाखा १९</span>
+                  <span className="text-[9px] font-black tracking-tight text-[#FFC94A] leading-none">BM</span>
                   <Utensils className="w-4 h-4 text-white mt-0.5" />
                 </div>
               </div>
               <div>
-                <span className="text-xl font-black text-amber-100 tracking-tight font-marathi">
-                  बारामतीचा डबेवाला
+                <span className="text-xl font-black text-[#FAF6ED] tracking-tight font-marathi">
+                  {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
                 </span>
-                <span className="block text-xs text-[#ffc933] font-bold font-marathi">
-                  शाखा नं. १९
+                <span className="block text-xs text-[#FFC94A] font-bold font-sans">
+                  MessMate
                 </span>
               </div>
             </div>
 
-            <p className="text-sm text-stone-300 leading-relaxed font-marathi">
-              घरासारखी अस्सल आणि रुचकर चव, शुद्ध व स्वच्छ वातावरणात बनवलेले पौष्टिक जेवण. विद्यार्थी, नोकरदार व व्यावसायिकांसाठी दर्जेदार मेस व घरपोच डबा सेवा.
+            <p className="text-sm text-[#FAF6ED]/85 leading-relaxed font-marathi">
+              {isMarathi
+                ? 'घरासारखी अस्सल आणि रुचकर चव, शुद्ध व स्वच्छ वातावरणात बनवलेले पौष्टिक जेवण. विद्यार्थी, नोकरदार व व्यावसायिकांसाठी दर्जेदार मेस व घरपोच डबा सेवा.'
+                : 'Authentic home-style taste and nutritious meals prepared in a clean, hygienic kitchen. Trusted mess & tiffin service for students and professionals.'}
             </p>
 
-            <div className="pt-2 text-xs text-[#ffc933] font-black tracking-wider font-marathi">
-              "मोजकेच पण, चांगलं जेवण..."
+            <div className="pt-2 text-xs text-[#FFC94A] font-black tracking-wider font-marathi">
+              {isMarathi ? '"स्वच्छ, ताजे आणि घरगुती जेवण..."' : '"Fresh, Hygienic & Homestyle Meals"'}
             </div>
 
             <div className="pt-2 flex flex-wrap gap-2">
               <a
-                href="https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डबा%20आणि%20मेस%20सेवेबद्दल%20माहिती%20हवी%20आहे."
+                href="https://wa.me/919209184035?text=नमस्कार%20बारामती%20मेसवाला%2C%20मला%20डबा%20आणि%20मेस%20सेवेबद्दल%20माहिती%20हवी%20आहे."
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 px-3 py-1.5 rounded-lg border border-emerald-800/60 transition-colors font-marathi font-bold"
+                className="inline-flex items-center gap-2 text-xs text-emerald-200 hover:text-white bg-[#205D48] px-3 py-1.5 rounded-lg border border-[#FFC94A]/30 transition-colors font-marathi font-bold"
               >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                <span>व्हॉट्सअ‍ॅप मेसेज</span>
+                <MessageCircle className="w-3.5 h-3.5 text-[#FFC94A]" />
+                <span>{isMarathi ? 'व्हॉट्सअ‍ॅप मेसेज' : 'WhatsApp Message'}</span>
               </a>
 
               <a
@@ -123,7 +127,7 @@ export const Footer = () => {
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#ffc933] shrink-0 mt-0.5" />
                 <span className="text-xs text-stone-300 font-marathi leading-relaxed">
-                  शाखा नं. १९, श्रीराम चौक, पाईपलाईन रोड, अहिल्यानगर / बारामती, महाराष्ट्र
+                  श्रीराम चौक, पाईपलाईन रोड, अहिल्यानगर / बारामती, महाराष्ट्र
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
@@ -144,12 +148,12 @@ export const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-12 pt-8 border-t border-[#381E11] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
+        <div className="mt-12 pt-8 border-t border-[#205D48] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#FAF6ED]/80">
           <p className="font-marathi">
-            © {new Date().getFullYear()} बारामतीचा डबेवाला (शाखा नं. १९). सर्व हक्क राखीव.
+            © {new Date().getFullYear()} {isMarathi ? 'बारामती मेसवाला • MessMate. सर्व हक्क राखीव.' : 'Baramati Messwala • MessMate. All rights reserved.'}
           </p>
-          <p className="text-[11px] text-stone-300 font-marathi">
-            "मोजकेच पण, चांगलं जेवण..." • बारामती मेस व्यवस्थापन प्रणाली
+          <p className="text-[11px] text-[#FAF6ED]/90 font-marathi">
+            {isMarathi ? 'MessMate • बारामती मेस व्यवस्थापन प्रणाली' : 'MessMate • Smart Mess Management System'}
           </p>
         </div>
       </div>

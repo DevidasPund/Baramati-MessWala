@@ -1,13 +1,13 @@
 /**
  * Centralized Marathi ('mr') & English ('en') translation dictionary
- * for Baramati Messwala (बारामतीचा डबेवाला) — MessMate.
+ * for Baramati Messwala (बारामती मेसवाला) — MessMate.
  */
 export const TRANSLATIONS = {
   mr: {
     brand: {
-      name: 'बारामतीचा डबेवाला',
+      name: 'बारामती मेसवाला',
       shortName: 'बारामती मेसवाला',
-      product: 'मेसमेट',
+      product: 'MessMate',
       customerSubtitle: 'मेस हजेरी – माझे खाते',
       adminSubtitle: 'अ‍ॅडमिन डॅशबोर्ड',
       staffSubtitle: 'काउंटर टर्मिनल',
@@ -215,7 +215,7 @@ export const TRANSLATIONS = {
   },
   en: {
     brand: {
-      name: 'Baramati Dabewala',
+      name: 'Baramati Messwala',
       shortName: 'Baramati Messwala',
       product: 'MessMate',
       customerSubtitle: 'Mess Attendance – My Account',

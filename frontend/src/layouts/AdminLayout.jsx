@@ -320,7 +320,7 @@ export const AdminLayout = () => {
       {!compact && (
         <div className="min-w-0">
           <div className="font-extrabold text-sm text-white tracking-tight truncate leading-tight">
-            {isMarathi ? 'बारामती मेसवाला' : 'Baramati MessWala'}
+            {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
           </div>
           <div className="text-[10px] text-emerald-200/85 font-semibold truncate">
             {isMarathi ? 'स्मार्ट मेस व्यवस्थापन' : 'Smart Mess SaaS'}
@@ -524,7 +524,7 @@ export const AdminLayout = () => {
               </div>
               <div className="min-w-0">
                 <div className="font-extrabold text-[13px] text-[#123F30] truncate leading-tight">
-                  {isMarathi ? 'बारामती मेसवाला' : 'Baramati MessWala'}
+                  {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
                 </div>
                 <div className="text-[10px] text-stone-500 font-semibold truncate leading-tight">
                   {currentSectionLabel}
@@ -538,7 +538,7 @@ export const AdminLayout = () => {
                 to="/admin/dashboard"
                 className="text-xs font-bold text-stone-500 hover:text-[#205D48] transition-colors whitespace-nowrap"
               >
-                {isMarathi ? 'बारामती मेसवाला' : 'Baramati MessWala'}
+                {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-stone-300 shrink-0" />
               <span className="text-xs font-extrabold text-[#123F30] bg-[#F0F6F2] px-2.5 py-1 rounded-lg border border-[#DDF1E7] truncate">

@@ -248,8 +248,8 @@ export const LoginPage = () => {
   const ownerPhone = import.meta.env.VITE_OWNER_PHONE || '9209184035';
   const whatsappHelpUrl = `https://wa.me/91${ownerPhone}?text=${encodeURIComponent(
     isMarathi
-      ? 'नमस्कार, मी बारामतीचा डबेवाला (MessMate) ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.'
-      : 'Hello, I forgot my MessMate (Baramaticha Dabewala) password / PIN. Please help.'
+      ? 'नमस्कार, मी बारामती मेसवाला (MessMate) ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.'
+      : 'Hello, I forgot my MessMate (Baramati Messwala) password / PIN. Please help.'
   )}`;
 
   return (
@@ -305,7 +305,7 @@ export const LoginPage = () => {
             <div className="relative w-16 h-16 flex items-center justify-center">
               <img
                 src="/images/baramati-logo.png"
-                alt="बारामतीचा डबेवाला"
+                alt={isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
                 className="w-16 h-16 object-contain drop-shadow-md"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -326,16 +326,12 @@ export const LoginPage = () => {
 
           {/* Business Name & App Title */}
           <h1 className="text-2xl sm:text-[28px] font-black text-white tracking-tight drop-shadow-md leading-tight mt-1 font-marathi">
-            बारामतीचा डबेवाला
+            {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
           </h1>
 
           <div className="flex items-center gap-2 mt-0.5">
             <span className="text-xs sm:text-sm font-bold text-amber-100 font-sans tracking-wide">
               MessMate
-            </span>
-            <span className="text-amber-400/60">•</span>
-            <span className="inline-block px-2 py-0.2 text-[10px] font-black bg-[#d6112b] text-white rounded border border-[#ffc933]/50 shadow-xs font-marathi">
-              शाखा नं. १९
             </span>
           </div>
 
@@ -592,8 +588,8 @@ export const LoginPage = () => {
           <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/50 text-center">
             <p className="text-[11px] text-stone-600 dark:text-stone-300 font-marathi">
               {isMarathi
-                ? 'शाखा नं. १९, बारामती • सुरक्षित मेस व्यवस्थापन प्रणाली'
-                : 'Branch No. 19, Baramati • Secure Mess Management System'}
+                ? 'MessMate • बारामती मेसवाला • सुरक्षित मेस व्यवस्थापन प्रणाली'
+                : 'MessMate • Baramati Messwala • Secure Mess Management System'}
             </p>
           </div>
 

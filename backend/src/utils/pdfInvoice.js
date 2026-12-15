@@ -13,16 +13,16 @@ export const generateInvoicePDF = (invoice, customer, items = [], settings = {})
       });
 
       // Colors
-      const primaryColor = '#059669'; // Emerald 600
-      const secondaryColor = '#0f172a'; // Slate 900
-      const mutedColor = '#64748b'; // Slate 500
+      const primaryColor = '#205D48'; // Brand Primary Green
+      const secondaryColor = '#123F30'; // Brand Dark Green
+      const mutedColor = '#57534E'; // Warm Muted
 
       // Header Banner
       doc.rect(0, 0, doc.page.width, 12).fill(primaryColor);
 
       // Business Info (Left Header)
-      doc.fillColor(secondaryColor).fontSize(20).font('Helvetica-Bold').text(settings.businessName || 'BARAMATI MESSWALA', 40, 30);
-      doc.fillColor(primaryColor).fontSize(10).font('Helvetica-Oblique').text(settings.tagline || 'Manage Your Mess, The Smart Way!', 40, 54);
+      doc.fillColor(secondaryColor).fontSize(20).font('Helvetica-Bold').text(settings.businessName || 'Baramati Messwala', 40, 30);
+      doc.fillColor(primaryColor).fontSize(10).font('Helvetica-Oblique').text(settings.tagline || 'MessMate • Fresh, Hygienic & Homestyle Meals', 40, 54);
       doc.fillColor(mutedColor).fontSize(9).font('Helvetica')
         .text(settings.address || 'College Corner, Vidyanagari, Baramati', 40, 68)
         .text(`Phone: ${settings.phone || '+91 9822334455'} | Email: ${settings.email || 'contact@baramatimesswala.com'}`, 40, 80);
@@ -140,7 +140,7 @@ export const generateInvoicePDF = (invoice, customer, items = [], settings = {})
       // Footer
       doc.fontSize(8).fillColor(mutedColor).font('Helvetica')
         .text('Thank you for being part of Baramati Messwala family! Fresh, hygienic & healthy meals every day.', 40, 750, { align: 'center', width: 515 })
-        .text('MessMate – Smart Mess & Tiffin Management System | Developed by Devidas Pund', 40, 762, { align: 'center', width: 515 });
+        .text('MessMate – Smart Mess & Tiffin Management System | Baramati Messwala', 40, 762, { align: 'center', width: 515 });
 
       doc.end();
     } catch (err) {
@@ -163,8 +163,8 @@ export const generatePaymentReceiptPDF = (payment, customer, invoice = null, set
       const cream = '#FAF6ED';
 
       doc.rect(0, 0, doc.page.width, 14).fill(primary);
-      doc.fillColor(dark).fontSize(20).font('Helvetica-Bold').text(settings.businessName || 'BARAMATI MESSWALA', 40, 32);
-      doc.fillColor(primary).fontSize(10).font('Helvetica-Bold').text('OFFICIAL PAYMENT RECEIPT', 40, 56);
+      doc.fillColor(dark).fontSize(20).font('Helvetica-Bold').text(settings.businessName || 'Baramati Messwala', 40, 32);
+      doc.fillColor(primary).fontSize(10).font('Helvetica-Bold').text('MESSMATE • OFFICIAL PAYMENT RECEIPT', 40, 56);
       doc.fillColor(muted).fontSize(9).font('Helvetica')
         .text(settings.address || 'College Corner, Vidyanagari, Baramati', 40, 72)
         .text(`Phone: ${settings.phone || '+91 9822334455'}`, 40, 84);
@@ -212,7 +212,7 @@ export const generatePaymentReceiptPDF = (payment, customer, invoice = null, set
         .text(payment.verifiedById ? 'Authorized Owner/Admin' : 'System Admin', 435, y + 52, { width: 108, align: 'right' });
 
       doc.fontSize(8).fillColor(muted).font('Helvetica')
-        .text('This is a computer-generated verified receipt from Baramati MessWala (MessMate).', 40, 748, { align: 'center', width: 515 });
+        .text('This is a computer-generated verified receipt from Baramati Messwala (MessMate).', 40, 748, { align: 'center', width: 515 });
 
       doc.end();
     } catch (err) {

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "बारामतीचा डबेवाला — MessMate",
+  "name": "MessMate — Baramati Messwala",
   "short_name": "MessMate",
-  "description": "Baramati Messwala — Smart Mess & Tiffin Portal for customers, staff, and admins.",
+  "description": "MessMate by Baramati Messwala — Smart Mess & Tiffin Portal for customers, staff, and admins.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

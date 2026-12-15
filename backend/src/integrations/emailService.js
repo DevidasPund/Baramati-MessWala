@@ -90,22 +90,22 @@ export class EmailService {
    * Bilingual (Marathi + English) Password Reset Email
    */
   async sendPasswordResetEmail({ to, customerName = 'ग्राहक', resetUrl, expiresInMinutes = 15 }) {
-    const subject = '🔐 पासवर्ड रीसेट लिंक (Password Reset Link) - बारामतीचा डबेवाला';
+    const subject = '🔐 पासवर्ड रीसेट लिंक (Password Reset Link) - Baramati Messwala (MessMate)';
 
-    const text = `बारामतीचा डबेवाला (Baramati Messwala) - पासवर्ड रीसेट विनंती
+    const text = `बारामती मेसवाला (Baramati Messwala) • MessMate - पासवर्ड रीसेट विनंती
 
 नमस्कार ${customerName},
 
-आपल्या बारामतीचा डबेवाला खात्याचा पासवर्ड / पिन रीसेट करण्यासाठी खालील लिंकवर क्लिक करा:
+आपल्या बारामती मेसवाला (MessMate) खात्याचा पासवर्ड / पिन रीसेट करण्यासाठी खालील लिंकवर क्लिक करा:
 ${resetUrl}
 
-(To reset your password/PIN for Baramati Messwala, click the link above or paste it in your browser.)
+(To reset your password/PIN for Baramati Messwala (MessMate), click the link above or paste it in your browser.)
 
 ⏰ वेळ मर्यादा: ही लिंक ${expiresInMinutes} मिनिटांसाठी वैध आहे.
 सुरक्षेसाठी ही लिंक फक्त एकदाच वापरता येईल (Single-use only).
 जर आपण ही विनंती केली नसेल, तर कृपया या ईमेलकडे दुर्लक्ष करा. आपले खाते सुरक्षित आहे.
 
-- बारामतीचा डबेवाला व्यवस्थापन
+- बारामती मेसवाला (Baramati Messwala) व्यवस्थापन
 हेल्पलाइन: +91 9209184035`;
 
     const html = `<!DOCTYPE html>
@@ -122,15 +122,15 @@ ${resetUrl}
         <table width="100%" max-width="540" style="max-width: 540px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px rgba(43, 18, 8, 0.08); border: 1px solid #e8ded8;">
           <!-- Brand Header -->
           <tr>
-            <td style="background: radial-gradient(circle at 50% 30%, #4A200E 0%, #2B1208 70%); padding: 32px 24px; text-align: center;">
-              <div style="display: inline-block; width: 56px; height: 56px; line-height: 56px; border-radius: 50%; background-color: #FFC533; border: 3px solid #D70D2E; font-size: 24px; font-weight: bold; color: #2B1208; margin-bottom: 12px;">
-                ड
+            <td style="background: linear-gradient(135deg, #205D48 0%, #123F30 100%); padding: 32px 24px; text-align: center;">
+              <div style="display: inline-block; width: 56px; height: 56px; line-height: 56px; border-radius: 50%; background-color: #FAF6ED; border: 3px solid #FFC94A; font-size: 20px; font-weight: 900; color: #123F30; margin-bottom: 12px;">
+                BM
               </div>
               <h1 style="color: #ffffff; margin: 0 0 6px 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px;">
-                बारामतीचा डबेवाला
+                बारामती मेसवाला • MessMate
               </h1>
-              <p style="color: #FFC533; margin: 0; font-size: 13px; font-weight: 600;">
-                "मोजकेच पण, चांगले जेवण..." • शाखा नं. ११
+              <p style="color: #FFC94A; margin: 0; font-size: 13px; font-weight: 600;">
+                Baramati Messwala • स्वच्छ, ताजे आणि घरगुती जेवण
               </p>
             </td>
           </tr>
@@ -138,7 +138,7 @@ ${resetUrl}
           <!-- Main Body -->
           <tr>
             <td style="padding: 32px 28px; color: #2D312E; line-height: 1.6;">
-              <h2 style="font-size: 19px; font-weight: 800; color: #2B1208; margin: 0 0 16px 0;">
+              <h2 style="font-size: 19px; font-weight: 800; color: #123F30; margin: 0 0 16px 0;">
                 पासवर्ड रीसेट विनंती (Password Reset Request)
               </h2>
 
@@ -147,14 +147,14 @@ ${resetUrl}
               </p>
 
               <p style="font-size: 14px; margin: 0 0 24px 0; color: #4B5563;">
-                आपल्या बारामतीचा डबेवाला खात्याचा पासवर्ड किंवा पिन रीसेट करण्यासाठी खालील बटणावर क्लिक करा:
+                आपल्या बारामती मेसवाला (MessMate) खात्याचा पासवर्ड किंवा पिन रीसेट करण्यासाठी खालील बटणावर क्लिक करा:
               </p>
 
               <!-- Action Button -->
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
                 <tr>
                   <td align="center">
-                    <a href="${resetUrl}" target="_blank" style="display: inline-block; background-color: #D70D2E; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 12px; font-size: 15px; font-weight: 800; box-shadow: 0 4px 14px rgba(215, 13, 46, 0.35);">
+                    <a href="${resetUrl}" target="_blank" style="display: inline-block; background-color: #205D48; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 12px; font-size: 15px; font-weight: 800; box-shadow: 0 4px 14px rgba(32, 93, 72, 0.3);">
                       नवीन पासवर्ड सेट करा (Reset Password) →
                     </a>
                   </td>
@@ -177,8 +177,8 @@ ${resetUrl}
 
           <!-- Footer -->
           <tr>
-            <td style="background-color: #FAF6F3; padding: 20px 28px; border-top: 1px solid #E5E7EB; text-align: center; font-size: 12px; color: #6B7280;">
-              <div>बारामतीचा डबेवाला (Baramati Messwala) • बारामती, महाराष्ट्र</div>
+            <td style="background-color: #FAF6ED; padding: 20px 28px; border-top: 1px solid #E5E7EB; text-align: center; font-size: 12px; color: #556159;">
+              <div>बारामती मेसवाला (Baramati Messwala) • MessMate • बारामती, महाराष्ट्र</div>
               <div style="margin-top: 4px;">हेल्पलाइन: +91 9209184035</div>
             </td>
           </tr>

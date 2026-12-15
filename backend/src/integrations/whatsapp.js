@@ -52,7 +52,7 @@ this.isEnabled =
         return `📢 *Important Notice* - ${messName}\n\n${data.announcementTitle}\n\n${data.message}\n\n- Baramati Messwala Management`;
 
       case 'PASSWORD_RESET':
-        return `🔐 *पासवर्ड रीसेट लिंक (Password Reset)* - ${messName}\n\nनमस्कार ${data.customerName},\nआपल्या खात्याचा पासवर्ड/पिन रीसेट करण्यासाठी खालील लिंकवर क्लिक करा:\n\n🔗 ${data.resetUrl}\n\n⏰ ही लिंक ${data.expiresInMinutes || 15} मिनिटांसाठी वैध आहे. जर ही विनंती आपण केली नसेल तर या मेसेजकडे दुर्लक्ष करा.`;
+        return `🔐 *पासवर्ड रीसेट लिंक (Password Reset)* - ${messName} (MessMate)\n\nनमस्कार ${data.customerName},\nआपल्या खात्याचा पासवर्ड/पिन रीसेट करण्यासाठी खालील लिंकवर क्लिक करा:\n\n🔗 ${data.resetUrl}\n\n⏰ ही लिंक ${data.expiresInMinutes || 15} मिनिटांसाठी वैध आहे. जर ही विनंती आपण केली नसेल तर या मेसेजकडे दुर्लक्ष करा.`;
 
       case 'MENU_UPDATE':
         return `🍽️ *Today's Special Menu* - ${messName}\n\n${data.mealType}: *${data.title}*\nDishes: ${Array.isArray(data.items) ? data.items.join(', ') : data.items}\n\nEnjoy hot & fresh meals at Baramati Messwala!`;

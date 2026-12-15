@@ -13,7 +13,7 @@ import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 
 const WHATSAPP_URL =
-  'https://wa.me/919209184035?text=नमस्कार%20बारामतीचा%20डबेवाला%2C%20मला%20डब्यासाठी%20नोंदणी%20करायची%20आहे.';
+  'https://wa.me/919209184035?text=नमस्कार%20बारामती%20मेसवाला%2C%20मला%20डब्यासाठी%20नोंदणी%20करायची%20आहे.';
 
 const INSTAGRAM_URL =
   'https://www.instagram.com/baramaticha_dabewala_mh16';
@@ -196,7 +196,7 @@ export const HomePage = () => {
                     <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
                       <img
                         src="/images/baramati-logo.png"
-                        alt="बारामतीचा डबेवाला अधिकृत लोगो"
+                        alt={isMarathi ? 'बारामती मेसवाला अधिकृत लोगो' : 'Baramati Messwala Official Logo'}
                         className="w-12 h-12 object-contain"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
@@ -207,28 +207,28 @@ export const HomePage = () => {
                       />
                       <div
                         style={{ display: 'none' }}
-                        className="w-12 h-12 rounded-xl bg-[#d6112b] border border-[#ffc933]/50 flex-col items-center justify-center text-white shadow-md shadow-red-950/30"
+                        className="w-12 h-12 rounded-xl bg-[#205D48] border border-[#FFC94A]/50 flex-col items-center justify-center text-white shadow-md"
                       >
-                        <span className="text-[9px] font-black tracking-tight text-[#ffc933] leading-none">शाखा १९</span>
+                        <span className="text-[9px] font-black tracking-tight text-[#FFC94A] leading-none">BM</span>
                         <Utensils className="w-4 h-4 text-white mt-0.5" />
                       </div>
                     </div>
                     <div className="text-left">
                       <p className="font-black text-amber-100 text-sm sm:text-base leading-tight font-marathi">
-                        बारामतीचा डबेवाला
+                        {isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala'}
                       </p>
-                      <p className="text-[#ffc933] text-xs font-bold tracking-wider font-marathi">
-                        शाखा नं. १९ • बारामती
+                      <p className="text-[#FFC94A] text-xs font-bold tracking-wider font-sans">
+                        MessMate
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Marathi Brand Name & Main Headline */}
+                {/* Brand Name & Main Headline */}
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight text-white font-marathi">
-                  {isMarathi ? 'बारामतीचा' : 'Baramaticha'}
-                  <span className="block text-[#ffc933] drop-shadow-sm">
-                    {isMarathi ? 'डबेवाला' : 'Dabewala'}
+                  {isMarathi ? 'बारामती' : 'Baramati'}
+                  <span className="block text-[#FFC94A] drop-shadow-sm">
+                    {isMarathi ? 'मेसवाला' : 'Messwala'}
                   </span>
                 </h1>
 
@@ -313,7 +313,7 @@ export const HomePage = () => {
                   <div className="relative overflow-hidden rounded-2xl shadow-inner group">
                     <img
                       src="/images/dabewala-poster.jpg"
-                      alt="बारामतीचा डबेवाला टिफिन व मेस सेवा"
+                      alt={isMarathi ? 'बारामती मेसवाला टिफिन व मेस सेवा' : 'Baramati Messwala Tiffin & Mess Service'}
                       className="w-full h-56 sm:h-80 lg:h-96 object-cover object-top rounded-2xl group-hover:scale-102 transition-transform duration-500"
                     />
 
@@ -321,8 +321,8 @@ export const HomePage = () => {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
 
                     {/* Badge on food visual */}
-                    <div className="absolute top-3 left-3 bg-[#d6112b] text-white text-xs font-black px-3 py-1.5 rounded-lg shadow-md border border-[#ffc933]/50 font-marathi">
-                      शाखा नं. १९ • बारामती
+                    <div className="absolute top-3 left-3 bg-[#205D48] text-white text-xs font-black px-3 py-1.5 rounded-lg shadow-md border border-[#FFC94A]/50 font-sans">
+                      MessMate • {isMarathi ? 'बारामती' : 'Baramati'}
                     </div>
 
                     <div className="absolute bottom-3 left-3 right-3 p-3 bg-black/60 backdrop-blur-md rounded-xl border border-white/10 text-white">
@@ -387,7 +387,7 @@ export const HomePage = () => {
                 {isMarathi ? 'आजचे ताजे व रुचकर भोजन' : "Today's Fresh Meals"}
               </h2>
               <p className="text-sm text-stone-600 dark:text-stone-300 mt-1 font-marathi">
-                📅 {todayFormatted} • {isMarathi ? 'शाखा नं. १९, बारामती' : 'Branch No. 19, Baramati'}
+                📅 {todayFormatted} • {isMarathi ? 'बारामती मेसवाला, बारामती' : 'Baramati Messwala, Baramati'}
               </p>
             </div>
 
@@ -772,11 +772,11 @@ export const HomePage = () => {
           <div className="grid md:grid-cols-2 gap-8 items-center">
             
             <div>
-              <span className="px-3 py-1 bg-[#ffc933] text-[#2B1208] text-xs font-black rounded-md font-marathi uppercase">
-                शाखा नं. १९ • बारामती
+              <span className="px-3 py-1 bg-[#FFC94A] text-[#123F30] text-xs font-black rounded-md font-sans uppercase">
+                MessMate • {isMarathi ? 'बारामती' : 'Baramati'}
               </span>
               <h2 className="text-2xl sm:text-4xl font-black mt-3 font-marathi">
-                {settings?.businessName || 'बारामतीचा डबेवाला'}
+                {settings?.businessName || (isMarathi ? 'बारामती मेसवाला' : 'Baramati Messwala')}
               </h2>
               <p className="text-amber-200 font-bold text-sm mt-1 font-marathi">
                 "{settings?.tagline || 'मोजकेच पण, चांगलं जेवण...'}"
@@ -786,7 +786,7 @@ export const HomePage = () => {
                 <div className="flex items-start gap-3">
                   <MapPin className="w-5 h-5 text-[#ffc933] shrink-0 mt-0.5" />
                   <span className="text-stone-200 leading-relaxed">
-                    {settings?.address || 'शाखा नं. १९, श्रीराम चौक, पाईपलाईन रोड, अहिल्यानगर / बारामती, महाराष्ट्र'}
+                    {settings?.address || 'श्रीराम चौक, पाईपलाईन रोड, अहिल्यानगर / बारामती, महाराष्ट्र'}
                   </span>
                 </div>
 
