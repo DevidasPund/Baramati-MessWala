@@ -21,6 +21,6 @@ router.post('/batch-prepare', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']),
 router.put('/:id/correction', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), correctDabbaRecord);
 
 // Customer endpoint
-router.get('/my-history', authenticate, getMyDabbaHistory);
+router.get('/my-history', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getMyDabbaHistory);
 
 export default router;

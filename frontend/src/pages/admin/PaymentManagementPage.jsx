@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile, fetchProtectedScreenshotUrl } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { buildWhatsAppUrl } from '../../utils/phone';
 import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
@@ -52,7 +53,9 @@ const calcDaysOverdueIST = (dueDateStr) => {
 };
 
 export const PaymentManagementPage = () => {
+  const { user } = useAuth();
   const { isMarathi } = useLanguage();
+  const canManagePayments = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
 
   const [stats, setStats] = useState({
     totalCollected: 0,
@@ -66,6 +69,7 @@ export const PaymentManagementPage = () => {
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [accessDeniedMessage, setAccessDeniedMessage] = useState('');
   const [exporting, setExporting] = useState(false);
 
   // Navigation Tabs & Filters
@@ -101,6 +105,7 @@ export const PaymentManagementPage = () => {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setAccessDeniedMessage('');
     try {
       const [statsRes, payRes, invRes, custRes] = await Promise.all([
         api.get('/payments/stats'),
@@ -112,8 +117,17 @@ export const PaymentManagementPage = () => {
       setPayments(payRes?.data?.payments || []);
       setInvoices(invRes?.data?.invoices || []);
       setCustomers(custRes?.data?.customers || []);
-    } catch {
-      toast.error(isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
+    } catch (err) {
+      if (err?.status === 403 || err?.response?.status === 403) {
+        const msg =
+          err?.message ||
+          (isMarathi
+            ? 'प्रवेश नाकारला: पेमेंट व्यवस्थापनासाठी फक्त मालक/ॲडमिन अधिकार आवश्यक आहेत.'
+            : 'Access denied: Owner or Admin permissions are required to manage payments.');
+        setAccessDeniedMessage(msg);
+      } else {
+        toast.error(isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
+      }
     } finally {
       setLoading(false);
     }
@@ -292,14 +306,16 @@ export const PaymentManagementPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setRecordModal({ open: true, prefill: null })}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isMarathi ? 'पेमेंट नोंदवा' : 'Record Payment'}</span>
-          </button>
+          {canManagePayments && (
+            <button
+              type="button"
+              onClick={() => setRecordModal({ open: true, prefill: null })}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isMarathi ? 'पेमेंट नोंदवा' : 'Record Payment'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -321,6 +337,16 @@ export const PaymentManagementPage = () => {
           </button>
         </div>
       </div>
+
+      {accessDeniedMessage && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-[#B8322C] flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{accessDeniedMessage}</span>
+        </div>
+      )}
 
       {/* 5 Financial KPI Cards (Compact 2-col on mobile, 5-col on desktop) */}
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5 lg:gap-3 min-w-0 max-w-full">

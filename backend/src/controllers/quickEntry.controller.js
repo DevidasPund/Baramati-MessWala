@@ -1,6 +1,10 @@
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
-import { logAudit } from '../middleware/auditLogger.js';
+import {
+  logAudit,
+  recordTransactionalAudit,
+  buildPaymentAuditDetails,
+} from '../middleware/auditLogger.js';
 import { getTodayIST } from '../utils/timezone.js';
 import { calculateCustomerBalance } from '../services/billingCalculator.js';
 import { processAttendanceRecord } from './attendance.controller.js';
@@ -622,6 +626,29 @@ export const quickRecordPayment = async (req, res, next) => {
               }
             }
 
+            await recordTransactionalAudit(tx, {
+              userId: req.user.id,
+              action: 'QUICK_ENTRY_PAYMENT',
+              entity: 'Payment',
+              entityId: payment.id,
+              details: buildPaymentAuditDetails({
+                actorUserId: req.user.id,
+                actorRole: req.user.role,
+                actionType: isAdmin ? 'QUICK_ENTRY_PAYMENT_VERIFIED' : 'QUICK_ENTRY_PAYMENT_SUBMITTED',
+                payment,
+                previousStatus: null,
+                newStatus: paymentStatus,
+                reason: cleanRemarks || null,
+                extra: {
+                  customerCode: customer.customerCode,
+                  paymentMode: modeLabel,
+                  appliedToInvoices,
+                  creditedAdvance,
+                },
+              }),
+              req,
+            });
+
             return { payment, appliedToInvoices, creditedAdvance };
           },
           { maxWait: 15000, timeout: 35000 }
@@ -652,26 +679,6 @@ export const quickRecordPayment = async (req, res, next) => {
         throw txErr;
       }
     }
-
-    await logAudit(
-      req.user.id,
-      'QUICK_ENTRY_PAYMENT',
-      'Payment',
-      txOutcome.payment.id,
-      {
-        customerId: customer.id,
-        customerCode: customer.customerCode,
-        amount: numericAmount,
-        dbMethod,
-        paymentMode: modeLabel,
-        status: paymentStatus,
-        appliedToInvoices: txOutcome.appliedToInvoices,
-        creditedAdvance: txOutcome.creditedAdvance,
-        recordedByRole: req.user.role,
-        recordedById: req.user.id,
-      },
-      req
-    );
 
     publishPaymentEvent('PAYMENT_RECORDED', {
       paymentId: txOutcome.payment.id,

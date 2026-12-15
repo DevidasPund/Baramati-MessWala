@@ -137,6 +137,18 @@ api.interceptors.response.use(
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('messmate:password-change-required'));
       }
+    } else if (status === 403) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('messmate:access-denied', {
+            detail: {
+              message:
+                error.response?.data?.message ||
+                'प्रवेश नाकारला: ही कृती करण्यासाठी आपल्याकडे अधिकार नाहीत. (Access denied: insufficient permissions.)',
+            },
+          })
+        );
+      }
     }
 
     const message = error.response?.data?.message || error.message || 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';
@@ -160,6 +172,9 @@ export const downloadProtectedFile = async (apiPath, fallbackFilename = 'downloa
   });
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new Error('प्रवेश नाकारला: ही फाइल डाउनलोड करण्याचे अधिकार नाहीत. (Access denied.)');
+    }
     throw new Error('फाइल डाउनलोड करण्यात अडचण आली.');
   }
 

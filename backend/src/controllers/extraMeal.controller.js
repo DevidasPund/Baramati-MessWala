@@ -28,6 +28,10 @@ export const bookExtraMeal = async (req, res, next) => {
   try {
     const { customerId, mealType, date, count = 1, mealCategory = 'EXTRA_MEAL', requestReason } = req.body;
 
+    if (req.user.role === 'CUSTOMER' && customerId && String(customerId) !== String(req.user.customer?.id || '')) {
+      return errorResponse(res, 'Access denied. You can only book extra meals for your own account.', 403);
+    }
+
     const targetCustomerId = req.user.role === 'CUSTOMER' ? req.user.customer?.id : customerId;
     if (!targetCustomerId) {
       return errorResponse(res, 'Customer ID is required', 400);
@@ -109,6 +113,10 @@ export const bookExtraMeal = async (req, res, next) => {
 export const createMealRequest = async (req, res, next) => {
   try {
     const { requestType, startDate, endDate, mealType, reason } = req.body;
+    if (req.user.role === 'CUSTOMER' && req.body.customerId && String(req.body.customerId) !== String(req.user.customer?.id || '')) {
+      return errorResponse(res, 'Access denied. You can only submit requests for your own account.', 403);
+    }
+
     const customerId = req.user.role === 'CUSTOMER' ? req.user.customer?.id : req.body.customerId;
 
     if (!customerId || !requestType || !startDate) {

@@ -745,3 +745,55 @@ export const adminResetCustomerPin = async (req, res, next) => {
     next(error);
   }
 };
+
+// Admin/Owner Read-Only Audit Logs (no edit/delete routes exist anywhere)
+export const getAuditLogs = async (req, res, next) => {
+  try {
+    const { entity, entityId, action, page = 1, limit = 50 } = req.query;
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const where = {};
+    if (entity) where.entity = String(entity);
+    if (entityId) where.entityId = String(entityId);
+    if (action) where.action = String(action);
+
+    const [total, logs] = await Promise.all([
+      prisma.auditLog.count({ where }),
+      prisma.auditLog.findMany({
+        where,
+        skip,
+        take: parsedLimit,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          userId: true,
+          action: true,
+          entity: true,
+          entityId: true,
+          details: true,
+          createdAt: true,
+          user: {
+            select: {
+              id: true,
+              role: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    return successResponse(res, 'Audit logs fetched', {
+      logs,
+      pagination: {
+        total,
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.max(1, Math.ceil(total / parsedLimit)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

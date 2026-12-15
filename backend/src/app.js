@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import prisma from './config/db.js';
 import { firestoreDb, isFirebaseInitialized } from './config/firebase.js';
 import { getSecureStorageUrl } from './controllers/storage.controller.js';
-import { authenticate } from './middleware/auth.js';
+import { authenticate, authorize } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 // Route imports
@@ -227,7 +227,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 // Secure signed URL generator for private Supabase Storage files
-app.get('/api/storage/secure-url', authenticate, getSecureStorageUrl);
+app.get('/api/storage/secure-url', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getSecureStorageUrl);
 
 // Domain Routes
 app.use('/api/auth', authRoutes);

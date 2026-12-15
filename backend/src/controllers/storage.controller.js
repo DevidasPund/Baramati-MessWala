@@ -38,6 +38,9 @@ export const getSecureStorageUrl = async (req, res, next) => {
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(userRole);
 
     if (!isAdmin) {
+      if (userRole !== 'CUSTOMER') {
+        return errorResponse(res, 'Forbidden. Only Customer and Admin roles may access protected storage files.', 403);
+      }
       const customerId = req.user?.customer?.id;
       if (!customerId || !normalizedPath.startsWith(`${customerId}/`)) {
         return errorResponse(res, 'Access denied. You can only access your own storage files.', 403);

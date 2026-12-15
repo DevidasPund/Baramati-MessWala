@@ -16,9 +16,9 @@ router.get('/reminders', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), getO
 router.post('/reminders/generate', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), generateOwnerRemindersNow);
 router.put('/reminders/:id/handled', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), toggleOwnerReminderHandled);
 
-router.get('/', authenticate, getNotifications);
-router.get('/my', authenticate, getNotifications);
-router.put('/:id/read', authenticate, markAsRead);
+router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getNotifications);
+router.get('/my', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getNotifications);
+router.put('/:id/read', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), markAsRead);
 router.post('/broadcast', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), sendAnnouncement);
 router.post('/announcements', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), sendAnnouncement);
 

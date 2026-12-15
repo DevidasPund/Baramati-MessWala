@@ -119,6 +119,16 @@ const SingleToastManager = () => {
 function App() {
   useEffect(() => {
     initNativeMobileBridge();
+
+    const handleAccessDenied = (event) => {
+      const msg =
+        event?.detail?.message ||
+        'प्रवेश नाकारला: ही कृती करण्यासाठी आपल्याकडे अधिकार नाहीत. (Access denied.)';
+      toast.error(msg, { id: 'rbac-access-denied' });
+    };
+
+    window.addEventListener('messmate:access-denied', handleAccessDenied);
+    return () => window.removeEventListener('messmate:access-denied', handleAccessDenied);
   }, []);
 
   return (

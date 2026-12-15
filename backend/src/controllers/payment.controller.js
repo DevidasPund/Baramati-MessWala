@@ -3,7 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
-import { logAudit } from '../middleware/auditLogger.js';
+import {
+  logAudit,
+  recordTransactionalAudit,
+  buildPaymentAuditDetails,
+} from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { getStartOfDayIST, getEndOfDayIST, getTodayIST } from '../utils/timezone.js';
 import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
@@ -102,6 +106,16 @@ export const getUpiPaymentIntent = async (req, res, next) => {
   try {
     const { invoiceId, customerId } = req.query;
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role);
+    if (!isAdmin && req.user?.role !== 'CUSTOMER') {
+      return errorResponse(res, 'Forbidden. Only Customer and Admin roles are permitted.', 403);
+    }
+    if (
+      req.user?.role === 'CUSTOMER' &&
+      customerId &&
+      String(customerId) !== String(req.user.customer?.id || '')
+    ) {
+      return errorResponse(res, 'Access denied. You can only access your own UPI payment intent.', 403);
+    }
     const targetCustomerId = req.user?.role === 'CUSTOMER' ? req.user.customer?.id : customerId;
 
     if (!targetCustomerId) {
@@ -208,6 +222,19 @@ export const getUpiPaymentIntent = async (req, res, next) => {
 export const createPayment = async (req, res, next) => {
   try {
     const { invoiceId, customerId, amount, paymentMethod = 'UPI', transactionRef, notes } = req.body;
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role);
+
+    if (!isAdmin && req.user?.role !== 'CUSTOMER') {
+      return errorResponse(res, 'Forbidden. Role lacks permission to submit payments here.', 403);
+    }
+
+    if (
+      req.user?.role === 'CUSTOMER' &&
+      customerId &&
+      String(customerId) !== String(req.user.customer?.id || '')
+    ) {
+      return errorResponse(res, 'Access denied. You can only submit payments for your own account.', 403);
+    }
 
     const targetCustomerId = req.user.role === 'CUSTOMER' ? req.user.customer?.id : customerId;
     if (!targetCustomerId) {
@@ -299,7 +326,6 @@ export const createPayment = async (req, res, next) => {
         isPrivate: true,
       });
     }
-    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const initialStatus = isAdmin ? 'VERIFIED' : 'PENDING';
 
     let result;
@@ -335,6 +361,23 @@ export const createPayment = async (req, res, next) => {
             });
           }
 
+          await recordTransactionalAudit(tx, {
+            userId: req.user.id,
+            action: isAdmin ? 'PAYMENT_CREATED_VERIFIED' : 'CREATE_PAYMENT',
+            entity: 'Payment',
+            entityId: payment.id,
+            details: buildPaymentAuditDetails({
+              actorUserId: req.user.id,
+              actorRole: req.user.role,
+              actionType: isAdmin ? 'PAYMENT_CREATED_VERIFIED' : 'PAYMENT_SUBMITTED',
+              payment,
+              previousStatus: null,
+              newStatus: initialStatus,
+              reason: notes || null,
+            }),
+            req,
+          });
+
           return payment;
         }, { maxWait: 15000, timeout: 35000 });
         break;
@@ -345,8 +388,6 @@ export const createPayment = async (req, res, next) => {
         throw txErr;
       }
     }
-
-    await logAudit(req.user.id, 'CREATE_PAYMENT', 'Payment', result.id, req.body, req);
 
     if (initialStatus === 'VERIFIED') {
       whatsappService.sendNotification({
@@ -407,10 +448,11 @@ export const verifyPayment = async (req, res, next) => {
       );
     }
 
+    const previousStatus = payment.status;
     const result = await prisma.$transaction(async (tx) => {
       const mergedNotes = notes ? `${payment.notes ? `${payment.notes} | ` : ''}${String(notes).trim()}` : payment.notes;
       const claim = await tx.payment.updateMany({
-        where: { id, status: { not: 'VERIFIED' } },
+        where: { id, status: 'PENDING' },
         data: {
           status,
           verifiedById: req.user.id,
@@ -436,10 +478,25 @@ export const verifyPayment = async (req, res, next) => {
         });
       }
 
+      await recordTransactionalAudit(tx, {
+        userId: req.user.id,
+        action: `PAYMENT_${status}`,
+        entity: 'Payment',
+        entityId: id,
+        details: buildPaymentAuditDetails({
+          actorUserId: req.user.id,
+          actorRole: req.user.role,
+          actionType: status === 'VERIFIED' ? 'PAYMENT_APPROVED' : 'PAYMENT_REJECTED',
+          payment: updatedPayment,
+          previousStatus,
+          newStatus: status,
+          reason: notes || null,
+        }),
+        req,
+      });
+
       return updatedPayment;
     }, { maxWait: 15000, timeout: 35000 });
-
-    await logAudit(req.user.id, `PAYMENT_${status}`, 'Payment', id, { status, notes }, req);
 
     if (status === 'VERIFIED') {
       whatsappService.sendNotification({
@@ -484,8 +541,16 @@ export const getPayments = async (req, res, next) => {
     const skip = (parsedPage - 1) * parsedLimit;
     const take = parsedLimit;
 
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role);
+    if (!isAdmin && req.user?.role !== 'CUSTOMER') {
+      return errorResponse(res, 'Forbidden. Only Customer and Admin roles may view payments.', 403);
+    }
+
     const where = {};
     if (req.user.role === 'CUSTOMER') {
+      if (customerId && String(customerId) !== String(req.user.customer?.id || '')) {
+        return errorResponse(res, 'Access denied. You can only view your own payments.', 403);
+      }
       where.customerId = req.user.customer?.id;
     } else if (customerId) {
       where.customerId = customerId;
@@ -741,6 +806,23 @@ export const recordManualOwnerPayment = async (req, res, next) => {
             amount: numericAmount,
           });
 
+          await recordTransactionalAudit(tx, {
+            userId: req.user.id,
+            action: 'OWNER_RECORD_PAYMENT',
+            entity: 'Payment',
+            entityId: payment.id,
+            details: buildPaymentAuditDetails({
+              actorUserId: req.user.id,
+              actorRole: req.user.role,
+              actionType: 'PAYMENT_RECORDED_VERIFIED',
+              payment,
+              previousStatus: null,
+              newStatus: 'VERIFIED',
+              reason: remarks || null,
+            }),
+            req,
+          });
+
           return payment;
         }, { maxWait: 15000, timeout: 35000 });
         break;
@@ -751,13 +833,6 @@ export const recordManualOwnerPayment = async (req, res, next) => {
         throw txErr;
       }
     }
-
-    await logAudit(req.user.id, 'OWNER_RECORD_PAYMENT', 'Payment', result.id, {
-      customerId,
-      amount: numericAmount,
-      paymentMethod: normalizedMethod,
-      invoiceId,
-    }, req);
 
     return successResponse(res, 'पेमेंट यशस्वीरीत्या नोंदवले व प्रमाणित केले गेले.', { payment: result }, 201);
   } catch (error) {
@@ -795,9 +870,10 @@ export const toggleInvoiceStatus = async (req, res, next) => {
     const result = await prisma.$transaction(async (tx) => {
       if (status === 'PAID') {
         const remainingDue = Number(invoice.balanceDue);
+        let createdSettlementPayment = null;
         if (remainingDue > 0) {
           const paymentNumber = await generateUniquePaymentNumber(tx);
-          await tx.payment.create({
+          createdSettlementPayment = await tx.payment.create({
             data: {
               paymentNumber,
               invoiceId: invoice.id,
@@ -810,9 +886,26 @@ export const toggleInvoiceStatus = async (req, res, next) => {
               notes: remarks ? `मालकाने PAID केले: ${remarks}` : 'मालकाद्वारे थेट PAID केले गेले',
             },
           });
+
+          await recordTransactionalAudit(tx, {
+            userId: req.user.id,
+            action: 'INVOICE_SETTLEMENT_PAYMENT',
+            entity: 'Payment',
+            entityId: createdSettlementPayment.id,
+            details: buildPaymentAuditDetails({
+              actorUserId: req.user.id,
+              actorRole: req.user.role,
+              actionType: 'PAYMENT_RECORDED_VERIFIED',
+              payment: createdSettlementPayment,
+              previousStatus: null,
+              newStatus: 'VERIFIED',
+              reason: remarks || null,
+            }),
+            req,
+          });
         }
 
-        return await tx.invoice.update({
+        const updatedInv = await tx.invoice.update({
           where: { id: invoiceId },
           data: {
             paidAmount: invoice.totalAmount,
@@ -821,9 +914,20 @@ export const toggleInvoiceStatus = async (req, res, next) => {
             notes: remarks ? `${invoice.notes ? `${invoice.notes} | ` : ''}${remarks}` : invoice.notes,
           },
         });
+
+        await recordTransactionalAudit(tx, {
+          userId: req.user.id,
+          action: 'INVOICE_MARKED_PAID',
+          entity: 'Invoice',
+          entityId: invoiceId,
+          details: { previousStatus: invoice.status, newStatus: 'PAID', reason: remarks || null },
+          req,
+        });
+
+        return updatedInv;
       }
 
-      return await tx.invoice.update({
+      const updatedUnpaidInv = await tx.invoice.update({
         where: { id: invoiceId },
         data: {
           paidAmount: 0.00,
@@ -832,9 +936,18 @@ export const toggleInvoiceStatus = async (req, res, next) => {
           notes: remarks ? `${invoice.notes ? `${invoice.notes} | ` : ''}UNPAID: ${remarks}` : invoice.notes,
         },
       });
-    }, { maxWait: 15000, timeout: 35000 });
 
-    await logAudit(req.user.id, `INVOICE_MARKED_${status}`, 'Invoice', invoiceId, { remarks }, req);
+      await recordTransactionalAudit(tx, {
+        userId: req.user.id,
+        action: `INVOICE_MARKED_${status}`,
+        entity: 'Invoice',
+        entityId: invoiceId,
+        details: { previousStatus: invoice.status, newStatus: 'PENDING', reason: remarks || null },
+        req,
+      });
+
+      return updatedUnpaidInv;
+    }, { maxWait: 15000, timeout: 35000 });
 
     return successResponse(res, `बिल यशस्वीरीत्या ${status} म्हणून चिन्हांकित केले गेले.`, { invoice: result });
   } catch (error) {
@@ -855,8 +968,10 @@ export const downloadPaymentReceiptPdf = async (req, res, next) => {
       return errorResponse(res, 'Payment record not found', 404);
     }
 
-    if (req.user.role === 'CUSTOMER' && payment.customerId !== req.user.customer?.id) {
-      return errorResponse(res, 'Access denied', 403);
+    if (!['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+      if (req.user.role !== 'CUSTOMER' || payment.customerId !== req.user.customer?.id) {
+        return errorResponse(res, 'Access denied', 403);
+      }
     }
 
     if (payment.status !== 'VERIFIED') {
@@ -972,6 +1087,38 @@ export const getPaymentScreenshot = async (req, res, next) => {
     }
 
     return res.sendFile(localFilePath);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin/Owner Read-Only Payment Audit History
+export const getPaymentAuditLogs = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const payment = await prisma.payment.findUnique({
+      where: { id },
+      select: { id: true, paymentNumber: true, status: true },
+    });
+    if (!payment) {
+      return errorResponse(res, 'Payment record not found.', 404);
+    }
+
+    const auditLogs = await prisma.auditLog.findMany({
+      where: { entity: 'Payment', entityId: id },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        userId: true,
+        action: true,
+        entity: true,
+        entityId: true,
+        details: true,
+        createdAt: true,
+      },
+    });
+
+    return successResponse(res, 'Payment audit logs fetched', { payment, auditLogs });
   } catch (error) {
     next(error);
   }

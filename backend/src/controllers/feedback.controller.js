@@ -6,6 +6,9 @@ import { logAudit } from '../middleware/auditLogger.js';
 export const submitFeedback = async (req, res, next) => {
   try {
     const { rating, foodQualityRating, hygieneRating, serviceRating, comments, mealDate, mealType } = req.body;
+    if (req.user.role === 'CUSTOMER' && req.body.customerId && String(req.body.customerId) !== String(req.user.customer?.id || '')) {
+      return errorResponse(res, 'Access denied. You can only submit feedback for your own account.', 403);
+    }
     const customerId = req.user.role === 'CUSTOMER' ? req.user.customer?.id : req.body.customerId;
 
     if (!customerId || !rating) {
@@ -77,6 +80,9 @@ export const getFeedback = async (req, res, next) => {
 export const submitComplaint = async (req, res, next) => {
   try {
     const { subject, description, category } = req.body;
+    if (req.user.role === 'CUSTOMER' && req.body.customerId && String(req.body.customerId) !== String(req.user.customer?.id || '')) {
+      return errorResponse(res, 'Access denied. You can only submit complaints for your own account.', 403);
+    }
     const customerId = req.user.role === 'CUSTOMER' ? req.user.customer?.id : req.body.customerId;
 
     if (!customerId || !subject || !description) {
