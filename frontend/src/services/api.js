@@ -1,6 +1,11 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { mapApiErrorMessage } from '../i18n/apiErrors';
+import {
+  executeDedupedGet,
+  invalidateCacheForMutation,
+  clearApiCache,
+} from './apiCache';
 
 // Normalize VITE_API_URL to ensure /api suffix is present and trailing slashes are handled
 const rawApiUrl = import.meta.env.VITE_API_URL;
@@ -188,6 +193,7 @@ api.interceptors.response.use(
     const isAuthAttempt = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
 
     if (status === 401 && !isAuthAttempt) {
+      clearApiCache();
       localStorage.removeItem('messmate_token');
       localStorage.removeItem('messmate_user');
       if (typeof window !== 'undefined') {
@@ -321,5 +327,46 @@ export const fetchProtectedScreenshotUrl = async (paymentId) => {
 };
 
 export const getApiBaseUrl = () => baseURL;
+export { clearApiCache };
+
+const rawGet = api.get.bind(api);
+const rawPost = api.post.bind(api);
+const rawPut = api.put.bind(api);
+const rawPatch = api.patch.bind(api);
+const rawDelete = api.delete.bind(api);
+
+api.get = (url, config = {}) => {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('messmate_token') : null;
+  return executeDedupedGet({
+    url,
+    config,
+    token,
+    fetcher: () => rawGet(url, config),
+  });
+};
+
+api.post = (url, data, config) =>
+  rawPost(url, data, config).then((res) => {
+    invalidateCacheForMutation(url);
+    return res;
+  });
+
+api.put = (url, data, config) =>
+  rawPut(url, data, config).then((res) => {
+    invalidateCacheForMutation(url);
+    return res;
+  });
+
+api.patch = (url, data, config) =>
+  rawPatch(url, data, config).then((res) => {
+    invalidateCacheForMutation(url);
+    return res;
+  });
+
+api.delete = (url, config) =>
+  rawDelete(url, config).then((res) => {
+    invalidateCacheForMutation(url);
+    return res;
+  });
 
 export default api;

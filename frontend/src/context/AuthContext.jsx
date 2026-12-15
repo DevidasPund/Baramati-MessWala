@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { signOut } from 'firebase/auth';
 import toast from 'react-hot-toast';
-import api from '../services/api';
+import api, { clearApiCache } from '../services/api';
 import { auth, isFirebaseClientConfigured } from '../config/firebase';
 import { releaseSyncLock } from '../utils/offlineQueue';
 
@@ -18,6 +18,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = useCallback(() => {
     toast.dismiss();
+    clearApiCache();
     skipNextProfileFetchRef.current = false;
     setToken(null);
     setUser(null);
@@ -68,6 +69,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = useCallback((authToken, userData) => {
     toast.dismiss();
+    clearApiCache();
     skipNextProfileFetchRef.current = true;
     setToken(authToken);
     setUser(userData);

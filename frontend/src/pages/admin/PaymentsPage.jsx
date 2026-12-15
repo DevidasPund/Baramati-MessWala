@@ -14,6 +14,7 @@ import confetti from 'canvas-confetti';
 import api, { fetchProtectedScreenshotUrl } from '../../services/api';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { useLanguage } from '../../context/LanguageContext';
+import { ErrorState, PaymentsSkeleton } from '../../components/common/StatePrimitives';
 
 export const PaymentsPage = () => {
   const { isMarathi } = useLanguage();
@@ -21,6 +22,7 @@ export const PaymentsPage = () => {
   const [customers, setCustomers] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Direct Payment Modal
@@ -52,17 +54,19 @@ export const PaymentsPage = () => {
     setPreviewScreenshot({ open: false, url: null, revoke: null });
   };
 
-  const fetchPayments = async () => {
+  const fetchPayments = async (forceRefresh = false) => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.get('/payments', {
         params: { status: statusFilter !== 'ALL' ? statusFilter : undefined },
+        ...(forceRefresh ? { forceRefresh: true } : {}),
       });
-      if (res?.data?.payments) {
-        setPayments(res.data.payments);
-      }
+      setPayments(res?.data?.payments || []);
     } catch (err) {
-      toast.error(isMarathi ? 'पेमेंट माहिती लोड करता आली नाही' : 'Failed to load payments');
+      const msg = err?.message || (isMarathi ? 'पेमेंट माहिती लोड करता आली नाही' : 'Failed to load payments');
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -86,7 +90,7 @@ export const PaymentsPage = () => {
       if (invRes?.data?.invoices) {
         setInvoices(invRes.data.invoices);
       }
-    });
+    }).catch(() => {});
   }, []);
 
   const handleVerify = async (id, status) => {
@@ -187,8 +191,12 @@ export const PaymentsPage = () => {
       {/* Table */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs text-slate-500 font-medium">
-            {isMarathi ? 'पेमेंट नोंदी लोड होत आहेत...' : 'Loading payment records...'}
+          <div className="p-4">
+            <PaymentsSkeleton />
+          </div>
+        ) : error ? (
+          <div className="p-4">
+            <ErrorState description={error} onRetry={() => fetchPayments(true)} retrying={loading} />
           </div>
         ) : payments.length > 0 ? (
           <div className="overflow-x-auto">

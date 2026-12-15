@@ -25,7 +25,7 @@ import api, { downloadProtectedFile, fetchProtectedScreenshotUrl } from '../../s
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { buildWhatsAppUrl } from '../../utils/phone';
-import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
+import { PaymentsSkeleton, ErrorState } from '../../components/common/StatePrimitives';
 import {
   formatCurrencyIN,
   formatDateIST,
@@ -57,18 +57,12 @@ export const PaymentManagementPage = () => {
   const { isMarathi } = useLanguage();
   const canManagePayments = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
 
-  const [stats, setStats] = useState({
-    totalCollected: 0,
-    todayCollected: 0,
-    totalMonthlyCollection: 0,
-    pendingPaymentAmount: 0,
-    pendingVerificationAmount: 0,
-    pendingVerificationsCount: 0,
-  });
+  const [stats, setStats] = useState(null);
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [accessDeniedMessage, setAccessDeniedMessage] = useState('');
   const [exporting, setExporting] = useState(false);
 
@@ -103,30 +97,56 @@ export const PaymentManagementPage = () => {
     setProofPreview({ open: false, url: null, loading: false, revoke: null });
   };
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setLoadError('');
     setAccessDeniedMessage('');
+    const reqConfig = forceRefresh ? { forceRefresh: true } : {};
     try {
-      const [statsRes, payRes, invRes, custRes] = await Promise.all([
-        api.get('/payments/stats'),
-        api.get('/payments', { params: { page: 1, limit: 150 } }),
-        api.get('/invoices', { params: { page: 1, limit: 150 } }),
-        api.get('/customers', { params: { page: 1, limit: 100 } }),
+      const [statsRes, payRes, invRes, custRes] = await Promise.allSettled([
+        api.get('/payments/stats', reqConfig),
+        api.get('/payments', { params: { page: 1, limit: 150 }, ...reqConfig }),
+        api.get('/invoices', { params: { page: 1, limit: 150 }, ...reqConfig }),
+        api.get('/customers', { params: { page: 1, limit: 100 }, ...reqConfig }),
       ]);
-      if (statsRes?.data) setStats(statsRes.data);
-      setPayments(payRes?.data?.payments || []);
-      setInvoices(invRes?.data?.invoices || []);
-      setCustomers(custRes?.data?.customers || []);
-    } catch (err) {
-      if (err?.status === 403 || err?.response?.status === 403) {
+
+      const firstError = [statsRes, payRes, invRes].find((r) => r.status === 'rejected')?.reason;
+      const isForbidden = [statsRes, payRes, invRes].some(
+        (r) => r.status === 'rejected' && (r.reason?.status === 403 || r.reason?.response?.status === 403)
+      );
+
+      if (isForbidden) {
         const msg =
-          err?.message ||
+          firstError?.message ||
           (isMarathi
             ? 'प्रवेश नाकारला: पेमेंट व्यवस्थापनासाठी फक्त मालक/ॲडमिन अधिकार आवश्यक आहेत.'
             : 'Access denied: Owner or Admin permissions are required to manage payments.');
         setAccessDeniedMessage(msg);
-      } else {
-        toast.error(isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
+        return;
+      }
+
+      if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
+        setStats(statsRes.value.data);
+      } else if (statsRes.status === 'rejected') {
+        const msg =
+          statsRes.reason?.message ||
+          (isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment statistics.');
+        setLoadError(msg);
+        toast.error(msg);
+      }
+
+      if (payRes.status === 'fulfilled') {
+        setPayments(payRes.value?.data?.payments || []);
+      } else if (statsRes.status === 'fulfilled') {
+        const msg = payRes.reason?.message || (isMarathi ? 'पेमेंट यादी लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
+        toast.error(msg);
+      }
+
+      if (invRes.status === 'fulfilled') {
+        setInvoices(invRes.value?.data?.invoices || []);
+      }
+      if (custRes.status === 'fulfilled') {
+        setCustomers(custRes.value?.data?.customers || []);
       }
     } finally {
       setLoading(false);
@@ -238,48 +258,54 @@ export const PaymentManagementPage = () => {
     window.open(waUrl, '_blank');
   };
 
-  const kpiCards = [
-    {
-      label: isMarathi ? 'एकूण जमा रक्कम' : 'Total Collected',
-      value: formatCurrencyIN(stats.totalCollected),
-      desc: isMarathi ? 'सर्व प्रमाणित व्यवहार' : 'All-time verified receipts',
-      icon: IndianRupee,
-      cardClass: 'bg-[#F0F6F2] border-[#CCE6D8] text-[#123F30]',
-      iconClass: 'bg-[#205D48] text-white',
-    },
-    {
-      label: isMarathi ? 'एकूण बाकी रक्कम' : 'Outstanding Balance',
-      value: formatCurrencyIN(stats.pendingPaymentAmount),
-      desc: isMarathi ? `${stats.unpaidCustomersCount || outstandingInvoices.length} ग्राहकांकडे बाकी` : 'Unpaid invoice balance',
-      icon: AlertCircle,
-      cardClass: 'bg-[#FFF7ED] border-[#FED7AA] text-[#9A3412]',
-      iconClass: 'bg-[#FDBA74]/45 text-[#9A3412]',
-    },
-    {
-      label: isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification',
-      value: formatCurrencyIN(stats.pendingVerificationAmount),
-      desc: isMarathi ? `${pendingVerificationPayments.length} विनंत्या तपासणीसाठी` : `${pendingVerificationPayments.length} awaiting review`,
-      icon: Clock,
-      cardClass: 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]',
-      iconClass: 'bg-[#FFC94A]/55 text-[#123F30]',
-    },
-    {
-      label: isMarathi ? 'आजची जमा रक्कम' : "Today's Collection",
-      value: formatCurrencyIN(stats.todayCollected),
-      desc: isMarathi ? 'आज प्रमाणित रक्कम (IST)' : 'Verified today (IST)',
-      icon: CheckCircle2,
-      cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
-      iconClass: 'bg-emerald-100 text-[#205D48]',
-    },
-    {
-      label: isMarathi ? 'या महिन्याची जमा रक्कम' : "This Month's Collection",
-      value: formatCurrencyIN(stats.totalMonthlyCollection),
-      desc: isMarathi ? 'चालू महिन्यातील कमाई' : 'Current month verified',
-      icon: CalendarDays,
-      cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
-      iconClass: 'bg-[#F0F6F2] text-[#205D48]',
-    },
-  ];
+  const kpiCards = stats
+    ? [
+        {
+          label: isMarathi ? 'एकूण जमा रक्कम' : 'Total Collected',
+          value: formatCurrencyIN(stats.totalCollected),
+          desc: isMarathi ? 'सर्व काळातील प्रमाणित रक्कम' : 'All-time verified receipts',
+          icon: IndianRupee,
+          cardClass: 'bg-[#F0F6F2] border-[#CCE6D8] text-[#123F30]',
+          iconClass: 'bg-[#205D48] text-white',
+        },
+        {
+          label: isMarathi ? 'एकूण बाकी रक्कम' : 'Outstanding Balance',
+          value: formatCurrencyIN(stats.pendingPaymentAmount),
+          desc: isMarathi
+            ? `${stats.unpaidCustomersCount ?? outstandingInvoices.length} ग्राहकांकडे बाकी`
+            : `${stats.unpaidCustomersCount ?? outstandingInvoices.length} customers with dues`,
+          icon: AlertCircle,
+          cardClass: 'bg-[#FFF7ED] border-[#FED7AA] text-[#9A3412]',
+          iconClass: 'bg-[#FDBA74]/45 text-[#9A3412]',
+        },
+        {
+          label: isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification',
+          value: formatCurrencyIN(stats.pendingVerificationAmount),
+          desc: isMarathi
+            ? `${stats.pendingVerificationsCount ?? pendingVerificationPayments.length} विनंत्या तपासणीसाठी`
+            : `${stats.pendingVerificationsCount ?? pendingVerificationPayments.length} awaiting review`,
+          icon: Clock,
+          cardClass: 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]',
+          iconClass: 'bg-[#FFC94A]/55 text-[#123F30]',
+        },
+        {
+          label: isMarathi ? 'आजची जमा रक्कम' : "Today's Collection",
+          value: formatCurrencyIN(stats.todayCollected),
+          desc: isMarathi ? 'आज प्रमाणित रक्कम (IST)' : 'Verified today (IST)',
+          icon: CheckCircle2,
+          cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
+          iconClass: 'bg-emerald-100 text-[#205D48]',
+        },
+        {
+          label: isMarathi ? 'या महिन्याची जमा रक्कम' : "This Month's Collection",
+          value: formatCurrencyIN(stats.totalMonthlyCollection),
+          desc: isMarathi ? 'चालू IST महिन्यातील प्रमाणित कमाई' : 'Current IST month verified',
+          icon: CalendarDays,
+          cardClass: 'bg-white border-[#EAE3D2] text-[#123F30]',
+          iconClass: 'bg-[#F0F6F2] text-[#205D48]',
+        },
+      ]
+    : [];
 
   const tabs = [
     { key: 'all', label: isMarathi ? 'सर्व व्यवहार' : 'All Transactions', count: payments.length },
@@ -329,7 +355,7 @@ export const PaymentManagementPage = () => {
 
           <button
             type="button"
-            onClick={fetchData}
+            onClick={() => fetchData(true)}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white hover:bg-[#F0F6F2] text-[#205D48] border border-[#EAE3D2] rounded-xl cursor-pointer"
             title={isMarathi ? 'रिफ्रेश' : 'Refresh'}
           >
@@ -348,29 +374,56 @@ export const PaymentManagementPage = () => {
         </div>
       )}
 
-      {/* 5 Financial KPI Cards (Compact 2-col on mobile, 5-col on desktop) */}
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5 lg:gap-3 min-w-0 max-w-full">
-        {kpiCards.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
+      {/* 5 Financial KPI Cards (Skeleton while loading, ErrorState on failure, never fake ₹0) */}
+      {loading && !stats && !accessDeniedMessage ? (
+        <div
+          aria-busy="true"
+          aria-label={isMarathi ? 'पेमेंट आकडेवारी लोड होत आहे' : 'Loading payment statistics'}
+          className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5 lg:gap-3 min-w-0 max-w-full"
+        >
+          {[0, 1, 2, 3, 4].map((idx) => (
             <div
-              key={kpi.label}
-              className={`min-w-0 max-w-full rounded-2xl border p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[104px] ${kpi.cardClass}`}
+              key={idx}
+              className="rounded-2xl border border-[#EAE3D2] bg-white p-3 sm:p-4 min-h-[104px] animate-pulse flex flex-col justify-between"
             >
-              <div className="flex items-start justify-between gap-1.5 min-w-0">
-                <span className="text-[11px] sm:text-xs font-extrabold leading-snug break-words min-w-0">{kpi.label}</span>
-                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconClass}`}>
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </div>
-              </div>
-              <div className="mt-2 min-w-0">
-                <div className="text-lg sm:text-2xl font-black tracking-tight break-words">{kpi.value}</div>
-                <div className="text-[10px] sm:text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
+              <div className="h-3 w-24 rounded bg-stone-200" />
+              <div className="space-y-1.5 mt-3">
+                <div className="h-6 w-20 rounded bg-stone-200" />
+                <div className="h-2.5 w-28 rounded bg-stone-100" />
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : loadError && !stats && !accessDeniedMessage ? (
+        <ErrorState
+          description={loadError}
+          onRetry={() => fetchData(true)}
+          retrying={loading}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5 lg:gap-3 min-w-0 max-w-full">
+          {kpiCards.map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <div
+                key={kpi.label}
+                className={`min-w-0 max-w-full rounded-2xl border p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[104px] ${kpi.cardClass}`}
+              >
+                <div className="flex items-start justify-between gap-1.5 min-w-0">
+                  <span className="text-[11px] sm:text-xs font-extrabold leading-snug break-words min-w-0">{kpi.label}</span>
+                  <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconClass}`}>
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
+                </div>
+                <div className="mt-2 min-w-0">
+                  <div className="text-lg sm:text-2xl font-black tracking-tight break-words">{kpi.value}</div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold opacity-75 mt-0.5 truncate">{kpi.desc}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Section 9: 6 Navigation Tabs with right-edge scroll fade */}
       <div className="relative max-w-full">

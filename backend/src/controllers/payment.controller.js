@@ -9,7 +9,7 @@ import {
   buildPaymentAuditDetails,
 } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
-import { getStartOfDayIST, getEndOfDayIST, getTodayIST } from '../utils/timezone.js';
+import { getStartOfDayIST, getEndOfDayIST, getTodayIST, getMonthBoundsIST } from '../utils/timezone.js';
 import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
 import { storageService } from '../integrations/storage.js';
 import { uploadDir } from '../middleware/upload.js';
@@ -614,12 +614,7 @@ export const getPaymentManagementStats = async (req, res, next) => {
     const todayStr = getTodayIST();
     const startOfToday = getStartOfDayIST(todayStr);
     const endOfToday = getEndOfDayIST(todayStr);
-
-    const today = new Date();
-    const currentMonth = today.getMonth() + 1;
-    const currentYear = today.getFullYear();
-    const startOfMonth = new Date(currentYear, currentMonth - 1, 1);
-    const endOfMonth = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999);
+    const { startOfMonth, endOfMonth } = getMonthBoundsIST(todayStr);
 
     const [
       allTimeCollectedResult,

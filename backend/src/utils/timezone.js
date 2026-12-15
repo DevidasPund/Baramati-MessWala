@@ -36,6 +36,29 @@ export const getEndOfDayIST = (dateStr = getTodayIST()) => {
 };
 
 /**
+ * Returns IST calendar month bounds (startOfMonth, endOfMonth) as UTC Date objects,
+ * independent of the host server's local timezone.
+ * @param {string} [dateStr] YYYY-MM-DD in IST, defaults to getTodayIST()
+ * @returns {{ monthKey: string, startOfMonthStr: string, endOfMonthStr: string, startOfMonth: Date, endOfMonth: Date }}
+ */
+export const getMonthBoundsIST = (dateStr = getTodayIST()) => {
+  const [yearStr, monthStr] = String(dateStr).split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const paddedMonth = String(month).padStart(2, '0');
+  const startOfMonthStr = `${yearStr}-${paddedMonth}-01`;
+  const endOfMonthStr = `${yearStr}-${paddedMonth}-${String(lastDay).padStart(2, '0')}`;
+  return {
+    monthKey: `${yearStr}-${paddedMonth}`,
+    startOfMonthStr,
+    endOfMonthStr,
+    startOfMonth: getStartOfDayIST(startOfMonthStr),
+    endOfMonth: getEndOfDayIST(endOfMonthStr),
+  };
+};
+
+/**
  * Returns current "HH:MM" string in Asia/Kolkata 24-hour time.
  * @param {Date} [d=new Date()]
  * @returns {string} e.g. "08:15"
