@@ -43,6 +43,14 @@ export const generateNextPaymentNumber = async (
   const customerNo = extractCustomerNumber(resolvedCode);
   const prefix = `PAY-${targetYear}-${customerNo}-`;
 
+  if (typeof tx?.$executeRaw === 'function') {
+    try {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${prefix}))`;
+    } catch {
+      // Safe fallback when running against mock or non-PostgreSQL transaction objects
+    }
+  }
+
   let maxSeq = 0;
   if (tx?.payment?.findMany) {
     const existing = await tx.payment.findMany({

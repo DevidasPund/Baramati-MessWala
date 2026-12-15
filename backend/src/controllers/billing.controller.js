@@ -4,6 +4,7 @@ import { logAudit } from '../middleware/auditLogger.js';
 import { generateInvoicePDF } from '../utils/pdfInvoice.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { generateNextInvoiceNumber } from '../utils/invoiceIdGenerator.js';
 import { isRebateEligibleMealSkip } from '../services/mealSkipService.js';
 
 // Generate Bill for a single customer or batch for all active customers
@@ -176,8 +177,11 @@ export const generateMonthlyBills = async (req, res, next) => {
           });
         }
 
-        const count = await tx.invoice.count();
-        const invoiceNumber = `INV-${billingYear}-${String(count + 1).padStart(4, '0')}`;
+        const invoiceNumber = await generateNextInvoiceNumber(tx, {
+          customerId: cust.id,
+          customerCode: cust.customerCode,
+          year: billingYear,
+        });
 
         const inv = await tx.invoice.create({
           data: {

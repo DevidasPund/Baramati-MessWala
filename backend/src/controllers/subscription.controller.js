@@ -3,6 +3,7 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { generateNextInvoiceNumber } from '../utils/invoiceIdGenerator.js';
 import { getTodayIST } from '../utils/timezone.js';
 import {
   normalizeSubscriptionDateRangeIST,
@@ -289,9 +290,14 @@ export const assignSubscription = async (req, res, next) => {
       // Create Invoice
       const invMonth = start.getMonth() + 1;
       const invYear = start.getFullYear();
+      const subInvoiceNumber = await generateNextInvoiceNumber(tx, {
+        customerId,
+        customerCode: customer.customerCode,
+        year: invYear,
+      });
       const invoice = await tx.invoice.create({
         data: {
-          invoiceNumber: `INV-${invYear}-${customer.customerCode.replace('BMW-', '')}-${Date.now().toString().slice(-4)}`,
+          invoiceNumber: subInvoiceNumber,
           customerId,
           subscriptionId: subscription.id,
           billingMonth: invMonth,
@@ -564,10 +570,14 @@ export const renewSubscription = async (req, res, next) => {
         }
       }
 
-      const uniqueSuffix = `${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 89)}`;
+      const renewInvoiceNumber = await generateNextInvoiceNumber(tx, {
+        customerId: oldSub.customerId,
+        customerCode: oldSub.customer.customerCode,
+        year: invYear,
+      });
       const invoice = await tx.invoice.create({
         data: {
-          invoiceNumber: `INV-${invYear}-${oldSub.customer.customerCode.replace('BMW-', '')}-${uniqueSuffix}`,
+          invoiceNumber: renewInvoiceNumber,
           customerId: oldSub.customerId,
           subscriptionId: newSub.id,
           billingMonth: invMonth,

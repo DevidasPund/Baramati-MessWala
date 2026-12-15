@@ -13,6 +13,7 @@ import { issueSignedCustomerQrToken } from '../utils/qrToken.js';
 import { ensureBcryptHash } from '../utils/passwordPolicy.js';
 import { buildMonthCalendarDays } from '../utils/attendanceCalendar.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { generateNextInvoiceNumber } from '../utils/invoiceIdGenerator.js';
 import {
   normalizeSubscriptionDateRangeIST,
   selectCurrentValidSubscription,
@@ -241,9 +242,14 @@ export const createCustomer = async (req, res, next) => {
 
             const invMonth = Number(dateRange.startKey.slice(5, 7));
             const invYear = Number(dateRange.startKey.slice(0, 4));
+            const joiningInvoiceNumber = await generateNextInvoiceNumber(tx, {
+              customerId: customer.id,
+              customerCode: customer.customerCode,
+              year: invYear,
+            });
             invoice = await tx.invoice.create({
               data: {
-                invoiceNumber: `INV-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
+                invoiceNumber: joiningInvoiceNumber,
                 customerId: customer.id,
                 subscriptionId: subscription.id,
                 billingMonth: invMonth,
