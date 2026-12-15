@@ -56,6 +56,30 @@ export const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Prisma schema mismatch errors (e.g. pending column/table migration)
+  if (err.code === 'P2021' || err.code === 'P2022') {
+    console.error('[ErrorHandler] Prisma schema mismatch:', { code: err.code, meta: err.meta });
+    return res.status(503).json({
+      success: false,
+      statusCode: 503,
+      code: 'SERVICE_CONFIGURATION_ERROR',
+      message:
+        'डेटाबेस संरचना अद्यतन प्रलंबित आहे. कृपया थोड्या वेळाने प्रयत्न करा किंवा व्यवस्थापकाशी संपर्क साधा. (Database schema update pending. Please contact support.)',
+    });
+  }
+
+  // Missing or invalid JWT configuration
+  if (typeof err.message === 'string' && err.message.startsWith('FATAL SECURITY ERROR: JWT_SECRET')) {
+    console.error('[ErrorHandler] JWT configuration missing or invalid.');
+    return res.status(503).json({
+      success: false,
+      statusCode: 503,
+      code: 'AUTH_SERVICE_MISCONFIGURED',
+      message:
+        'लॉगिन सेवा तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. (Authentication service temporarily unavailable.)',
+    });
+  }
+
   const statusCode = err.statusCode || 500;
   const isProd = process.env.NODE_ENV === 'production';
   const message = isProd && statusCode >= 500

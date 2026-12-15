@@ -175,6 +175,25 @@ export const LoginPage = () => {
           : 'Your account is disabled or suspended. Please contact management.');
         setErrorMessage(msg);
         toast.error(msg);
+      } else if (!err.response) {
+        const netMsg = isMarathi
+          ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.'
+          : 'Unable to reach the server. Please check your connection and try again.';
+        setErrorMessage(netMsg);
+        toast.error(netMsg);
+      } else if (
+        resp?.code === 'DATABASE_UNAVAILABLE' ||
+        resp?.code === 'SERVICE_CONFIGURATION_ERROR' ||
+        resp?.code === 'AUTH_SERVICE_MISCONFIGURED' ||
+        (err.status >= 500)
+      ) {
+        const serverMsg =
+          resp?.message ||
+          (isMarathi
+            ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
+            : 'Service temporarily unavailable. Please try again shortly.');
+        setErrorMessage(serverMsg);
+        toast.error(serverMsg);
       } else {
         const fallbackMsg = isMarathi
           ? 'लॉगिन अयशस्वी झाले. कृपया तपशील तपासा.'

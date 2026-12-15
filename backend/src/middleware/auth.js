@@ -4,6 +4,10 @@ import { verifyToken } from '../utils/tokens.js';
 import prisma from '../config/db.js';
 import { firestoreDb, isFirebaseInitialized } from '../config/firebase.js';
 import { errorResponse } from '../utils/response.js';
+import {
+  buildLegacyUserSelect,
+  withUserMustChangePasswordFallback,
+} from '../utils/userSchemaCompat.js';
 
 const loadTrustedUserById = async (userId) => {
   if (process.env.DB_DRIVER === 'firestore' && isFirebaseInitialized && firestoreDb) {
@@ -20,13 +24,21 @@ const loadTrustedUserById = async (userId) => {
     return userData;
   }
 
-  return prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      customer: true,
-      staff: true,
-    },
-  });
+  return withUserMustChangePasswordFallback(
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          customer: true,
+          staff: true,
+        },
+      }),
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: buildLegacyUserSelect(),
+      })
+  );
 };
 
 export const authenticate = async (req, res, next) => {

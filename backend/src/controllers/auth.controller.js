@@ -9,6 +9,10 @@ import { emailService } from '../integrations/emailService.js';
 import { validatePasswordPolicy, ensureBcryptHash } from '../utils/passwordPolicy.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 import { normalizeIndianMobileStrict } from '../utils/phoneSanitizer.js';
+import {
+  buildLegacyUserSelect,
+  withUserMustChangePasswordFallback,
+} from '../utils/userSchemaCompat.js';
 
 export const login = async (req, res, next) => {
   const loginStartMs = performance.now();
@@ -22,28 +26,10 @@ export const login = async (req, res, next) => {
 
     let user = null;
     if (identifier.includes('@')) {
-      user = await prisma.user.findUnique({
-        where: { email: identifier.toLowerCase() },
-        include: {
-          customer: {
-            include: {
-              subscriptions: {
-                where: { status: 'ACTIVE' },
-                include: { plan: true },
-                orderBy: { createdAt: 'desc' },
-                take: 1,
-              },
-            },
-          },
-          staff: true,
-        },
-      });
-    } else if (/^BMW-/i.test(identifier)) {
-      // Support login via Customer Code (e.g. BMW-2026-001)
-      const cust = await prisma.customer.findFirst({
-        where: { customerCode: identifier.toUpperCase() },
-        include: {
-          user: {
+      user = await withUserMustChangePasswordFallback(
+        () =>
+          prisma.user.findUnique({
+            where: { email: identifier.toLowerCase() },
             include: {
               customer: {
                 include: {
@@ -57,9 +43,47 @@ export const login = async (req, res, next) => {
               },
               staff: true,
             },
-          },
-        },
-      });
+          }),
+        () =>
+          prisma.user.findUnique({
+            where: { email: identifier.toLowerCase() },
+            select: buildLegacyUserSelect({ activeSubscriptionOnly: true }),
+          })
+      );
+    } else if (/^BMW-/i.test(identifier)) {
+      // Support login via Customer Code (e.g. BMW-2026-001)
+      const cust = await withUserMustChangePasswordFallback(
+        () =>
+          prisma.customer.findFirst({
+            where: { customerCode: identifier.toUpperCase() },
+            include: {
+              user: {
+                include: {
+                  customer: {
+                    include: {
+                      subscriptions: {
+                        where: { status: 'ACTIVE' },
+                        include: { plan: true },
+                        orderBy: { createdAt: 'desc' },
+                        take: 1,
+                      },
+                    },
+                  },
+                  staff: true,
+                },
+              },
+            },
+          }),
+        () =>
+          prisma.customer.findFirst({
+            where: { customerCode: identifier.toUpperCase() },
+            include: {
+              user: {
+                select: buildLegacyUserSelect({ activeSubscriptionOnly: true }),
+              },
+            },
+          })
+      );
       if (cust?.user) {
         user = cust.user;
       }
@@ -84,11 +108,20 @@ export const login = async (req, res, next) => {
       const isOwnerPhone = allowedOwnerPhones.some((p) => normalizedPhone === p);
 
       const findMatchingOwnerAdmin = async () => {
-        const admins = await prisma.user.findMany({
-          where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
-          include: { customer: true, staff: true },
-          orderBy: { createdAt: 'asc' },
-        });
+        const admins = await withUserMustChangePasswordFallback(
+          () =>
+            prisma.user.findMany({
+              where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+              include: { customer: true, staff: true },
+              orderBy: { createdAt: 'asc' },
+            }),
+          () =>
+            prisma.user.findMany({
+              where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+              select: buildLegacyUserSelect(),
+              orderBy: { createdAt: 'asc' },
+            })
+        );
         if (admins.length === 0) return null;
         for (const candidate of admins) {
           if (
@@ -103,53 +136,91 @@ export const login = async (req, res, next) => {
       };
 
       const findStaffByPhone = () =>
-        prisma.staff.findFirst({
-          where: {
-            OR: [
-              { phone: normalizedPhone },
-              { phone: `+91${normalizedPhone}` },
-              { phone: `91${normalizedPhone}` },
-              { phone: `0${normalizedPhone}` },
-            ],
-          },
-          include: {
-            user: {
-              include: {
-                customer: true,
-                staff: true,
+        withUserMustChangePasswordFallback(
+          () =>
+            prisma.staff.findFirst({
+              where: {
+                OR: [
+                  { phone: normalizedPhone },
+                  { phone: `+91${normalizedPhone}` },
+                  { phone: `91${normalizedPhone}` },
+                  { phone: `0${normalizedPhone}` },
+                ],
               },
-            },
-          },
-        });
-
-      const findCustomerByPhone = () =>
-        prisma.customer.findFirst({
-          where: {
-            OR: [
-              { phone: normalizedPhone },
-              { phone: `+91${normalizedPhone}` },
-              { phone: `91${normalizedPhone}` },
-              { phone: `0${normalizedPhone}` },
-            ],
-          },
-          include: {
-            user: {
               include: {
-                customer: {
+                user: {
                   include: {
-                    subscriptions: {
-                      where: { status: 'ACTIVE' },
-                      include: { plan: true },
-                      orderBy: { createdAt: 'desc' },
-                      take: 1,
-                    },
+                    customer: true,
+                    staff: true,
                   },
                 },
-                staff: true,
               },
-            },
-          },
-        });
+            }),
+          () =>
+            prisma.staff.findFirst({
+              where: {
+                OR: [
+                  { phone: normalizedPhone },
+                  { phone: `+91${normalizedPhone}` },
+                  { phone: `91${normalizedPhone}` },
+                  { phone: `0${normalizedPhone}` },
+                ],
+              },
+              include: {
+                user: {
+                  select: buildLegacyUserSelect(),
+                },
+              },
+            })
+        );
+
+      const findCustomerByPhone = () =>
+        withUserMustChangePasswordFallback(
+          () =>
+            prisma.customer.findFirst({
+              where: {
+                OR: [
+                  { phone: normalizedPhone },
+                  { phone: `+91${normalizedPhone}` },
+                  { phone: `91${normalizedPhone}` },
+                  { phone: `0${normalizedPhone}` },
+                ],
+              },
+              include: {
+                user: {
+                  include: {
+                    customer: {
+                      include: {
+                        subscriptions: {
+                          where: { status: 'ACTIVE' },
+                          include: { plan: true },
+                          orderBy: { createdAt: 'desc' },
+                          take: 1,
+                        },
+                      },
+                    },
+                    staff: true,
+                  },
+                },
+              },
+            }),
+          () =>
+            prisma.customer.findFirst({
+              where: {
+                OR: [
+                  { phone: normalizedPhone },
+                  { phone: `+91${normalizedPhone}` },
+                  { phone: `91${normalizedPhone}` },
+                  { phone: `0${normalizedPhone}` },
+                ],
+              },
+              include: {
+                user: {
+                  select: buildLegacyUserSelect({ activeSubscriptionOnly: true }),
+                },
+              },
+            })
+        );
 
       if (loginMode === 'ADMIN') {
         // Admin/Staff tab: prioritize SUPER_ADMIN / ADMIN owner phone and Staff lookup (never customer pending approval)
@@ -280,13 +351,22 @@ export const login = async (req, res, next) => {
       user.mustChangePassword || user.customer?.mustChangePassword || isPhonePinMatch
     );
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        lastLogin: new Date(),
-        ...(isPhonePinMatch && !user.mustChangePassword ? { mustChangePassword: true } : {}),
-      },
-    });
+    await withUserMustChangePasswordFallback(
+      () =>
+        prisma.user.update({
+          where: { id: user.id },
+          data: {
+            lastLogin: new Date(),
+            ...(isPhonePinMatch && !user.mustChangePassword ? { mustChangePassword: true } : {}),
+          },
+        }),
+      () =>
+        prisma.user.update({
+          where: { id: user.id },
+          data: { lastLogin: new Date() },
+          select: { id: true, lastLogin: true },
+        })
+    );
 
     const token = generateToken({
       userId: user.id,
@@ -320,6 +400,11 @@ export const login = async (req, res, next) => {
       },
     });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -586,27 +671,40 @@ export const registerCustomer = async (req, res, next) => {
       },
     });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
 
 export const getMe = async (req, res, next) => {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
-      include: {
-        customer: {
+    const user = await withUserMustChangePasswordFallback(
+      () =>
+        prisma.user.findUnique({
+          where: { id: req.user.id },
           include: {
-            subscriptions: {
-              include: { plan: true },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
+            customer: {
+              include: {
+                subscriptions: {
+                  include: { plan: true },
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                },
+              },
             },
+            staff: true,
           },
-        },
-        staff: true,
-      },
-    });
+        }),
+      () =>
+        prisma.user.findUnique({
+          where: { id: req.user.id },
+          select: buildLegacyUserSelect(),
+        })
+    );
 
     if (!user) {
       return errorResponse(res, 'User not found', 404);
@@ -630,6 +728,11 @@ export const getMe = async (req, res, next) => {
 
     return successResponse(res, 'Profile retrieved', { user: sanitizedUser });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -678,13 +781,22 @@ export const changePassword = async (req, res, next) => {
     const newPasswordHash = await ensureBcryptHash(newPassword.trim(), 10);
 
     await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          passwordHash: newPasswordHash,
-          mustChangePassword: false,
-        },
-      });
+      await withUserMustChangePasswordFallback(
+        () =>
+          tx.user.update({
+            where: { id: userId },
+            data: {
+              passwordHash: newPasswordHash,
+              mustChangePassword: false,
+            },
+          }),
+        () =>
+          tx.user.update({
+            where: { id: userId },
+            data: { passwordHash: newPasswordHash },
+            select: { id: true },
+          })
+      );
 
       if (user.role === 'CUSTOMER' && user.customer) {
         await tx.customer.update({
@@ -719,6 +831,11 @@ export const changePassword = async (req, res, next) => {
       },
     });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -743,6 +860,11 @@ export const updateProfile = async (req, res, next) => {
 
     return successResponse(res, 'Profile updated', { user: req.user });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -907,6 +1029,11 @@ export const forgotPassword = async (req, res, next) => {
       ...(isTestEnv ? { token: rawToken, resetUrl } : {}),
     });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -944,6 +1071,11 @@ export const verifyResetToken = async (req, res, next) => {
       valid: true,
     });
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
@@ -1024,6 +1156,11 @@ export const resetPassword = async (req, res, next) => {
 
     return successResponse(res, 'आपला पासवर्ड यशस्वीरीत्या बदलला आहे. आता आपण नवीन पासवर्डने लॉगिन करू शकता. (Password has been reset successfully. You can now login.)');
   } catch (error) {
+    console.error('[Auth Login Error]', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
     next(error);
   }
 };
