@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertCircle, AlertTriangle, Clock, Utensils, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Clock, Utensils, ShieldCheck, X, WifiOff } from 'lucide-react';
 
 /**
  * High-contrast scan verification card shared by Admin and Staff QR scanners.
@@ -7,6 +7,60 @@ import { CheckCircle2, AlertCircle, AlertTriangle, Clock, Utensils, ShieldCheck,
  */
 export const QrScanResultCard = ({ result, onDismiss }) => {
   if (!result) return null;
+
+  if (result.status === 'queued' || result.queuedOffline) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="relative p-5 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-950 text-center space-y-3 shadow-sm animate-in fade-in duration-150"
+      >
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="सूचना बंद करा"
+            className="absolute top-3 right-3 p-1.5 rounded-lg text-amber-800 hover:bg-amber-200/60 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+
+        <div className="w-12 h-12 rounded-2xl bg-amber-600 text-white flex items-center justify-center mx-auto shadow-md shadow-amber-600/20">
+          <WifiOff className="w-6 h-6" />
+        </div>
+
+        <div>
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-black uppercase tracking-wider">
+            ऑफलाइन रांगेत • सिंक बाकी (Queued Offline)
+          </span>
+          <h4 className="text-base font-black text-amber-950 mt-1">{result.customerName}</h4>
+          {result.customerCode && (
+            <p className="text-xs font-mono font-bold text-amber-900">{result.customerCode}</p>
+          )}
+        </div>
+
+        <div className="p-3 bg-white/95 rounded-xl border border-amber-200 text-xs text-left space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-slate-700">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+              <Utensils className="w-3.5 h-3.5 text-amber-700" />
+              जेवण:
+            </span>
+            <strong className="text-slate-900">{result.mealLabel}</strong>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-slate-700">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+              <Clock className="w-3.5 h-3.5 text-amber-700" />
+              स्कॅन वेळ:
+            </span>
+            <strong className="font-mono text-amber-950">{result.markedAt}</strong>
+          </div>
+        </div>
+
+        <p className="text-xs font-bold text-amber-950">{result.message}</p>
+      </div>
+    );
+  }
 
   if (result.status === 'success' || result.success) {
     return (

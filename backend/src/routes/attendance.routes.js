@@ -42,9 +42,10 @@ router.get('/mess-qr-session', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 
 router.post('/scan-mess-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), qrScanLimiter, scanMessQrByCustomer);
 router.post('/scan/mess-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), qrScanLimiter, scanMessQrByCustomer);
 
-// Staff Scans Customer QR (Method B) & Offline Bulk Sync
+// Staff Scans Customer QR (Method B) & Authenticated Offline Queue Sync (role-scoped per item)
 router.post('/scan-customer-qr', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), qrScanLimiter, scanCustomerQrByStaff);
-router.post('/bulk-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF']), bulkSyncAttendance);
+router.post('/bulk-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF', 'CUSTOMER']), qrScanLimiter, bulkSyncAttendance);
+router.post('/offline-sync', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF', 'CUSTOMER']), qrScanLimiter, bulkSyncAttendance);
 
 // List & Manual operations (Customers strictly scoped to own customerId inside controller)
 router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'STAFF', 'CUSTOMER']), getAttendanceList);

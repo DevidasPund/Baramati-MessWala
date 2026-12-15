@@ -12,6 +12,7 @@ import {
 } from '../utils/timezone.js';
 import { verifyCustomerQrInput, getQrTokenDigest } from '../utils/qrToken.js';
 import { subscribeAttendanceStream, publishAttendanceEvent } from '../utils/realtimeHub.js';
+import { syncOfflineAttendanceBatch } from '../services/offlineAttendanceSyncService.js';
 
 const toISTDateKey = (value) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -27,8 +28,8 @@ const toISTDateKey = (value) => {
 };
 
 // Resolve customer securely from either signed short-lived QR pass or static QR token
-const resolveCustomerFromQrInput = async (rawQrToken) => {
-  const parsed = verifyCustomerQrInput(rawQrToken);
+const resolveCustomerFromQrInput = async (rawQrToken, options = {}) => {
+  const parsed = verifyCustomerQrInput(rawQrToken, options);
   if (!parsed.valid) {
     return {
       ok: false,
@@ -109,9 +110,10 @@ export const getActiveMessQrSession = async (req, res, next) => {
     const todayStr = getTodayIST();
     const mealType = req.query.mealType || (await getCurrentMealType());
 
-    // Clean up expired sessions
+    // Clean up sessions older than 48 hours so recent offline Customer Mess QR scans can still validate & sync safely
+    const sessionRetentionCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
     await prisma.messQrSession.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
+      where: { expiresAt: { lt: sessionRetentionCutoff } },
     });
 
     // Check existing valid session for this meal & date
@@ -156,6 +158,7 @@ export const processAttendanceRecord = async ({
   dateStr,
   method,
   staffId = null,
+  scanTime = null,
   notes = null,
   db = prisma,
 }) => {
@@ -336,6 +339,8 @@ export const processAttendanceRecord = async ({
   }
 
   // 5. Verify no duplicate attendance & create atomically (handles simultaneous scans via P2002)
+  const effectiveScanTime =
+    scanTime instanceof Date && !Number.isNaN(scanTime.getTime()) ? scanTime : new Date();
   let attendance;
   try {
     attendance = await db.attendance.create({
@@ -343,7 +348,7 @@ export const processAttendanceRecord = async ({
         customerId: customer.id,
         mealType,
         date: effectiveDateStr,
-        scanTime: new Date(),
+        scanTime: effectiveScanTime,
         method,
         scannedById: staffId,
         isVerified: true,
@@ -393,7 +398,7 @@ export const processAttendanceRecord = async ({
     throw err;
   }
 
-  const scanDate = attendance?.scanTime ? new Date(attendance.scanTime) : new Date();
+  const scanDate = attendance?.scanTime ? new Date(attendance.scanTime) : effectiveScanTime;
   return {
     allowed: true,
     attendance,
@@ -842,79 +847,39 @@ export const exportAttendanceExcel = async (req, res, next) => {
   }
 };
 
-// Bulk Sync Attendance from Offline Queue (Idempotent - Skips Duplicates)
+// Bulk Sync Attendance from Offline Queue (Idempotent & Server-Revalidated)
 export const bulkSyncAttendance = async (req, res, next) => {
   try {
-    const { scans } = req.body;
-    if (!Array.isArray(scans) || scans.length === 0) {
-      return errorResponse(res, 'No scans provided for bulk sync.', 400);
-    }
-
-    const results = [];
-    let syncedCount = 0;
-    let skippedCount = 0;
-
-    for (const scan of scans) {
-      const { qrToken, mealType, date, offlineId } = scan;
-      if (!qrToken || typeof qrToken !== 'string') continue;
-
-      const resolved = await resolveCustomerFromQrInput(qrToken);
-      if (!resolved.ok) {
-        results.push({ offlineId, status: 'REJECTED', code: resolved.code, reason: resolved.reason });
-        continue;
-      }
-      const customer = resolved.customer;
-
-      const targetDate = date || getTodayIST();
-      const targetMealType = mealType || (await getCurrentMealType());
-
-      const result = await processAttendanceRecord({
-        customer,
-        mealType: targetMealType,
-        dateStr: targetDate,
-        method: 'STAFF_SCANS_CUSTOMER',
-        staffId: req.user.staff?.id || null,
-        notes: 'ऑफलाइन स्कॅन सिंक (Offline Synced)',
-      });
-
-      if (result.allowed) {
-        syncedCount++;
-        publishAttendanceEvent('ATTENDANCE_RECORDED', {
-          attendanceId: result.attendance.id,
-          customerId: customer.id,
-          customerName: customer.name,
-          customerCode: customer.customerCode,
-          mealType: targetMealType,
-          date: targetDate,
-          method: 'STAFF_SCANS_CUSTOMER',
-          scanTime: result.attendance.scanTime,
-          planName: result.planName,
-        });
-        results.push({
-          offlineId,
-          status: 'SYNCED',
-          customerName: customer.name,
-          attendanceId: result.attendance.id,
-        });
-      } else {
-        skippedCount++;
-        results.push({
-          offlineId,
-          status: 'SKIPPED',
-          code: result.code,
-          reason: result.reason,
-          customerName: customer.name,
-        });
-      }
-    }
-
-    return successResponse(res, `ऑफलाइन हजेरी सिंक यशस्वी (${syncedCount} सिंक, ${skippedCount} वगळले)`, {
-      total: scans.length,
-      syncedCount,
-      skippedCount,
-      results,
+    const syncSummary = await syncOfflineAttendanceBatch({
+      scans: req.body?.scans,
+      actorUser: req.user,
+      req,
+      db: prisma,
+      processRecord: processAttendanceRecord,
+      resolveQrInput: resolveCustomerFromQrInput,
     });
+
+    if (
+      syncSummary.results.length > 0 &&
+      syncSummary.results.every((item) => item.outcome === 'FORBIDDEN')
+    ) {
+      return errorResponse(
+        res,
+        'आपल्या खात्यास या ऑफलाइन हजेरी प्रकाराची परवानगी नाही. (Insufficient permissions.)',
+        403,
+        { code: 'FORBIDDEN', ...syncSummary }
+      );
+    }
+
+    return successResponse(
+      res,
+      `ऑफलाइन हजेरी सिंक पूर्ण (${syncSummary.syncedCount} सिंक, ${syncSummary.alreadyRecordedCount} आधीच नोंदवले, ${syncSummary.failedCount} अयशस्वी)`,
+      syncSummary
+    );
   } catch (err) {
+    if (err?.statusCode === 400 || err?.statusCode === 401 || err?.statusCode === 403) {
+      return errorResponse(res, err.message, err.statusCode, { code: err.code || 'SYNC_ERROR' });
+    }
     next(err);
   }
 };

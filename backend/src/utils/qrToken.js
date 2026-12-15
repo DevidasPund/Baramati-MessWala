@@ -56,7 +56,7 @@ export const issueSignedCustomerQrToken = (customer, ttlSeconds = DEFAULT_QR_TTL
  * 1) Short-lived signed tokens (bmw_sqr_<payload>.<sig>) -> validates HMAC & expiry
  * 2) Customer static pass token (Customer.qrToken, e.g. bmw_qr_...) -> resolved via DB lookup
  */
-export const verifyCustomerQrInput = (rawInput) => {
+export const verifyCustomerQrInput = (rawInput, options = {}) => {
   if (typeof rawInput !== 'string') {
     return {
       valid: false,
@@ -138,7 +138,29 @@ export const verifyCustomerQrInput = (rawInput) => {
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
-    if (nowSec > payload.exp) {
+    const scannedAtSec =
+      typeof options.scannedAtSec === 'number' && Number.isFinite(options.scannedAtSec)
+        ? Math.floor(options.scannedAtSec)
+        : null;
+
+    if (scannedAtSec !== null) {
+      // Offline sync validation: token must not have already expired before the offline scan,
+      // and the offline scan timestamp cannot claim a time before the token was issued (with small skew allowance).
+      if (scannedAtSec > payload.exp + 5) {
+        return {
+          valid: false,
+          code: 'EXPIRED_QR',
+          reason: 'QR पासची मुदत ऑफलाइन स्कॅनपूर्वीच संपली होती. (QR pass was already expired at scan time.)',
+        };
+      }
+      if (scannedAtSec < payload.iat - 120) {
+        return {
+          valid: false,
+          code: 'INVALID_QR',
+          reason: 'अवैध ऑफलाइन स्कॅन वेळ. (Offline scan timestamp precedes QR issuance.)',
+        };
+      }
+    } else if (nowSec > payload.exp) {
       return {
         valid: false,
         code: 'EXPIRED_QR',

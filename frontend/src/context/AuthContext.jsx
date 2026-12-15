@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { auth, isFirebaseClientConfigured } from '../config/firebase';
+import { releaseSyncLock } from '../utils/offlineQueue';
 
 const AuthContext = createContext(null);
 
@@ -24,6 +25,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('messmate_token');
     localStorage.removeItem('messmate_user');
     localStorage.removeItem('messmate_cached_customer_qr');
+    releaseSyncLock();
     if (isFirebaseClientConfigured && auth) {
       signOut(auth).catch((err) => {
         console.warn('[Firebase Auth] Defensive signOut error:', err?.message || err);

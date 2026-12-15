@@ -4,11 +4,17 @@ import { Scan, Camera } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import api from '../../services/api';
+import { OfflineQueueStatusBanner } from '../../components/common/OfflineQueueStatusBanner';
+import {
+  useOfflineAttendanceQueue,
+  shouldAttemptOfflineQueue,
+} from '../../hooks/useOfflineAttendanceQueue';
 import { QrScanResultCard } from '../../components/common/QrScanResultCard';
 import {
   triggerScanFeedback,
   buildSuccessScanResult,
   buildErrorScanResult,
+  buildQueuedScanResult,
 } from '../../utils/scanFeedback';
 
 export const CustomerScanMessQrPage = () => {
@@ -19,6 +25,18 @@ export const CustomerScanMessQrPage = () => {
 
   const scannerRef = useRef(null);
   const resultTimerRef = useRef(null);
+
+  const {
+    isOnline,
+    syncing: syncingOffline,
+    snapshot: offlineSnapshot,
+    syncStats,
+    storageError,
+    queueScan,
+    syncNow,
+    retryFailed,
+    dismissFailed,
+  } = useOfflineAttendanceQueue();
 
   const scheduleClearResult = () => {
     if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
@@ -76,8 +94,44 @@ export const CustomerScanMessQrPage = () => {
       return;
     }
 
+    const detectCurrentMealType = () => {
+      const hour = new Date().getHours();
+      if (hour >= 6 && hour < 11) return 'BREAKFAST';
+      if (hour >= 11 && hour < 16) return 'LUNCH';
+      return 'DINNER';
+    };
+
+    const enqueueCustomerFallback = async () => {
+      const mealType = detectCurrentMealType();
+      const queuedRes = await queueScan({
+        scanMethod: 'CUSTOMER_SCANS_MESS',
+        sessionToken,
+        mealType,
+      });
+      triggerScanFeedback(queuedRes.duplicateInQueue ? 'error' : 'queued');
+      const queuedCard = buildQueuedScanResult({
+        mealType,
+        scannedAt: queuedRes.record?.scannedAt,
+        duplicateInQueue: queuedRes.duplicateInQueue,
+      });
+      setResult(queuedCard);
+      scheduleClearResult();
+      toast(
+        queuedRes.duplicateInQueue
+          ? 'हा मेस QR स्कॅन आधीच ऑफलाइन रांगेत आहे.'
+          : 'मेस QR स्कॅन ऑफलाइन रांगेत सेव्ह झाला आहे.',
+        { icon: queuedRes.duplicateInQueue ? '⚠️' : '📴' }
+      );
+      setManualSessionToken('');
+    };
+
     setLoading(true);
     try {
+      if (!isOnline) {
+        await enqueueCustomerFallback();
+        return;
+      }
+
       const res = await api.post('/attendance/scan/mess-qr', { sessionToken });
       triggerScanFeedback('success');
       const formatted = buildSuccessScanResult(res);
@@ -94,6 +148,18 @@ export const CustomerScanMessQrPage = () => {
         // Ignore confetti errors
       }
     } catch (err) {
+      if (shouldAttemptOfflineQueue(err, isOnline)) {
+        try {
+          await enqueueCustomerFallback();
+          return;
+        } catch (queueErr) {
+          err = {
+            message: queueErr?.message || 'अवैध मेस QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.',
+            code: queueErr?.code || 'OFFLINE_QUEUE_ERROR',
+          };
+        }
+      }
+
       triggerScanFeedback('error');
       const errorFormatted = buildErrorScanResult(err);
       setResult(errorFormatted);
@@ -119,6 +185,18 @@ export const CustomerScanMessQrPage = () => {
           मेसच्या काऊंटरवरील डायनॅमिक QR कोड स्कॅन करून तात्काळ हजेरी नोंदवा
         </p>
       </div>
+
+      <OfflineQueueStatusBanner
+        isOnline={isOnline}
+        syncing={syncingOffline}
+        snapshot={offlineSnapshot}
+        syncStats={syncStats}
+        storageError={storageError}
+        onSyncNow={syncNow}
+        onRetryFailed={retryFailed}
+        onDismissFailed={dismissFailed}
+        compact
+      />
 
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xl space-y-6">
         {/* Camera Scanner Viewport */}

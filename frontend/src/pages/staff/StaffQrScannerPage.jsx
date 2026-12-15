@@ -12,12 +12,18 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { OfflineQueueStatusBanner } from '../../components/common/OfflineQueueStatusBanner';
+import {
+  useOfflineAttendanceQueue,
+  shouldAttemptOfflineQueue,
+} from '../../hooks/useOfflineAttendanceQueue';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 import { QrScanResultCard } from '../../components/common/QrScanResultCard';
 import {
   triggerScanFeedback,
   buildSuccessScanResult,
   buildErrorScanResult,
+  buildQueuedScanResult,
 } from '../../utils/scanFeedback';
 
 const RESULT_AUTO_CLEAR_MS = 4500;
@@ -40,6 +46,38 @@ export const StaffQrScannerPage = () => {
   const lastScanRef = useRef({ token: '', timestamp: 0 });
   const isProcessingRef = useRef(false);
   const resultTimerRef = useRef(null);
+
+  const {
+    isOnline,
+    syncing: syncingOffline,
+    snapshot: offlineSnapshot,
+    syncStats,
+    storageError,
+    queueScan,
+    syncNow,
+    retryFailed,
+    dismissFailed,
+  } = useOfflineAttendanceQueue({
+    onSyncCompleted: (res) => {
+      if (Array.isArray(res?.syncedDetails) && res.syncedDetails.length > 0) {
+        setRecentScans((prev) => {
+          const added = res.syncedDetails
+            .filter((d) => !d.attendanceId || !prev.some((p) => p.attendanceId === d.attendanceId))
+            .map((d) => ({
+              id: d.attendanceId || `sync_${d.idempotencyKey}`,
+              attendanceId: d.attendanceId,
+              name: d.customerName || 'सिंक केलेला ग्राहक',
+              code: d.customerCode || '',
+              plan: d.planName || 'ऑफलाइन सिंक पूर्ण',
+              mealType: d.mealType || mealType,
+              time: d.markedAt || '--:--',
+              success: true,
+            }));
+          return [...added, ...prev].slice(0, 10);
+        });
+      }
+    },
+  });
 
   const scheduleResultClear = useCallback(() => {
     if (resultTimerRef.current) {
@@ -158,8 +196,57 @@ export const StaffQrScannerPage = () => {
       return;
     }
 
+    const enqueueFallback = async () => {
+      const queuedRes = await queueScan({
+        scanMethod: 'STAFF_SCANS_CUSTOMER',
+        qrToken: token,
+        customerId: explicitCustomerId || null,
+        mealType,
+      });
+      triggerScanFeedback(queuedRes.duplicateInQueue ? 'error' : 'queued');
+      const queuedCard = buildQueuedScanResult({
+        mealType,
+        scannedAt: queuedRes.record?.scannedAt,
+        duplicateInQueue: queuedRes.duplicateInQueue,
+      });
+      setScanResult(queuedCard);
+      scheduleResultClear();
+
+      if (!queuedRes.duplicateInQueue) {
+        setRecentScans((prev) => [
+          {
+            id: queuedRes.record?.idempotencyKey || Date.now(),
+            name: 'ऑफलाइन रांगेत सेव्ह',
+            code: 'सिंक बाकी',
+            plan: 'इंटरनेट आल्यावर सर्व्हरशी सिंक होईल',
+            mealType,
+            time: queuedCard.markedAt,
+            success: false,
+          },
+          ...prev.slice(0, 9),
+        ]);
+      }
+
+      toast(
+        queuedRes.duplicateInQueue
+          ? 'हा स्कॅन आधीच ऑफलाइन रांगेत आहे.'
+          : 'ऑफलाइन रांगेत सेव्ह केले (इंटरनेट आल्यावर सिंक होईल).',
+        { icon: queuedRes.duplicateInQueue ? '⚠️' : '📴' }
+      );
+      setManualToken('');
+      if (explicitCustomerId) {
+        setLookupQuery('');
+        setLookupResults([]);
+      }
+    };
+
     setLoading(true);
     try {
+      if (!isOnline) {
+        await enqueueFallback();
+        return;
+      }
+
       const payload = explicitCustomerId
         ? { customerId: explicitCustomerId, mealType }
         : { qrToken: token, mealType };
@@ -198,6 +285,18 @@ export const StaffQrScannerPage = () => {
         setLookupResults([]);
       }
     } catch (err) {
+      if (shouldAttemptOfflineQueue(err, isOnline)) {
+        try {
+          await enqueueFallback();
+          return;
+        } catch (queueErr) {
+          err = {
+            message: queueErr?.message || 'अवैध QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.',
+            code: queueErr?.code || 'OFFLINE_QUEUE_ERROR',
+          };
+        }
+      }
+
       triggerScanFeedback('error');
       const errorResult = buildErrorScanResult(err, mealType);
 
@@ -289,6 +388,18 @@ export const StaffQrScannerPage = () => {
           {isLive ? 'थेट सिंक सुरू (Live)' : 'सिंक कनेक्ट होत आहे'}
         </span>
       </div>
+
+      {/* Offline Queue Status Banner */}
+      <OfflineQueueStatusBanner
+        isOnline={isOnline}
+        syncing={syncingOffline}
+        snapshot={offlineSnapshot}
+        syncStats={syncStats}
+        storageError={storageError}
+        onSyncNow={syncNow}
+        onRetryFailed={retryFailed}
+        onDismissFailed={dismissFailed}
+      />
 
       {/* Meal Type Selector */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">

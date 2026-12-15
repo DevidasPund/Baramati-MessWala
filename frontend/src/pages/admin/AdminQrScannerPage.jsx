@@ -20,24 +20,23 @@ import {
   Check,
   User,
   Clock,
-  Wifi,
-  WifiOff,
   Search,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import api from '../../services/api';
+import { OfflineQueueStatusBanner } from '../../components/common/OfflineQueueStatusBanner';
 import {
-  enqueueOfflineScan,
-  getPendingOfflineScans,
-  syncOfflineQueue,
-} from '../../utils/offlineQueue';
+  useOfflineAttendanceQueue,
+  shouldAttemptOfflineQueue,
+} from '../../hooks/useOfflineAttendanceQueue';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 import { QrScanResultCard } from '../../components/common/QrScanResultCard';
 import {
   triggerScanFeedback,
   buildSuccessScanResult,
   buildErrorScanResult,
+  buildQueuedScanResult,
 } from '../../utils/scanFeedback';
 
 const RESULT_AUTO_CLEAR_MS = 4500;
@@ -59,10 +58,38 @@ export const AdminQrScannerPage = () => {
   const [hudMessage, setHudMessage] = useState(null);
   const [recentScans, setRecentScans] = useState([]);
 
-  // Offline Attendance Queue State
-  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
-  const [syncingOffline, setSyncingOffline] = useState(false);
+  // Offline Attendance Queue State (IndexedDB v2 + Multi-Tab Lock + User Isolation)
+  const {
+    isOnline,
+    syncing: syncingOffline,
+    snapshot: offlineSnapshot,
+    syncStats,
+    storageError,
+    queueScan,
+    syncNow,
+    retryFailed,
+    dismissFailed,
+  } = useOfflineAttendanceQueue({
+    onSyncCompleted: (res) => {
+      if (Array.isArray(res?.syncedDetails) && res.syncedDetails.length > 0) {
+        setRecentScans((prev) => {
+          const added = res.syncedDetails
+            .filter((d) => !d.attendanceId || !prev.some((p) => p.attendanceId === d.attendanceId))
+            .map((d) => ({
+              id: d.attendanceId || `sync_${d.idempotencyKey}`,
+              attendanceId: d.attendanceId,
+              name: d.customerName || 'सिंक केलेला ग्राहक',
+              code: d.customerCode || '',
+              plan: d.planName || 'ऑफलाइन सिंक पूर्ण',
+              mealType: d.mealType || mealType,
+              time: d.markedAt || '--:--',
+              success: true,
+            }));
+          return [...added, ...prev].slice(0, 12);
+        });
+      }
+    },
+  });
 
   // Method A Mess Session State
   const [messSession, setMessSession] = useState(null);
@@ -164,64 +191,6 @@ export const AdminQrScannerPage = () => {
     else if (hour >= 11 && hour < 16) setMealType('LUNCH');
     else setMealType('DINNER');
   }, []);
-
-  // Refresh offline queue count
-  const refreshOfflineCount = async () => {
-    try {
-      const pending = await getPendingOfflineScans();
-      setPendingOfflineCount(pending.length);
-    } catch (e) {
-      console.warn('Failed to read offline queue:', e);
-    }
-  };
-
-  useEffect(() => {
-    refreshOfflineCount();
-
-    const handleOnline = async () => {
-      setIsOnline(true);
-      toast.success('इंटरनेट पुन्हा सुरू झाले. ऑफलाइन हजेरी सिंक करत आहे...');
-      try {
-        setSyncingOffline(true);
-        const res = await syncOfflineQueue(api);
-        if (res.syncedCount > 0) {
-          toast.success(`${res.syncedCount} ऑफलाइन हजेरी यशस्वीरित्या सिंक केली!`);
-        }
-        await refreshOfflineCount();
-      } catch (e) {
-        toast.error('ऑफलाइन हजेरी सिंक करताना अडचण आली.');
-      } finally {
-        setSyncingOffline(false);
-      }
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-      toast('इंटरनेट बंद आहे. ऑफलाइन मोड चालू केला.', { icon: '📴' });
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  const handleManualSync = async () => {
-    if (pendingOfflineCount === 0) return;
-    setSyncingOffline(true);
-    try {
-      const res = await syncOfflineQueue(api);
-      toast.success(`${res.syncedCount} हजेरी सिंक झाल्या!`);
-      await refreshOfflineCount();
-    } catch (err) {
-      toast.error('सिंक करताना अडचण आली.');
-    } finally {
-      setSyncingOffline(false);
-    }
-  };
 
   // Fetch Mess Session for Method A
   const fetchMessSession = async () => {
@@ -370,8 +339,62 @@ export const AdminQrScannerPage = () => {
       return;
     }
 
+    const enqueueFallback = async () => {
+      const queuedRes = await queueScan({
+        scanMethod: 'STAFF_SCANS_CUSTOMER',
+        qrToken: token,
+        customerId: explicitCustomerId || null,
+        mealType,
+      });
+      triggerScanFeedback(queuedRes.duplicateInQueue ? 'error' : 'queued');
+      const queuedCard = buildQueuedScanResult({
+        mealType,
+        scannedAt: queuedRes.record?.scannedAt,
+        duplicateInQueue: queuedRes.duplicateInQueue,
+      });
+      setScanResult(queuedCard);
+      scheduleResultClear();
+
+      if (!queuedRes.duplicateInQueue) {
+        setRecentScans((prev) => [
+          {
+            id: queuedRes.record?.idempotencyKey || Date.now(),
+            name: 'ऑफलाइन रांगेत सेव्ह',
+            code: 'सिंक बाकी',
+            plan: 'इंटरनेट आल्यावर सर्व्हरशी सिंक होईल',
+            mealType,
+            time: queuedCard.markedAt,
+            queued: true,
+            success: false,
+          },
+          ...prev.slice(0, 11),
+        ]);
+      }
+
+      const hudMsg = queuedRes.duplicateInQueue
+        ? '⚠️ हा स्कॅन आधीच ऑफलाइन रांगेत आहे.'
+        : '📴 ऑफलाइन रांगेत सेव्ह केले (सिंक बाकी).';
+      if (isRapid) {
+        showTimedHud({ type: queuedRes.duplicateInQueue ? 'error' : 'success', text: hudMsg });
+      } else if (queuedRes.duplicateInQueue) {
+        toast(hudMsg, { icon: '⚠️' });
+      } else {
+        toast(hudMsg, { icon: '📴' });
+      }
+      setManualToken('');
+      if (explicitCustomerId) {
+        setLookupQuery('');
+        setLookupResults([]);
+      }
+    };
+
     setLoading(true);
     try {
+      if (!isOnline) {
+        await enqueueFallback();
+        return;
+      }
+
       const payload = explicitCustomerId
         ? { customerId: explicitCustomerId, mealType }
         : { qrToken: token, mealType };
@@ -424,47 +447,16 @@ export const AdminQrScannerPage = () => {
         setLookupResults([]);
       }
     } catch (err) {
-      const isNetworkFail =
-        !explicitCustomerId &&
-        !err.response &&
-        (!navigator.onLine ||
-          err.message?.includes('Network Error') ||
-          err.message?.includes('timeout') ||
-          err.code === 'ECONNABORTED');
-
-      if (isNetworkFail) {
+      if ((!err.response || err.response.status >= 502) && shouldAttemptOfflineQueue(err, isOnline)) {
         try {
-          await enqueueOfflineScan({
-            qrToken: token,
-            mealType,
-            date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-          });
-          triggerScanFeedback('success');
-          setPendingOfflineCount((prev) => prev + 1);
-          setRecentScans((prev) => [
-            {
-              id: Date.now(),
-              name: 'ऑफलाइन हजेरी नोंदवली',
-              code: 'ऑफलाइन',
-              plan: 'रांगेत सेव्ह केले (इंटरनेट आल्यावर सिंक होईल)',
-              mealType,
-              time: new Date().toLocaleTimeString('mr-IN'),
-              success: true,
-            },
-            ...prev.slice(0, 9),
-          ]);
-          if (isRapid) {
-            showTimedHud({
-              type: 'success',
-              text: '📴 ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर आपोआप सिंक होईल.',
-            });
-          } else {
-            toast.success('ऑफलाइन सेव्ह केले! इंटरनेट आल्यावर सिंक होईल.');
-          }
-          setManualToken('');
+          await enqueueFallback();
           return;
         } catch (queueErr) {
-          console.error('Failed to save to offline queue', queueErr);
+          // Validation or IndexedDB failure falls through to error UI below
+          err = {
+            message: queueErr?.message || 'अवैध QR कोड किंवा ऑफलाइन स्टोरेज त्रुटी.',
+            code: queueErr?.code || 'OFFLINE_QUEUE_ERROR',
+          };
         }
       }
 
@@ -510,26 +502,17 @@ export const AdminQrScannerPage = () => {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto font-sans pb-10">
-      {/* Offline Pending Queue Notice */}
-      {pendingOfflineCount > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/30 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs animate-in fade-in">
-          <div className="flex items-center gap-2.5 text-amber-950 font-bold">
-            <WifiOff className="w-5 h-5 text-amber-600 shrink-0" />
-            <div>
-              <p>{pendingOfflineCount} हजेरी ऑफलाइन स्थानिक मेमरीमध्ये साठवली आहे.</p>
-              <p className="text-[11px] font-normal text-amber-800">इंटरनेट सुरू होताच ही हजेरी आपोआप सर्व्हरवर सिंक होईल.</p>
-            </div>
-          </div>
-          <button
-            onClick={handleManualSync}
-            disabled={syncingOffline || !isOnline}
-            className="w-full sm:w-auto px-4 py-2 bg-[#d6112b] hover:bg-[#b50e24] text-white font-bold rounded-xl shadow-xs disabled:opacity-75 flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px]"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncingOffline ? 'animate-spin' : ''}`} />
-            <span>{syncingOffline ? 'सिंक होत आहे...' : 'आताच सिंक करा'}</span>
-          </button>
-        </div>
-      )}
+      {/* Offline Queue & Network Status Banner */}
+      <OfflineQueueStatusBanner
+        isOnline={isOnline}
+        syncing={syncingOffline}
+        snapshot={offlineSnapshot}
+        syncStats={syncStats}
+        storageError={storageError}
+        onSyncNow={syncNow}
+        onRetryFailed={retryFailed}
+        onDismissFailed={dismissFailed}
+      />
 
       {/* Mode Switcher Banner */}
       <div className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">

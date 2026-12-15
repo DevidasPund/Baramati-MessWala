@@ -65,6 +65,14 @@ export function playScanBeep(
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
       osc.start(now);
       osc.stop(now + 0.22);
+    } else if (type === 'queued') {
+      // Neutral single-tone acknowledgement for offline queue storage (distinct from server confirmation)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, now);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
     } else {
       // Distinct lower descending buzz for error / duplicate rejection
       osc.type = 'triangle';
@@ -96,7 +104,7 @@ export function triggerScanVibration(
     if (!navigatorObj || typeof navigatorObj.vibrate !== 'function') {
       return { vibrated: false, reason: 'vibration-unsupported' };
     }
-    const pattern = type === 'success' ? 80 : [120, 60, 120];
+    const pattern = type === 'success' ? 80 : type === 'queued' ? 45 : [120, 60, 120];
     const ok = navigatorObj.vibrate(pattern);
     return { vibrated: ok !== false };
   } catch {
@@ -129,6 +137,32 @@ export function buildSuccessScanResult(res, fallbackMealType = 'LUNCH') {
     scanTime,
     markedAt,
     message: res?.message || 'ग्राहकाची उपस्थिती यशस्वीरित्या नोंदवली.',
+  };
+}
+
+export function buildQueuedScanResult({
+  customerCode = '',
+  mealType = 'LUNCH',
+  scannedAt = new Date().toISOString(),
+  duplicateInQueue = false,
+} = {}) {
+  return {
+    status: 'queued',
+    success: false,
+    queuedOffline: true,
+    duplicateInQueue,
+    customerName: customerCode
+      ? `ऑफलाइन रांगेत सेव्ह (${customerCode})`
+      : 'ऑफलाइन रांगेत सेव्ह (Queued Offline)',
+    customerCode,
+    planName: 'इंटरनेट आल्यावर सर्व्हरशी सिंक होईल',
+    mealType,
+    mealLabel: formatMealDisplay(mealType),
+    scanTime: scannedAt,
+    markedAt: formatScanTimeIST(scannedAt),
+    message: duplicateInQueue
+      ? 'हा स्कॅन आधीच ऑफलाइन रांगेत सेव्ह केला आहे. इंटरनेट सुरू झाल्यावर आपोआप सिंक होईल.'
+      : 'स्कॅन ऑफलाइन रांगेत सुरक्षित सेव्ह झाला आहे (सर्व्हर पडताळणी इंटरनेट आल्यावर होईल).',
   };
 }
 
