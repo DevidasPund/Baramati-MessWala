@@ -44,8 +44,13 @@ firebase-adminsdk*.json
 
 # Database Backups & Dumps
 backups/
+backups/**
 backend/backups/
+backend/backups/**
 *.dump
+*.pgdump
+*.bak
+*.pgpass
 *.sql
 !**/migrations/**/*.sql
 .staging_pgdata/
