@@ -101,11 +101,21 @@ export const AdminLayout = () => {
     });
   };
 
-  // Lock background scroll while mobile drawer is open
+  // Lock background scroll and support Escape key while mobile drawer is open
   useEffect(() => {
     document.body.style.overflow = sidebarOpen ? 'hidden' : '';
+    if (!sidebarOpen) {
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [sidebarOpen]);
 
@@ -420,7 +430,12 @@ export const AdminLayout = () => {
 
       {/* 2. Mobile Full Navigation Drawer (< lg) */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isMarathi ? 'ॲडमिन नेव्हिगेशन मेनू' : 'Admin navigation menu'}
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setSidebarOpen(false)}
@@ -430,8 +445,8 @@ export const AdminLayout = () => {
               {renderBrandBlock(false)}
               <button
                 onClick={() => setSidebarOpen(false)}
-                aria-label="Close navigation menu"
-                className="text-white/80 hover:text-white min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl hover:bg-white/10"
+                aria-label={isMarathi ? 'मेनू बंद करा' : 'Close navigation menu'}
+                className="text-white/80 hover:text-white min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -501,7 +516,8 @@ export const AdminLayout = () => {
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              aria-label="Open admin menu"
+              aria-label={isMarathi ? 'ॲडमिन मेनू उघडा' : 'Open admin menu'}
+              aria-expanded={sidebarOpen}
               className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-[#205D48] hover:bg-[#F0F6F2] rounded-xl transition-colors cursor-pointer shrink-0 -ml-1"
               title={isMarathi ? 'मेनू उघडा' : 'Open menu'}
             >

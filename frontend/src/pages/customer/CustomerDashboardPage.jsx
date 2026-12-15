@@ -9,11 +9,17 @@ import {
   Edit3,
   X,
   BadgeCheck,
+  UtensilsCrossed,
+  QrCode,
+  Receipt,
+  Sparkles,
+  Calendar,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatDateDDMMYYYY } from '../../utils/date';
+import { formatDateDDMMYYYY, formatDateLocale, getTodayISTInputValue } from '../../utils/date';
+import { classifySubscriptionState } from '../../utils/subscriptionValidity';
 import { getLocalizedPlanName, getStatusLabel } from '../../components/admin/DashboardSections';
 import {
   DashboardSkeleton,
@@ -49,6 +55,7 @@ export const CustomerDashboardPage = () => {
   const [selectedYear, setSelectedYear] = useState(istNow.year);
 
   const [data, setData] = useState(null);
+  const [todayMenu, setTodayMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -70,9 +77,14 @@ export const CustomerDashboardPage = () => {
       setError(null);
 
       try {
-        const dashRes = await api.get(`/customer/dashboard?month=${month}&year=${year}`);
+        const [dashRes, menuRes] = await Promise.all([
+          api.get(`/customer/dashboard?month=${month}&year=${year}`),
+          api.get('/menu/today').catch(() => null),
+        ]);
         const payload = dashRes?.data?.data || dashRes?.data || null;
         setData(payload);
+        const menuList = menuRes?.data?.menus || menuRes?.data?.menu || [];
+        setTodayMenu(Array.isArray(menuList) ? menuList : []);
         hasDataRef.current = Boolean(payload);
         setLastUpdated(new Date());
       } catch (err) {
@@ -173,7 +185,19 @@ export const CustomerDashboardPage = () => {
   const customerAddress = customer?.address || '';
   const planName = data?.plan?.name ? getLocalizedPlanName(data.plan.name, isMarathi) : t('customer.hero.noPlan');
   const daysLeft = data?.plan?.daysLeft ?? null;
+  const planStartDate = data?.plan?.startDate ? formatDateDDMMYYYY(data.plan.startDate) : null;
   const planEndDate = data?.plan?.endDate ? formatDateDDMMYYYY(data.plan.endDate) : null;
+  const subscriptionObj = data?.subscription || data?.plan || null;
+  const subscriptionState = subscriptionObj
+    ? classifySubscriptionState(subscriptionObj, getTodayISTInputValue())
+    : 'NONE';
+  const upcomingSub = data?.upcomingSubscription || null;
+  const todayISTLabel = formatDateLocale(getTodayISTInputValue(), isMarathi, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
   const calendarDays = data?.monthCalendar?.days || [];
   const presentCount = calendarDays.filter((d) => d.status === 'ATE').length;
@@ -190,6 +214,123 @@ export const CustomerDashboardPage = () => {
           onRefresh={() => fetchDashboard(selectedMonth, selectedYear, true)}
           refreshing={refreshing}
         />
+
+        {/* CUSTOMER OVERVIEW & SUBSCRIPTION SUMMARY + QUICK ACTIONS */}
+        <section className="rounded-2xl bg-[#205D48] text-white p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-[#FFC94A] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span>{todayISTLabel}</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight truncate mt-0.5">
+                {customerName}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <span className="px-2 py-0.5 rounded-lg bg-[#123F30] text-[#FAF6ED] text-[11px] font-mono font-bold">
+                  {customerCode}
+                </span>
+                {subscriptionState !== 'NONE' && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FFC94A] text-[#123F30] text-[10px] font-extrabold uppercase">
+                    {getStatusLabel(subscriptionState, isMarathi)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-[#123F30]/80 rounded-xl px-3.5 py-2.5 text-xs space-y-0.5 shrink-0">
+              <div className="font-extrabold text-[#FAF6ED]">{planName}</div>
+              {planStartDate && planEndDate && (
+                <div className="text-[11px] text-[#FAF6ED]/80">
+                  {planStartDate} – {planEndDate}
+                  {daysLeft !== null && subscriptionState === 'ACTIVE'
+                    ? isMarathi
+                      ? ` • ${daysLeft} दिवस शिल्लक`
+                      : ` • ${daysLeft}d left`
+                    : ''}
+                </div>
+              )}
+              {upcomingSub && (
+                <div className="text-[11px] text-[#FFC94A] font-bold">
+                  {isMarathi ? 'पुढील योजना:' : 'Upcoming:'}{' '}
+                  {formatDateDDMMYYYY(upcomingSub.startDate)} – {formatDateDDMMYYYY(upcomingSub.endDate)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <Link
+              to="/customer/my-qr"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FAF6ED] hover:bg-white text-[#123F30] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <QrCode className="w-4 h-4 text-[#205D48]" />
+              <span>{t('customer.nav.myQr')}</span>
+            </Link>
+            <Link
+              to="/customer/bills"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Receipt className="w-4 h-4 text-[#FFC94A]" />
+              <span>{t('customer.nav.payments')}</span>
+            </Link>
+            <Link
+              to="/customer/menu"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <UtensilsCrossed className="w-4 h-4 text-[#FFC94A]" />
+              <span>{isMarathi ? 'आजचा मेनू' : "Today's Menu"}</span>
+            </Link>
+            <Link
+              to="/customer/subscription"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Sparkles className="w-4 h-4 text-[#FFC94A]" />
+              <span>{isMarathi ? 'सबस्क्रिप्शन' : 'Subscription'}</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* TODAY'S MENU PREVIEW */}
+        <section
+          aria-label={isMarathi ? 'आजचा मेनू' : "Today's Menu"}
+          className="rounded-2xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-xs space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UtensilsCrossed className="w-4 h-4 text-[#205D48]" />
+              <h2 className="text-sm sm:text-base font-extrabold text-[#24352D]">
+                {isMarathi ? 'आजचा मेनू' : "Today's Food Menu"}
+              </h2>
+            </div>
+            <Link to="/customer/menu" className="text-xs font-extrabold text-[#205D48] hover:underline">
+              {t('common.viewAll')}
+            </Link>
+          </div>
+          {todayMenu.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              {todayMenu.slice(0, 3).map((m) => (
+                <div key={m.id || m.mealType} className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 space-y-1">
+                  <div className="font-extrabold text-[#205D48] uppercase text-[10px]">
+                    {m.mealType === 'BREAKFAST'
+                      ? isMarathi ? 'नाश्ता' : 'Breakfast'
+                      : m.mealType === 'LUNCH'
+                      ? isMarathi ? 'दुपारचे जेवण' : 'Lunch'
+                      : isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
+                  </div>
+                  <div className="font-bold text-[#24352D]">{m.title || (Array.isArray(m.items) ? m.items.join(', ') : '')}</div>
+                  {Array.isArray(m.items) && m.items.length > 0 && (
+                    <div className="text-[11px] text-[#556159]">{m.items.join(', ')}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#556159] font-medium">
+              {isMarathi ? 'आजचा मेनू अद्याप प्रकाशित केलेला नाही.' : 'Today’s menu has not been published yet.'}
+            </p>
+          )}
+        </section>
 
         {/* SECTION A: MONTHLY ATTENDANCE */}
         <section

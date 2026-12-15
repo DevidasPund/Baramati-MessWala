@@ -25,6 +25,7 @@ export const CustomerLayout = () => {
   const customer = user?.customer;
 
   const [unreadCount, setUnreadCount] = useState(0);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -44,27 +45,31 @@ export const CustomerLayout = () => {
     };
   }, [location.pathname]);
 
-  const handleLogout = () => {
+  const handleLogoutConfirm = () => {
+    setLogoutConfirmOpen(false);
     logout();
     toast.success(t('common.logoutSuccess'));
     navigate('/login', { replace: true });
   };
 
-  // Primary Customer Portal links (Menu & Attendance tab removed from Customer nav)
+  // Primary Customer Portal links
   const desktopNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
+    { label: isMarathi ? 'मेनू' : 'Menu', path: '/customer/menu', icon: UtensilsCrossed },
+    { label: isMarathi ? 'हजेरी' : 'Attendance', path: '/customer/attendance', icon: CalendarCheck },
     { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
     { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
     { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
     { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
-  // Mobile 4-tab bottom navigation: Home | Payments | My QR | Security
+  // Mobile 5-tab bottom navigation: Home | Menu | Attendance | Bills | Profile
   const bottomNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
+    { label: isMarathi ? 'मेनू' : 'Menu', path: '/customer/menu', icon: UtensilsCrossed },
+    { label: isMarathi ? 'हजेरी' : 'Attendance', path: '/customer/attendance', icon: CalendarCheck },
     { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
-    { label: t('customer.nav.myQr'), path: '/customer/my-qr', icon: QrCode },
-    { label: t('customer.nav.security'), path: '/customer/security', icon: ShieldCheck },
+    { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
   const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
@@ -124,7 +129,7 @@ export const CustomerLayout = () => {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setLogoutConfirmOpen(true)}
               title={t('common.logout')}
               aria-label={t('common.logout')}
               className="min-w-[44px] min-h-[44px] rounded-xl bg-[#123F30]/60 hover:bg-[#C2352E] text-white flex items-center justify-center transition-colors cursor-pointer"
@@ -164,12 +169,12 @@ export const CustomerLayout = () => {
         <Outlet />
       </main>
 
-      {/* Mobile Fixed Bottom Navigation (4 equal-width 44px+ targets) */}
+      {/* Mobile Fixed Bottom Navigation (5 equal-width 44px+ targets) */}
       <nav
         aria-label="Customer bottom navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-lg pb-safe"
       >
-        <div className="grid grid-cols-4 items-stretch h-16 px-1">
+        <div className="grid grid-cols-5 items-stretch h-16 px-1">
           {bottomNavLinks.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
@@ -185,7 +190,7 @@ export const CustomerLayout = () => {
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[#205D48]" />
                 )}
                 <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
-                <span className="text-xs font-bold leading-tight text-center truncate max-w-full">
+                <span className="text-[11px] font-bold leading-tight text-center truncate max-w-full">
                   {item.label}
                 </span>
               </Link>
@@ -193,6 +198,49 @@ export const CustomerLayout = () => {
           })}
         </div>
       </nav>
+
+      {/* Logout Confirmation Dialog */}
+      {logoutConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-logout-title"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLogoutConfirmOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 border border-[#EAE3D2] shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 id="customer-logout-title" className="text-base font-extrabold text-[#123F30]">
+                {isMarathi ? 'खात्यातून लॉगआउट करायचे का?' : 'Confirm Logout'}
+              </h3>
+              <p className="text-xs text-[#556159] leading-relaxed">
+                {isMarathi
+                  ? 'तुम्हाला खरोखर लॉगआउट करायचे आहे का? पुन्हा खाते उघडण्यासाठी तुम्हाला पुन्हा लॉगिन करावे लागेल.'
+                  : 'Are you sure you want to log out? You will need to log in again to access your MessMate account.'}
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#F4F6F1] hover:bg-[#EAE3D2] text-[#24352D] text-xs font-bold cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleLogoutConfirm}
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#C2352E] hover:bg-[#A12721] text-white text-xs font-extrabold cursor-pointer"
+              >
+                {t('common.logout')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
