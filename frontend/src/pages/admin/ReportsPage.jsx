@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
+import { ReportsAnalyticsCharts } from '../../components/admin/ReportsAnalyticsCharts';
 
 const REPORT_CATALOG = [
   { id: 'daily-collection', label: 'दैनिक वसुली (Daily Collection)' },
@@ -33,6 +34,7 @@ const DATE_PRESETS = [
   { id: 'last_7_days', label: 'मागील ७ दिवस' },
   { id: 'current_month', label: 'हा महिना' },
   { id: 'previous_month', label: 'मागील महिना' },
+  { id: 'last_6_months', label: 'मागील ६ महिने' },
   { id: 'custom', label: 'कस्टम' },
 ];
 
@@ -52,11 +54,20 @@ export const ReportsPage = () => {
   const [report, setReport] = useState(null);
   const [tableData, setTableData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState('');
   const [tableLoading, setTableLoading] = useState(true);
   const [exporting, setExporting] = useState(null);
 
+  const isInvalidCustomRange = preset === 'custom' && startDate && endDate && startDate > endDate;
+
   const fetchAnalytics = useCallback(async () => {
+    if (isInvalidCustomRange) {
+      setAnalyticsError('सुरुवात तारीख शेवटच्या तारखेपेक्षा मोठी असू शकत नाही. (Start date cannot exceed end date.)');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setAnalyticsError('');
     try {
       const res = await api.get('/reports/analytics', {
         params: { preset, startDate, endDate },
@@ -64,14 +75,20 @@ export const ReportsPage = () => {
       if (res?.data) {
         setReport(res.data);
       }
-    } catch {
-      toast.error('अहवाल माहिती लोड करता आली नाही');
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || 'अहवाल माहिती लोड करता आली नाही';
+      setAnalyticsError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
-  }, [preset, startDate, endDate]);
+  }, [preset, startDate, endDate, isInvalidCustomRange]);
 
   const fetchBusinessReport = useCallback(async () => {
+    if (isInvalidCustomRange) {
+      setTableLoading(false);
+      return;
+    }
     setTableLoading(true);
     try {
       const res = await api.get('/reports/business', {
@@ -85,7 +102,7 @@ export const ReportsPage = () => {
     } finally {
       setTableLoading(false);
     }
-  }, [selectedType, preset, startDate, endDate, page]);
+  }, [selectedType, preset, startDate, endDate, page, isInvalidCustomRange]);
 
   useEffect(() => {
     fetchAnalytics();
@@ -123,7 +140,7 @@ export const ReportsPage = () => {
             <BarChart3 className="w-6 h-6 text-[#205D48] shrink-0" />
             <span>मेस व्यवसाय अहवाल व ॲनालिटिक्स (Reports)</span>
           </h1>
-          <p className="text-xs text-slate-500 font-medium">
+          <p className="text-xs text-[#556159] font-medium">
             बारामती मेसवाला • १२ व्यवसाय अहवाल, अचूक तारीख फिल्टर आणि Excel / CSV / PDF निर्यात
           </p>
         </div>
@@ -175,7 +192,7 @@ export const ReportsPage = () => {
       </div>
 
       {/* Analytics KPI Summary Cards */}
-      {loading || !report ? (
+      {loading && !report ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 animate-pulse motion-reduce:animate-none">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-24 bg-white border border-stone-200/80 rounded-2xl p-4 space-y-2">
@@ -184,11 +201,11 @@ export const ReportsPage = () => {
             </div>
           ))}
         </div>
-      ) : (
+      ) : report?.summary ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4 min-w-0 max-w-full">
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">एकूण जमा महसूल</span>
-            <div className="text-xl sm:text-2xl font-black text-emerald-600 break-words">
+            <div className="text-xl sm:text-2xl font-black text-emerald-700 break-words">
               ₹{Number(report.summary.totalRevenue).toLocaleString('en-IN')}
             </div>
             <p className="text-[10px] text-slate-600 font-medium">प्रत्यक्ष प्रमाणित रोख + UPI</p>
@@ -214,13 +231,22 @@ export const ReportsPage = () => {
 
           <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block break-words">नवीन ग्राहक नोंदणी</span>
-            <div className="text-xl sm:text-2xl font-black text-indigo-600 font-mono">
+            <div className="text-xl sm:text-2xl font-black text-indigo-700 font-mono">
               {report.summary.newCustomers}
             </div>
             <p className="text-[10px] text-slate-600 font-medium">या कालावधीत जोडलेले सभासद</p>
           </div>
         </div>
-      )}
+      ) : null}
+
+      {/* Recharts Visualizations: Meals per Day, Lunch vs Dinner, Monthly Revenue */}
+      <ReportsAnalyticsCharts
+        report={report}
+        loading={loading}
+        error={analyticsError}
+        onRetry={fetchAnalytics}
+        onSelectSixMonths={() => handlePresetChange('last_6_months')}
+      />
 
       {/* 12 Business Reports Selector + Live Table + Excel/CSV/PDF Export */}
       <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-2xs space-y-4 min-w-0 max-w-full">

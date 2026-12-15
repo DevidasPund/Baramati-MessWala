@@ -3,6 +3,8 @@ import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { generateExcelBuffer } from '../utils/excelExport.js';
 import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
+import { isValidDateKey } from '../services/mealSkipService.js';
+import { buildAnalyticsReportData } from '../services/reportAnalyticsService.js';
 
 export const REPORT_TYPES = [
   'customers',
@@ -38,8 +40,13 @@ export const resolveDateRange = ({ preset, startDate, endDate } = {}) => {
     return getTodayIST(d);
   };
 
-  let startStr = startDate ? String(startDate).slice(0, 10) : `${y}-${String(m).padStart(2, '0')}-01`;
-  let endStr = endDate ? String(endDate).slice(0, 10) : todayStr;
+  const hasExplicitStart = startDate !== undefined && startDate !== '';
+  const hasExplicitEnd = endDate !== undefined && endDate !== '';
+
+  let startStr = hasExplicitStart
+    ? String(startDate).trim().slice(0, 10)
+    : `${y}-${String(m).padStart(2, '0')}-01`;
+  let endStr = hasExplicitEnd ? String(endDate).trim().slice(0, 10) : todayStr;
 
   switch (preset) {
     case 'today':
@@ -61,16 +68,33 @@ export const resolveDateRange = ({ preset, startDate, endDate } = {}) => {
       endStr = todayStr;
       break;
     case 'previous_month': {
-      const prevMonthLast = new Date(y, m - 1, 0);
-      const pmYear = prevMonthLast.getFullYear();
-      const pmMonth = prevMonthLast.getMonth() + 1;
+      const prevMonthLast = new Date(Date.UTC(y, m - 1, 0, 12, 0, 0));
+      const pmYear = prevMonthLast.getUTCFullYear();
+      const pmMonth = prevMonthLast.getUTCMonth() + 1;
       startStr = `${pmYear}-${String(pmMonth).padStart(2, '0')}-01`;
-      endStr = `${pmYear}-${String(pmMonth).padStart(2, '0')}-${String(prevMonthLast.getDate()).padStart(2, '0')}`;
+      endStr = `${pmYear}-${String(pmMonth).padStart(2, '0')}-${String(prevMonthLast.getUTCDate()).padStart(2, '0')}`;
+      break;
+    }
+    case 'last_6_months': {
+      const sixMonthsFirst = new Date(Date.UTC(y, m - 6, 1, 12, 0, 0));
+      startStr = `${sixMonthsFirst.getUTCFullYear()}-${String(sixMonthsFirst.getUTCMonth() + 1).padStart(2, '0')}-01`;
+      endStr = todayStr;
       break;
     }
     case 'custom':
     default:
       break;
+  }
+
+  if (!isValidDateKey(startStr) || !isValidDateKey(endStr)) {
+    const err = new Error('Invalid date format. Expected valid YYYY-MM-DD dates.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (startStr > endStr) {
+    const err = new Error('Start date cannot be after end date.');
+    err.statusCode = 400;
+    throw err;
   }
 
   return {
@@ -139,6 +163,7 @@ export const buildReportDataset = async ({ type, preset, startDate, endDate, sta
     const records = await prisma.attendance.findMany({
       where: {
         date: { gte: startStr, lte: endStr },
+        isVerified: true,
         ...(mealType && mealType !== 'ALL' ? { mealType } : {}),
       },
       select: { date: true, mealType: true },
@@ -455,42 +480,19 @@ export const getAnalyticsReport = async (req, res, next) => {
     const { preset, startDate, endDate } = req.query;
     const { startStr, endStr, start, end } = resolveDateRange({ preset, startDate, endDate });
 
-    const [
-      totalAttendance,
-      breakfastCount,
-      lunchCount,
-      dinnerCount,
-      totalPayments,
-      totalExtraMeals,
-      newCustomers,
-    ] = await Promise.all([
-      prisma.attendance.count({ where: { date: { gte: startStr, lte: endStr } } }),
-      prisma.attendance.count({ where: { date: { gte: startStr, lte: endStr }, mealType: 'BREAKFAST' } }),
-      prisma.attendance.count({ where: { date: { gte: startStr, lte: endStr }, mealType: 'LUNCH' } }),
-      prisma.attendance.count({ where: { date: { gte: startStr, lte: endStr }, mealType: 'DINNER' } }),
-      prisma.payment.findMany({
-        where: { status: 'VERIFIED', createdAt: { gte: start, lte: end } },
-        select: { amount: true },
-      }),
-      prisma.extraMeal.count({ where: { date: { gte: startStr, lte: endStr }, status: 'APPROVED' } }),
-      prisma.customer.count({ where: { createdAt: { gte: start, lte: end } } }),
-    ]);
-
-    const totalRevenue = totalPayments.reduce((s, p) => s + Number(p.amount), 0);
-
-    return successResponse(res, 'Analytics report generated', {
-      period: { startDate: startStr, endDate: endStr },
-      summary: {
-        totalAttendance,
-        breakfastCount,
-        lunchCount,
-        dinnerCount,
-        totalRevenue,
-        totalExtraMeals,
-        newCustomers,
-      },
+    const analyticsData = await buildAnalyticsReportData({
+      db: prisma,
+      startStr,
+      endStr,
+      start,
+      end,
     });
+
+    return successResponse(res, 'Analytics report generated', analyticsData);
   } catch (error) {
+    if (error.statusCode === 400) {
+      return errorResponse(res, error.message, 400);
+    }
     next(error);
   }
 };
