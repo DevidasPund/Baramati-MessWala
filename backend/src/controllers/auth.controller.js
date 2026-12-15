@@ -400,7 +400,7 @@ export const login = async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -549,8 +549,22 @@ export const registerCustomer = async (req, res, next) => {
       return errorResponse(res, 'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे. कृपया लॉगिन करा किंवा दुसरा नंबर वापरा. (An account with this mobile number already exists.)', 409);
     }
 
-    // 6. Duplicate email detection across User records
-    const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    // 6. Duplicate email detection across User records (detects missing User.must_change_password column before opening transaction)
+    let hasUserMustChangePasswordCol = true;
+    const existingUser = await withUserMustChangePasswordFallback(
+      () =>
+        prisma.user.findUnique({
+          where: { email: cleanEmail },
+          select: { id: true, mustChangePassword: true },
+        }),
+      () => {
+        hasUserMustChangePasswordCol = false;
+        return prisma.user.findUnique({
+          where: { email: cleanEmail },
+          select: { id: true },
+        });
+      }
+    );
     if (existingUser) {
       return errorResponse(res, 'या ईमेल पत्त्यावर आधीच खाते अस्तित्वात आहे. (An account with this email address already exists.)', 409);
     }
@@ -563,15 +577,30 @@ export const registerCustomer = async (req, res, next) => {
         const qrToken = 'bmw_qr_' + crypto.randomBytes(16).toString('hex');
 
         // Always force role to CUSTOMER regardless of any payload injection
-        const user = await tx.user.create({
-          data: {
-            email: cleanEmail,
-            passwordHash,
-            role: 'CUSTOMER',
-            isActive: true,
-            mustChangePassword,
-          },
-        });
+        const user = hasUserMustChangePasswordCol
+          ? await tx.user.create({
+              data: {
+                email: cleanEmail,
+                passwordHash,
+                role: 'CUSTOMER',
+                isActive: true,
+                mustChangePassword,
+              },
+            })
+          : await tx.user.create({
+              data: {
+                email: cleanEmail,
+                passwordHash,
+                role: 'CUSTOMER',
+                isActive: true,
+              },
+              select: {
+                id: true,
+                email: true,
+                role: true,
+                isActive: true,
+              },
+            });
 
         const studentProfileNotes = isStudentSignup
           ? `Age: ${validatedAge} | Gender: ${normalizedGender === 'MALE' ? 'Male' : 'Female'} | Meal Type: ${normalizedMealType === 'ONE_TIME' ? 'One Time' : 'Two Times'}`
@@ -671,7 +700,7 @@ export const registerCustomer = async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -728,7 +757,7 @@ export const getMe = async (req, res, next) => {
 
     return successResponse(res, 'Profile retrieved', { user: sanitizedUser });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -831,7 +860,7 @@ export const changePassword = async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -860,7 +889,7 @@ export const updateProfile = async (req, res, next) => {
 
     return successResponse(res, 'Profile updated', { user: req.user });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -1029,7 +1058,7 @@ export const forgotPassword = async (req, res, next) => {
       ...(isTestEnv ? { token: rawToken, resetUrl } : {}),
     });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -1071,7 +1100,7 @@ export const verifyResetToken = async (req, res, next) => {
       valid: true,
     });
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -1156,7 +1185,7 @@ export const resetPassword = async (req, res, next) => {
 
     return successResponse(res, 'आपला पासवर्ड यशस्वीरीत्या बदलला आहे. आता आपण नवीन पासवर्डने लॉगिन करू शकता. (Password has been reset successfully. You can now login.)');
   } catch (error) {
-    console.error('[Auth Login Error]', {
+    console.error('[Auth Register Error]', {
       name: error?.name,
       code: error?.code,
       message: error?.message,
