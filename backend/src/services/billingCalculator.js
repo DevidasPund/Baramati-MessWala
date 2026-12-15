@@ -9,6 +9,7 @@
 
 import prisma from '../config/db.js';
 import { getBusinessConfig } from '../utils/businessConfig.js';
+import { isRebateEligibleMealSkip } from './mealSkipService.js';
 
 export const toPaise = (amount) => Math.round(Number(amount || 0) * 100);
 export const toRupees = (paise) => Math.round(paise / 100);
@@ -85,8 +86,9 @@ export const calculateCustomerBalance = async (customerId, month, year, tx = pri
   // Approved Extras in Paise
   const approvedExtrasPaise = approvedExtras.reduce((acc, em) => acc + toPaise(em.totalAmount), 0);
 
-  // Skip Credits in Paise
-  const skipCreditsPaise = approvedSkips.length * perMealRatePaise;
+  // Skip Credits in Paise (exclude EXTENSION_ONLY skips so they never double-credit bills)
+  const rebateEligibleSkips = (approvedSkips || []).filter(isRebateEligibleMealSkip);
+  const skipCreditsPaise = rebateEligibleSkips.length * perMealRatePaise;
 
   // Payments in Paise
   const paymentsPaise = verifiedPayments.reduce((acc, p) => acc + toPaise(p.amount), 0);

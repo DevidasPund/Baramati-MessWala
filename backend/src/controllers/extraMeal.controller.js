@@ -4,6 +4,12 @@ import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { buildWhatsAppUrl } from '../utils/phoneSanitizer.js';
 import { getBusinessConfig } from '../utils/businessConfig.js';
+import {
+  submitMealSkipRequest,
+  reviewMealSkipRequest,
+  formatMealRequestForClient,
+  MealSkipError,
+} from '../services/mealSkipService.js';
 
 // Get extra meal pricing from settings
 const getMealPrice = async (mealType, category) => {
@@ -109,6 +115,36 @@ export const createMealRequest = async (req, res, next) => {
       return errorResponse(res, 'Request type and start date are required', 400);
     }
 
+    if (requestType === 'MEAL_SKIP') {
+      if (endDate && String(endDate).trim() !== String(startDate).trim()) {
+        return errorResponse(
+          res,
+          'कृपया प्रत्येक जेवणासाठी स्वतंत्र तारीख निवडा. (Please submit single-date meal skip requests per meal.)',
+          400
+        );
+      }
+
+      const result = await submitMealSkipRequest({
+        db: prisma,
+        customerId,
+        actorUserId: req.user.id,
+        actorRole: req.user.role,
+        requestedCustomerId: req.body?.customerId || null,
+        mealType,
+        targetDate: startDate,
+        reason,
+      });
+
+      return res.status(result.statusCode || 201).json({
+        success: true,
+        message: result.message,
+        data: {
+          request: result.request,
+          extension: result.extension,
+        },
+      });
+    }
+
     const start = new Date(startDate);
     start.setHours(0, 0, 0, 0);
     const end = endDate ? new Date(endDate) : new Date(startDate);
@@ -143,7 +179,7 @@ export const createMealRequest = async (req, res, next) => {
 📝 कारण: ${reason || 'दिलेले नाही'}
 
 कृपया ॲडमिन पोर्टलवर तपासा:
-https://baramati-messwala-1.onrender.com/admin/leave-requests
+https://baramati-messwala-1.onrender.com/admin/extra-meals
 - बारामतीचा डबेवाला सिस्टीम`;
 
     const ownerWhatsAppAlertUrl = buildWhatsAppUrl(ownerPhone, alertMessage);
@@ -153,6 +189,13 @@ https://baramati-messwala-1.onrender.com/admin/leave-requests
       ownerWhatsAppAlertUrl,
     }, 201);
   } catch (error) {
+    if (error instanceof MealSkipError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        ...error.extra,
+      });
+    }
     next(error);
   }
 };
@@ -209,6 +252,27 @@ export const updateMealRequestStatus = async (req, res, next) => {
       return errorResponse(res, 'Invalid status', 400);
     }
 
+    const existing = await prisma.mealRequest.findUnique({ where: { id } });
+    if (!existing) {
+      return errorResponse(res, 'Meal request not found', 404);
+    }
+
+    if (existing.requestType === 'MEAL_SKIP') {
+      const result = await reviewMealSkipRequest({
+        db: prisma,
+        requestId: id,
+        status,
+        adminUserId: req.user.id,
+        adminNotes: adminNotes || '',
+      });
+
+      return successResponse(res, result.message, {
+        request: result.request,
+        extension: result.extension,
+        alreadyProcessed: result.alreadyProcessed,
+      });
+    }
+
     const mealReq = await prisma.mealRequest.update({
       where: { id },
       data: { status, adminNotes },
@@ -236,6 +300,13 @@ export const updateMealRequestStatus = async (req, res, next) => {
 
     return successResponse(res, `Request marked as ${status}`, { request: mealReq });
   } catch (error) {
+    if (error instanceof MealSkipError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        ...error.extra,
+      });
+    }
     next(error);
   }
 };
@@ -315,7 +386,7 @@ export const getMealRequests = async (req, res, next) => {
     ]);
 
     return successResponse(res, 'Meal requests fetched', {
-      requests,
+      requests: requests.map(formatMealRequestForClient),
       pagination: {
         total,
         page: Number(page),

@@ -43,9 +43,9 @@ export const TermsPage = () => {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="font-extrabold text-[#123F30]">3. Meal Skip Cutoffs</h2>
+            <h2 className="font-extrabold text-[#123F30]">3. Meal Skip Cutoffs &amp; Extensions</h2>
             <p>
-              Meal skip requests must be submitted before 10:00 AM IST for Lunch and 05:00 PM IST for Dinner. Approved skips are credited according to mess policy.
+              Same-day meal skip requests must be submitted before 10:00 AM IST for Lunch and 05:00 PM IST for Dinner (auto-approved before cutoff). Future-date skip requests require at least 24 hours&apos; advance notice and Admin approval. Eligible full-day skips extend subscription validity by 1 day (1 meal on 1-Time Plan; both Lunch and Dinner on the same date on 2-Time Plan), up to 4 days per calendar month without additional billing rebates.
             </p>
           </section>
         </div>

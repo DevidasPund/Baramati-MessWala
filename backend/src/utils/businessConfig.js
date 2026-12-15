@@ -15,6 +15,8 @@ export const getBusinessConfig = async () => {
       ownerUpiName: process.env.OWNER_UPI_NAME || settings?.upiPayeeName || 'Baramati Messwala',
       lunchCutoffTime: process.env.LUNCH_CUTOFF_TIME || '10:00', // 10:00 AM IST
       dinnerCutoffTime: process.env.DINNER_CUTOFF_TIME || '17:00', // 05:00 PM IST
+      lunchStartTime: settings?.lunchStartTime || '12:00',
+      dinnerStartTime: settings?.dinnerStartTime || '19:30',
       extraLunchPrice: Number(process.env.EXTRA_LUNCH_PRICE || settings?.extraLunchPrice || 80.00),
       extraDinnerPrice: Number(process.env.EXTRA_DINNER_PRICE || settings?.extraDinnerPrice || 80.00),
       defaultPerMealRate: Number(process.env.DEFAULT_PER_MEAL_RATE || 70.00),
@@ -27,6 +29,8 @@ export const getBusinessConfig = async () => {
       ownerUpiName: 'Baramati Messwala',
       lunchCutoffTime: '10:00',
       dinnerCutoffTime: '17:00',
+      lunchStartTime: '12:00',
+      dinnerStartTime: '19:30',
       extraLunchPrice: 80.00,
       extraDinnerPrice: 80.00,
       defaultPerMealRate: 70.00,

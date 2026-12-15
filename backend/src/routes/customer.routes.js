@@ -10,6 +10,7 @@ import {
   getMyDashboardStats,
   getCustomerDashboard,
   getDayDetails,
+  getCustomerSkipOverview,
   skipMealCustomer,
   requestExtraCustomer,
   submitFeedbackCustomer,
@@ -28,6 +29,7 @@ router.get('/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashb
 router.get('/me/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashboard); // Aliased canonical handler
 router.get('/my/dashboard', authenticate, verifyCustomerOwnership, getCustomerDashboard); // Aliased canonical handler
 router.get('/day/:date', authenticate, verifyCustomerOwnership, getDayDetails);
+router.get('/skip-status', authenticate, verifyCustomerOwnership, getCustomerSkipOverview);
 router.post('/skip', authenticate, verifyCustomerOwnership, skipMealCustomer);
 router.post('/extra', authenticate, verifyCustomerOwnership, requestExtraCustomer);
 router.post('/feedback', authenticate, verifyCustomerOwnership, submitFeedbackCustomer);

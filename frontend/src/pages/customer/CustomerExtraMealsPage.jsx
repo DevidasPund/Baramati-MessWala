@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Utensils, Plus, Calendar, Clock, CheckCircle2, AlertCircle, Sparkles, Send, Ban } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { OneTapMealSkipCard } from '../../components/customer/OneTapMealSkipCard';
 
 export const CustomerExtraMealsPage = () => {
   const [activeTab, setActiveTab] = useState('book'); // 'book', 'skip', 'history'
@@ -252,86 +253,10 @@ export const CustomerExtraMealsPage = () => {
         </div>
       )}
 
-      {/* Tab 2: Request Meal Skip Form */}
+      {/* Tab 2: One-Tap Meal Skip */}
       {activeTab === 'skip' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm max-w-2xl mx-auto space-y-6">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-            <Ban className="w-5 h-5 text-rose-600" />
-            <h3 className="text-base font-extrabold text-slate-900">जेवण बंद करण्याची विनंती (Meal Skip)</h3>
-          </div>
-
-          <form onSubmit={handleSkipRequest} className="space-y-4 text-xs font-medium">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  सुरुवात तारीख *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={skipForm.startDate}
-                  onChange={(e) => setSkipForm({ ...skipForm, startDate: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  शेवटची तारीख *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={skipForm.endDate}
-                  onChange={(e) => setSkipForm({ ...skipForm, endDate: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                जेवणाचा प्रकार *
-              </label>
-              <select
-                value={skipForm.mealType}
-                onChange={(e) => setSkipForm({ ...skipForm, mealType: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-500"
-              >
-                <option value="ALL">सर्व वेळचे जेवण (संपूर्ण दिवस)</option>
-                <option value="BREAKFAST">फक्त सकाळचा नाश्ता</option>
-                <option value="LUNCH">फक्त दुपारचे जेवण</option>
-                <option value="DINNER">फक्त रात्रीचे जेवण</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                जेवण बंद करण्याचे कारण *
-              </label>
-              <textarea
-                required
-                rows={3}
-                placeholder="उदा. गावी जात आहे, कॉलेजची परीक्षा आहे, इत्यादी."
-                value={skipForm.reason}
-                onChange={(e) => setSkipForm({ ...skipForm, reason: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-500"
-              />
-            </div>
-
-            <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-[11px] leading-relaxed">
-              ⚠️ <strong>सूचना:</strong> जेवण तयार होण्यापूर्वी किमान २ तास आधी विनंती पाठवणे आवश्यक आहे जेणेकरून अन्न वाया जाणार नाही.
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs"
-            >
-              <Send className="w-4 h-4" />
-              <span>विनंती पाठवा (Send Skip Request)</span>
-            </button>
-          </form>
+        <div className="max-w-3xl mx-auto">
+          <OneTapMealSkipCard onUpdated={fetchHistory} />
         </div>
       )}
 
@@ -403,10 +328,13 @@ export const CustomerExtraMealsPage = () => {
                     {mealRequests.map((req) => (
                       <tr key={req.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-5 font-bold text-slate-900">
-                          {req.startDate} {req.endDate && req.endDate !== req.startDate ? `ते ${req.endDate}` : ''}
+                          {req.targetDateDisplay || req.startDate}
                         </td>
                         <td className="py-3 px-5 font-semibold text-slate-800">{req.mealType}</td>
-                        <td className="py-3 px-5 text-slate-600">{req.reason || '-'}</td>
+                        <td className="py-3 px-5 text-slate-600">
+                          {req.reason || '-'}
+                          {req.extensionDaysApplied > 0 ? ' (+1 दिवस मुदतवाढ)' : ''}
+                        </td>
                         <td className="py-3 px-5 text-right">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             req.status === 'APPROVED'

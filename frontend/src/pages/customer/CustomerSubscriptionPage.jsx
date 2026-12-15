@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { DashboardSkeleton } from '../../components/common/StatePrimitives';
 import { formatDateDDMMYYYY } from '../../utils/date';
+import { OneTapMealSkipCard } from '../../components/customer/OneTapMealSkipCard';
 
 export const CustomerSubscriptionPage = () => {
   const { user } = useAuth();
@@ -26,35 +27,36 @@ export const CustomerSubscriptionPage = () => {
 
   const customer = user?.customer;
 
-  useEffect(() => {
-    const fetchSubData = async () => {
-      setLoading(true);
-      try {
-        const [custRes, plansRes] = await Promise.allSettled([
-          customer?.id ? api.get(`/customers/${customer.id}`) : api.get('/customers/me/dashboard'),
-          api.get('/subscriptions/plans'),
-        ]);
+  const fetchSubData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [custRes, plansRes] = await Promise.allSettled([
+        customer?.id ? api.get(`/customers/${customer.id}`) : api.get('/customers/me/dashboard'),
+        api.get('/subscriptions/plans'),
+      ]);
 
-        if (custRes.status === 'fulfilled' && custRes.value?.data) {
-          const custObj = custRes.value.data.customer;
-          const activeSub =
-            custObj?.subscriptions?.find((s) => s.status === 'ACTIVE') ||
-            custObj?.subscriptions?.[0] ||
-            custObj?.subscription ||
-            null;
-          setSubscription(activeSub);
-        }
-        if (plansRes.status === 'fulfilled' && plansRes.value?.data?.plans) {
-          setPlans(plansRes.value.data.plans);
-        }
-      } catch (err) {
-        console.error('Failed to load subscription info', err);
-      } finally {
-        setLoading(false);
+      if (custRes.status === 'fulfilled' && custRes.value?.data) {
+        const custObj = custRes.value.data.customer;
+        const activeSub =
+          custObj?.subscriptions?.find((s) => s.status === 'ACTIVE') ||
+          custObj?.subscriptions?.[0] ||
+          custObj?.subscription ||
+          null;
+        setSubscription(activeSub);
       }
-    };
+      if (plansRes.status === 'fulfilled' && plansRes.value?.data?.plans) {
+        setPlans(plansRes.value.data.plans);
+      }
+    } catch (err) {
+      console.error('Failed to load subscription info', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [customer?.id]);
+
+  useEffect(() => {
     fetchSubData();
-  }, []);
+  }, [fetchSubData]);
 
   const calculateDaysLeft = (endDate) => {
     if (!endDate) return 0;
@@ -186,6 +188,9 @@ export const CustomerSubscriptionPage = () => {
             </div>
           )}
 
+          {/* One-Tap Meal Skip Card */}
+          <OneTapMealSkipCard onUpdated={fetchSubData} />
+
           {/* Timings & Rules Information */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xs space-y-3 sm:space-y-4">
@@ -214,10 +219,17 @@ export const CustomerSubscriptionPage = () => {
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 <span>नियम व सुट्टी धोरण</span>
               </h3>
-              <div className="space-y-2 text-xs text-slate-600">
+              <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
                 <p>• जेवणापूर्वी स्वतःचा वैयक्तिक QR कोड काऊंटरवर स्कॅन करणे अनिवार्य आहे.</p>
-                <p>• गावी जाताना किंवा जेवण बंद ठेवायचे असल्यास किमान २४ तास आधी 'अतिरिक्त जेवण / रजा' टॅबमधून विनंती पाठवावी.</p>
-                <p>• महिन्यात जास्तीत जास्त ४ सुट्ट्या सबस्क्रिप्शनमध्ये पुढे वाढवून दिल्या जातात.</p>
+                <p>
+                  • आजचे जेवण स्किप करण्यासाठी ठरलेल्या कटऑफ वेळेपूर्वी (दुपार १०:०० वा. / रात्र ५:०० वा. IST) वन-टॅप स्किप उपलब्ध आहे.
+                </p>
+                <p>
+                  • पुढील तारखेचे जेवण स्किप करण्यासाठी किमान २४ तास आधी विनंती पाठवणे आवश्यक असून, ती ॲडमिन मंजुरीनंतर लागू होते.
+                </p>
+                <p>
+                  • १-वेळच्या प्लॅनसाठी १ पात्र स्किप = +१ दिवस मुदतवाढ; २-वेळच्या प्लॅनसाठी एकाच दिवशी दुपार व रात्र दोन्ही स्किप केल्यास +१ दिवस मुदतवाढ (महिन्यात कमाल ४ दिवस; बिल सवलत लागू नाही).
+                </p>
                 <p>• इतर कोणत्याही मदतीसाठी संपर्क साधा: <span className="font-bold text-slate-900">९२०९१ ८४०३५</span>.</p>
               </div>
             </div>

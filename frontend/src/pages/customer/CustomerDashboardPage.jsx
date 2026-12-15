@@ -22,6 +22,7 @@ import {
 } from '../../components/common/StatePrimitives';
 import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
+import { OneTapMealSkipCard } from '../../components/customer/OneTapMealSkipCard';
 
 const getISTNowInfo = () => {
   const now = new Date();
@@ -288,6 +289,11 @@ export const CustomerDashboardPage = () => {
             })}
           </div>
         </section>
+
+        {/* ONE-TAP MEAL SKIP & AUTOMATIC SUBSCRIPTION EXTENSION */}
+        <OneTapMealSkipCard
+          onUpdated={() => fetchDashboard(selectedMonth, selectedYear, false)}
+        />
 
         {/* SECTION B: CUSTOMER PROFILE */}
         <section

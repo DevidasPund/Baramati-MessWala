@@ -1,3 +1,5 @@
+import { isRebateEligibleMealSkip } from '../services/mealSkipService.js';
+
 const IST_TIMEZONE = 'Asia/Kolkata';
 
 /**
@@ -56,11 +58,13 @@ export const buildMonthCalendarDays = ({
     const isSunday = new Date(Date.UTC(targetYear, targetMonth - 1, day)).getUTCDay() === 0;
 
     const dayAtts = monthlyAttendances.filter((a) => a.date === dStr);
-    const isSkipped = monthSkips.some((s) => {
+    const matchingSkips = monthSkips.filter((s) => {
       const sStart = formatISTDateString(s.startDate);
       const sEnd = s.endDate ? formatISTDateString(s.endDate) : sStart;
       return Boolean(sStart && dStr >= sStart && dStr <= (sEnd || sStart));
     });
+    const isSkipped = matchingSkips.length > 0;
+    const rebateSkipCount = matchingSkips.filter(isRebateEligibleMealSkip).length;
 
     let status = 'EMPTY';
     let mealsServed = [];
@@ -72,7 +76,11 @@ export const buildMonthCalendarDays = ({
       );
     } else if (isSkipped) {
       status = 'SKIPPED';
-      mealsServed = ['Meal Skipped (Rebate credited)'];
+      mealsServed = [
+        rebateSkipCount > 0
+          ? 'Meal Skipped (Rebate credited)'
+          : 'Meal Skipped (Subscription extension policy)',
+      ];
     } else if (isSunday && !isFuture && withinSubscription) {
       status = 'HOLIDAY';
       mealsServed = ['Mess Holiday'];
@@ -92,7 +100,7 @@ export const buildMonthCalendarDays = ({
         status === 'ATE'
           ? perMealRate * dayAtts.length
           : status === 'SKIPPED'
-          ? -perMealRate
+          ? (rebateSkipCount > 0 ? -perMealRate * rebateSkipCount : 0)
           : 0,
     });
   }

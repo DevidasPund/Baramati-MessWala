@@ -13,6 +13,12 @@ import { issueSignedCustomerQrToken } from '../utils/qrToken.js';
 import { ensureBcryptHash } from '../utils/passwordPolicy.js';
 import { buildMonthCalendarDays } from '../utils/attendanceCalendar.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import {
+  submitMealSkipRequest,
+  getCustomerMealSkipOverview,
+  isRebateEligibleMealSkip,
+  MealSkipError,
+} from '../services/mealSkipService.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -1204,6 +1210,8 @@ export const getCustomerDashboard = async (req, res, next) => {
       },
       plan: {
         name: planName,
+        endDate: activeSub?.endDate || null,
+        includedMeals: activeSub?.plan?.includedMeals || [],
         daysLeft,
         totalDays: activeSub?.plan?.durationDays || 30,
         progressPercent,
@@ -1316,7 +1324,8 @@ export const getDayDetails = async (req, res, next) => {
       });
     } else if (skips.length > 0) {
       status = 'SKIPPED';
-      charge = -70 * skips.length;
+      const rebateCount = skips.filter(isRebateEligibleMealSkip).length;
+      charge = rebateCount > 0 ? -70 * rebateCount : 0;
     } else if (dayDate.getDay() === 0 && isPast) {
       status = 'HOLIDAY';
       charge = 0;
@@ -1345,7 +1354,22 @@ export const getDayDetails = async (req, res, next) => {
   }
 };
 
-// 3. POST /api/customer/skip (Server-enforced cutoff, idempotent, no delivered skips)
+// 2b. GET /api/customer/skip-status (Server-authoritative eligibility, cutoffs, monthly quota & history)
+export const getCustomerSkipOverview = async (req, res, next) => {
+  try {
+    const customerId = req.user.customer?.id;
+    if (!customerId) {
+      return errorResponse(res, 'Customer profile not found.', 403);
+    }
+
+    const overview = await getCustomerMealSkipOverview({ db: prisma, customerId });
+    return successResponse(res, 'Meal skip status fetched', overview);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 3. POST /api/customer/skip (One-tap meal skip: same-day cutoff / future 24h notice, extension-only, concurrency-safe)
 export const skipMealCustomer = async (req, res, next) => {
   try {
     const customerId = req.user.customer?.id;
@@ -1353,78 +1377,35 @@ export const skipMealCustomer = async (req, res, next) => {
       return errorResponse(res, 'Customer profile not found.', 403);
     }
 
-    const { mealType = 'DINNER', reason } = req.body;
-    if (!['LUNCH', 'DINNER'].includes(mealType)) {
-      return errorResponse(res, 'Invalid meal type (must be LUNCH or DINNER).', 400);
-    }
-
-    const config = await getBusinessConfig();
-    const now = new Date();
-
-    // SERVER-SIDE CUTOFF ENFORCEMENT in Asia/Kolkata time
-    const cutoffPassed = checkMealCutoffPassed(mealType, config, now);
-    if (cutoffPassed) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cutoff passed, call the owner',
-        cutoffPassed: true,
-        cutoffTime: mealType === 'LUNCH' ? config.lunchCutoffTime : config.dinnerCutoffTime,
-      });
-    }
-
-    const todayStr = getTodayIST();
-    const start = getStartOfDayIST(todayStr);
-    const end = getEndOfDayIST(todayStr);
-
-    // RULE 1: Delivered meals CANNOT be skipped
-    const [existingAttendance, existingDabba] = await Promise.all([
-      prisma.attendance.findFirst({
-        where: { customerId, date: todayStr, mealType },
-      }),
-      prisma.dailyDabba.findFirst({
-        where: { customerId, date: todayStr, mealType, status: 'GIVEN' },
-      }),
-    ]);
-
-    if (existingAttendance || existingDabba) {
-      return errorResponse(res, 'Delivered meals cannot be skipped.', 400);
-    }
-
-    // RULE 2: IDEMPOTENCY — second skip returns existing request
-    const existingSkip = await prisma.mealRequest.findFirst({
-      where: {
-        customerId,
-        requestType: 'MEAL_SKIP',
-        mealType,
-        startDate: { lte: end },
-        endDate: { gte: start },
-      },
+    const { mealType = 'DINNER', date, targetDate, reason } = req.body;
+    const result = await submitMealSkipRequest({
+      db: prisma,
+      customerId,
+      actorUserId: req.user.id,
+      actorRole: req.user.role,
+      requestedCustomerId: req.body?.customerId || null,
+      mealType,
+      targetDate: targetDate || date || null,
+      reason,
     });
 
-    if (existingSkip) {
-      return successResponse(res, `${mealType === 'LUNCH' ? 'Lunch' : 'Dinner'} is already marked as skipped.`, {
-        request: existingSkip,
-        alreadySkipped: true,
-      });
-    }
-
-    const mealReq = await prisma.mealRequest.create({
+    return res.status(result.statusCode || 200).json({
+      success: true,
+      message: result.message,
       data: {
-        customerId,
-        requestType: 'MEAL_SKIP',
-        startDate: start,
-        endDate: end,
-        mealType,
-        reason: reason?.trim() || 'Customer marked skip from dashboard',
-        status: 'APPROVED',
+        request: result.request,
+        extension: result.extension,
+        alreadySkipped: false,
       },
-    });
-
-    return successResponse(res, `${mealType === 'LUNCH' ? 'Lunch' : 'Dinner'} skipped successfully. Your bill has been adjusted.`, {
-      request: mealReq,
-      alreadySkipped: false,
     });
   } catch (error) {
+    if (error instanceof MealSkipError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        ...error.extra,
+      });
+    }
     next(error);
   }
 };

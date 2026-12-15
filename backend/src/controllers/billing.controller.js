@@ -4,6 +4,7 @@ import { logAudit } from '../middleware/auditLogger.js';
 import { generateInvoicePDF } from '../utils/pdfInvoice.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { isRebateEligibleMealSkip } from '../services/mealSkipService.js';
 
 // Generate Bill for a single customer or batch for all active customers
 export const generateMonthlyBills = async (req, res, next) => {
@@ -114,7 +115,7 @@ export const generateMonthlyBills = async (req, res, next) => {
         }
       });
 
-      // 1. Calculate approved MEAL_SKIP leaves in this billing period for rebate deduction
+      // 1. Calculate approved rebate-eligible MEAL_SKIP leaves (exclude EXTENSION_ONLY skips to prevent double credit)
       const approvedLeaves = await prisma.mealRequest.findMany({
         where: {
           customerId: cust.id,
@@ -124,7 +125,8 @@ export const generateMonthlyBills = async (req, res, next) => {
         },
       });
 
-      const leavesCount = approvedLeaves.length;
+      const rebateEligibleLeaves = approvedLeaves.filter(isRebateEligibleMealSkip);
+      const leavesCount = rebateEligibleLeaves.length;
       let leaveRebateAmount = 0;
       let perMealRate = 0;
 

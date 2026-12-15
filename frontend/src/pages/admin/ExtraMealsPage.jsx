@@ -8,29 +8,38 @@ import { getStatusLabel } from '../../components/admin/DashboardSections';
 
 export const ExtraMealsPage = () => {
   const { isMarathi } = useLanguage();
+  const [activeTab, setActiveTab] = useState('skips'); // 'skips' | 'extra'
   const [extraMeals, setExtraMeals] = useState([]);
+  const [skipRequests, setSkipRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [decisionModal, setDecisionModal] = useState({ open: false, id: null, status: null, notes: '' });
+  const [decisionModal, setDecisionModal] = useState({
+    open: false,
+    kind: 'extra', // 'extra' | 'skip'
+    id: null,
+    status: null,
+    notes: '',
+  });
   const [savingDecision, setSavingDecision] = useState(false);
 
   const fetchExtraMeals = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
     try {
-      const res = await api.get('/extra-meals', {
-        params: { status: statusFilter !== 'ALL' ? statusFilter : undefined },
-      });
-      if (res?.data?.extraMeals) {
-        setExtraMeals(res.data.extraMeals);
-      } else {
-        setExtraMeals([]);
-      }
+      const params = { status: statusFilter !== 'ALL' ? statusFilter : undefined };
+      const [emRes, skipRes] = await Promise.all([
+        api.get('/extra-meals', { params }),
+        api.get('/extra-meals/requests', {
+          params: { ...params, requestType: 'MEAL_SKIP', limit: 100 },
+        }),
+      ]);
+      setExtraMeals(Array.isArray(emRes?.data?.extraMeals) ? emRes.data.extraMeals : []);
+      setSkipRequests(Array.isArray(skipRes?.data?.requests) ? skipRes.data.requests : []);
     } catch (err) {
       const msg = isMarathi
-        ? 'अतिरिक्त जेवण नोंदी लोड करता आल्या नाहीत.'
-        : 'Failed to load extra meal requests.';
+        ? 'अतिरिक्त जेवण व सुट्टी नोंदी लोड करता आल्या नाहीत.'
+        : 'Failed to load extra meal and skip requests.';
       setFetchError(msg);
       toast.error(msg);
     } finally {
@@ -47,20 +56,29 @@ export const ExtraMealsPage = () => {
     if (!decisionModal.id || !decisionModal.status) return;
     setSavingDecision(true);
     try {
-      const res = await api.put(`/extra-meals/${decisionModal.id}/status`, {
+      const endpoint =
+        decisionModal.kind === 'skip'
+          ? `/extra-meals/requests/${decisionModal.id}/status`
+          : `/extra-meals/${decisionModal.id}/status`;
+      const res = await api.put(endpoint, {
         status: decisionModal.status,
         adminNotes: decisionModal.notes.trim(),
       });
       toast.success(
-        res.message ||
+        res?.data?.message ||
+          res?.message ||
           (isMarathi
             ? `विनंती यशस्वीरित्या '${getStatusLabel(decisionModal.status, true)}' केली!`
             : `Request ${getStatusLabel(decisionModal.status, false).toLowerCase()} successfully!`)
       );
-      setDecisionModal({ open: false, id: null, status: null, notes: '' });
+      setDecisionModal({ open: false, kind: 'extra', id: null, status: null, notes: '' });
       fetchExtraMeals();
     } catch (err) {
-      toast.error(err.message || (isMarathi ? 'कृती अयशस्वी झाली.' : 'Action failed.'));
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          (isMarathi ? 'कृती अयशस्वी झाली.' : 'Action failed.')
+      );
     } finally {
       setSavingDecision(false);
     }
@@ -96,7 +114,28 @@ export const ExtraMealsPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-stretch sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
+          <div className="inline-flex bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setActiveTab('skips')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeTab === 'skips' ? 'bg-[#205D48] text-white' : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {isMarathi ? `जेवण स्किप (${skipRequests.length})` : `Meal Skips (${skipRequests.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('extra')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeTab === 'extra' ? 'bg-[#205D48] text-white' : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {isMarathi ? `अतिरिक्त जेवण (${extraMeals.length})` : `Extra Meals (${extraMeals.length})`}
+            </button>
+          </div>
+
           <Filter className="w-4 h-4 text-slate-600 shrink-0" />
           <select
             value={statusFilter}
@@ -120,6 +159,127 @@ export const ExtraMealsPage = () => {
         </div>
       </div>
 
+      {activeTab === 'skips' ? (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
+          {loading ? (
+            <div className="p-4 space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-20 bg-slate-100 rounded-2xl animate-pulse" />
+              ))}
+            </div>
+          ) : fetchError ? (
+            <div className="text-center py-14 px-4 space-y-3">
+              <AlertCircle className="w-9 h-9 text-rose-500 mx-auto" />
+              <p className="text-sm font-bold text-slate-800">{fetchError}</p>
+            </div>
+          ) : skipRequests.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th className="py-3 px-5">{isMarathi ? 'ग्राहक' : 'Customer'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'तारीख व जेवण' : 'Date & Meal'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'कारण / मुदतवाढ' : 'Reason & Extension'}</th>
+                    <th className="py-3 px-5">{isMarathi ? 'स्थिती' : 'Status'}</th>
+                    <th className="py-3 px-5 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                  {skipRequests.map((req) => (
+                    <tr key={req.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-5">
+                        <div className="font-bold text-slate-900">{req.customer?.name || 'Customer'}</div>
+                        <div className="text-[11px] font-mono text-slate-600">{req.customer?.customerCode}</div>
+                      </td>
+                      <td className="py-3.5 px-5">
+                        <span className="font-bold text-slate-900 font-mono">
+                          {req.targetDateDisplay || formatDateDDMMYYYY(req.startDate)}
+                        </span>
+                        <div className="text-[11px] font-semibold text-blue-700">
+                          {getMealTypeLabel(req.mealType)}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-5 max-w-xs">
+                        <div className="text-slate-800">{req.reason || '—'}</div>
+                        {req.extensionDaysApplied > 0 && (
+                          <div className="text-[11px] font-bold text-emerald-700">
+                            {isMarathi ? '+१ दिवस मुदतवाढ लागू' : '+1 day extended'}
+                          </div>
+                        )}
+                        {req.monthlyCapReached && (
+                          <div className="text-[11px] font-bold text-amber-800">
+                            {isMarathi ? 'महिना मर्यादा (४ दिवस) पूर्ण' : 'Monthly cap (4 days) reached'}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            req.status === 'APPROVED'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : req.status === 'PENDING'
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {getStatusLabel(req.status, isMarathi)}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-5 text-right">
+                        {req.status === 'PENDING' ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDecisionModal({
+                                  open: true,
+                                  kind: 'skip',
+                                  id: req.id,
+                                  status: 'APPROVED',
+                                  notes: '',
+                                })
+                              }
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+                            >
+                              {isMarathi ? 'मंजूर करा' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDecisionModal({
+                                  open: true,
+                                  kind: 'skip',
+                                  id: req.id,
+                                  status: 'REJECTED',
+                                  notes: '',
+                                })
+                              }
+                              className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold cursor-pointer"
+                            >
+                              {isMarathi ? 'नाकारा' : 'Reject'}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-slate-600 text-[11px] font-medium">
+                            {isMarathi ? 'प्रक्रिया पूर्ण' : 'Processed'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-16 space-y-2">
+              <Utensils className="w-8 h-8 text-slate-500 mx-auto" />
+              <p className="text-xs font-semibold text-slate-600">
+                {isMarathi ? 'कोणतीही जेवण स्किप विनंती आढळली नाही.' : 'No meal skip requests found.'}
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
           <div className="p-4 space-y-3">
@@ -187,14 +347,14 @@ export const ExtraMealsPage = () => {
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => setDecisionModal({ open: true, id: em.id, status: 'APPROVED', notes: '' })}
+                        onClick={() => setDecisionModal({ open: true, kind: 'extra', id: em.id, status: 'APPROVED', notes: '' })}
                         className="min-h-[40px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer"
                       >
                         {isMarathi ? 'मंजूर करा' : 'Approve'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDecisionModal({ open: true, id: em.id, status: 'REJECTED', notes: '' })}
+                        onClick={() => setDecisionModal({ open: true, kind: 'extra', id: em.id, status: 'REJECTED', notes: '' })}
                         className="min-h-[40px] px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold border border-rose-200 cursor-pointer"
                       >
                         {isMarathi ? 'नाकारा' : 'Reject'}
@@ -260,7 +420,7 @@ export const ExtraMealsPage = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                setDecisionModal({ open: true, id: em.id, status: 'APPROVED', notes: '' })
+                                setDecisionModal({ open: true, kind: 'extra', id: em.id, status: 'APPROVED', notes: '' })
                               }
                               className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
                             >
@@ -269,7 +429,7 @@ export const ExtraMealsPage = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                setDecisionModal({ open: true, id: em.id, status: 'REJECTED', notes: '' })
+                                setDecisionModal({ open: true, kind: 'extra', id: em.id, status: 'REJECTED', notes: '' })
                               }
                               className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                             >
@@ -297,6 +457,7 @@ export const ExtraMealsPage = () => {
           </div>
         )}
       </div>
+      )}
 
       {/* Inline Decision Note Modal */}
       {decisionModal.open && (
@@ -329,7 +490,7 @@ export const ExtraMealsPage = () => {
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setDecisionModal({ open: false, id: null, status: null, notes: '' })}
+                onClick={() => setDecisionModal({ open: false, kind: 'extra', id: null, status: null, notes: '' })}
                 className="flex-1 py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-xl cursor-pointer"
               >
                 {isMarathi ? 'रद्द करा' : 'Cancel'}
