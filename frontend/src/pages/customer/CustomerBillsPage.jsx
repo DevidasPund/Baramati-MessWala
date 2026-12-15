@@ -46,6 +46,8 @@ export const CustomerBillsPage = () => {
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [screenshotError, setScreenshotError] = useState('');
   const [submittingPayment, setSubmittingPayment] = useState(false);
+  const [paymentConfirmationStep, setPaymentConfirmationStep] = useState(null); // null | 'ASKING' | 'CONFIRMED'
+  const [idempotencyKey, setIdempotencyKey] = useState('');
 
   // Private Screenshot Viewer Modal State
   const [proofModal, setProofModal] = useState({ open: false, url: null, loading: false, paymentNumber: '' });
@@ -78,6 +80,15 @@ export const CustomerBillsPage = () => {
   }, []);
 
   const openPayModal = async (inv) => {
+    const remaining = Number(inv?.balanceDue || 0);
+    if (!inv || inv.status === 'PAID' || remaining <= 0) {
+      toast.error(
+        isMarathi
+          ? 'हे बिल आधीच पूर्ण भरले आहे किंवा कोणतीही थकबाकी नाही.'
+          : 'This invoice is already paid or has zero remaining balance.'
+      );
+      return;
+    }
     setSelectedInvoice(inv);
     setUpiIntent(null);
     setUpiError('');
@@ -85,6 +96,8 @@ export const CustomerBillsPage = () => {
     setTransactionRef('');
     setScreenshotFile(null);
     setScreenshotError('');
+    setPaymentConfirmationStep(null);
+    setIdempotencyKey(`upi-${inv.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     setPayModalOpen(true);
     setLoadingUpi(true);
 
@@ -116,27 +129,41 @@ export const CustomerBillsPage = () => {
     }
 
     if (!isLikelyMobileUpiDevice()) {
+      setPaymentConfirmationStep('ASKING');
       setUpiLaunchNotice(
         isMarathi
-          ? 'तुम्ही डेस्कटॉप/लॅपटॉपवर आहात. कृपया फोनवरील PhonePe, Google Pay किंवा BHIM अॅपने वरील QR कोड स्कॅन करा आणि नंतर खाली १२-अंकी UTR क्रमांक टाका.'
-          : 'You are on a desktop/laptop. Please scan the QR code above using PhonePe, Google Pay, or BHIM on your phone and enter the 12-digit UTR number below.'
+          ? 'तुम्ही डेस्कटॉप/लॅपटॉपवर आहात. कृपया फोनवरील PhonePe, Google Pay किंवा BHIM अॅपने वरील QR कोड स्कॅन करा आणि पेमेंट झाल्यावर खाली पुष्टी करा.'
+          : 'You are on a desktop/laptop. Please scan the QR code above using PhonePe, Google Pay, or BHIM on your phone and confirm below once paid.'
       );
       return;
     }
 
     try {
       window.location.href = upiIntent.upiUrl;
+      setPaymentConfirmationStep('ASKING');
       setUpiLaunchNotice(
         isMarathi
           ? 'UPI अॅप न उघडल्यास वरील QR कोड स्कॅन करा किंवा UPI ID कॉपी करून पेमेंट पूर्ण करा.'
           : 'If the UPI app does not open, scan the QR code above or copy the UPI ID to complete payment.'
       );
     } catch {
+      setPaymentConfirmationStep('ASKING');
       setUpiLaunchNotice(
         isMarathi
           ? 'या डिव्हाइसवर थेट UPI अॅप उघडता आले नाही. कृपया वरील QR कोड स्कॅन करून पेमेंट करा.'
           : 'Could not open a UPI app directly on this device. Please scan the QR code above to pay.'
       );
+    }
+  };
+
+  const handleCopyPayableAmount = async () => {
+    if (!upiIntent?.amount) return;
+    const amt = Number(upiIntent.amount).toFixed(2);
+    try {
+      await navigator.clipboard.writeText(amt);
+      toast.success(isMarathi ? `देय रक्कम कॉपी झाली: ₹${amt}` : `Payable amount copied: ₹${amt}`);
+    } catch {
+      toast.error(isMarathi ? 'रक्कम कॉपी करता आली नाही' : 'Could not copy amount');
     }
   };
 
@@ -198,12 +225,18 @@ export const CustomerBillsPage = () => {
       formData.append('amount', String(upiIntent.amount));
       formData.append('paymentMethod', 'UPI');
       formData.append('transactionRef', utrValidation.normalized);
+      if (idempotencyKey) {
+        formData.append('idempotencyKey', idempotencyKey);
+      }
       if (screenshotFile) {
         formData.append('screenshot', screenshotFile);
       }
 
       const res = await api.post('/payments', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
       });
 
       toast.success(
@@ -671,6 +704,34 @@ export const CustomerBillsPage = () => {
               </div>
             ) : upiIntent ? (
               <>
+                {/* Invoice Amount Breakdown (Total, Paid, Remaining, Payable) */}
+                <div className="rounded-2xl bg-[#F4F6F1] border border-[#EAE3D2] p-3.5 grid grid-cols-3 gap-2 text-center text-xs">
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-600 uppercase">
+                      {isMarathi ? 'एकूण बिल' : 'Total Invoice'}
+                    </div>
+                    <div className="font-mono font-extrabold text-slate-900 mt-0.5">
+                      ₹{Number(selectedInvoice.totalAmount || 0).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-600 uppercase">
+                      {isMarathi ? 'आधी भरलेले' : 'Already Paid'}
+                    </div>
+                    <div className="font-mono font-extrabold text-[#1A6B48] mt-0.5">
+                      ₹{Number(selectedInvoice.paidAmount || 0).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-600 uppercase">
+                      {isMarathi ? 'बाकी रक्कम' : 'Remaining'}
+                    </div>
+                    <div className="font-mono font-extrabold text-[#B8322C] mt-0.5">
+                      ₹{Number(selectedInvoice.balanceDue || 0).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Amount Banner */}
                 <div className="rounded-2xl bg-[#F0F6F2] border border-[#CCE6D8] p-4 flex items-center justify-between gap-3">
                   <div>
@@ -679,8 +740,18 @@ export const CustomerBillsPage = () => {
                     </div>
                     <div className="text-[11px] text-slate-600">{upiIntent.businessName} • {upiIntent.currency}</div>
                   </div>
-                  <div className="text-2xl font-black text-[#123F30] font-mono">
-                    ₹{Number(upiIntent.amount).toLocaleString('en-IN')}
+                  <div className="flex items-center gap-2">
+                    <div className="text-2xl font-black text-[#123F30] font-mono">
+                      ₹{Number(upiIntent.amount).toLocaleString('en-IN')}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyPayableAmount}
+                      title={isMarathi ? 'रक्कम कॉपी करा' : 'Copy payable amount'}
+                      className="p-1.5 rounded-lg bg-white border border-[#CCE6D8] text-[#205D48] hover:bg-[#FAF6ED] cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -748,6 +819,38 @@ export const CustomerBillsPage = () => {
                   {upiLaunchNotice && (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
                       {upiLaunchNotice}
+                    </div>
+                  )}
+
+                  {paymentConfirmationStep === 'ASKING' && (
+                    <div className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#EAE3D2] space-y-2.5 text-xs">
+                      <div className="font-extrabold text-[#123F30]">
+                        {isMarathi ? 'तुम्ही पेमेंट पूर्ण केले आहे का?' : 'Have you completed the payment?'}
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        {isMarathi
+                          ? 'फक्त पेमेंट पूर्ण झाल्यावरच खाली UTR क्रमांक सादर करा. पेमेंट अयशस्वी झाल्यास पुन्हा प्रयत्न करा.'
+                          : 'Only submit UTR details after completing payment. If payment was cancelled or failed, retry below.'}
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentConfirmationStep('CONFIRMED')}
+                          className="flex-1 py-2 px-3 rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white font-bold text-[11px] min-h-[38px] cursor-pointer"
+                        >
+                          {isMarathi ? 'होय, पेमेंट झाले' : 'Yes, I Paid'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentConfirmationStep(null);
+                            setUpiLaunchNotice('');
+                          }}
+                          className="flex-1 py-2 px-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-[11px] min-h-[38px] cursor-pointer"
+                        >
+                          {isMarathi ? 'नाही, पुन्हा प्रयत्न करा' : 'No, Retry'}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

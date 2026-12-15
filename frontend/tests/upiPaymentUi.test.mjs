@@ -108,6 +108,16 @@ test('CustomerBillsPage and admin viewers use verified UPI intent, protected scr
   assert.match(billsSrc, /\/receipt\/pdf/);
   assert.match(billsSrc, /fetchProtectedScreenshotUrl/);
 
+  // Phase 7: Invoice breakdown, zero/paid guard, copy payable amount, confirmation prompt, and idempotencyKey
+  assert.match(billsSrc, /inv\.status === 'PAID' \|\| remaining <= 0/);
+  assert.match(billsSrc, /selectedInvoice\.totalAmount/);
+  assert.match(billsSrc, /selectedInvoice\.paidAmount/);
+  assert.match(billsSrc, /selectedInvoice\.balanceDue/);
+  assert.match(billsSrc, /handleCopyPayableAmount/);
+  assert.match(billsSrc, /Have you completed the payment\?/);
+  assert.match(billsSrc, /तुम्ही पेमेंट पूर्ण केले आहे का\?/);
+  assert.match(billsSrc, /Idempotency-Key/);
+
   // Ensure service role keys are never present anywhere in frontend/src
   const checkFiles = [
     'services/api.js',

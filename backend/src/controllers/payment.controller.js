@@ -16,7 +16,13 @@ import { uploadDir } from '../middleware/upload.js';
 import { persistUpload } from '../utils/persistUpload.js';
 import { validateTransactionRef } from '../utils/utrValidator.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
-import { buildUpiPaymentUri, buildUpiTransactionRef, isValidUpiId } from '../utils/upi.js';
+import {
+  buildUpiPaymentUri,
+  buildUpiTransactionRef,
+  isValidUpiId,
+  DEFAULT_BUSINESS_UPI_ID,
+  DEFAULT_BUSINESS_PAYEE_NAME,
+} from '../utils/upi.js';
 
 export const VALID_PAYMENT_METHODS = ['UPI', 'CASH'];
 export const MAX_PAYMENT_AMOUNT = 500000;
@@ -125,9 +131,9 @@ export const getUpiPaymentIntent = async (req, res, next) => {
       return errorResponse(res, 'Customer not found.', 404, { code: 'CUSTOMER_NOT_FOUND' });
     }
 
-    const businessName = settings?.businessName || 'Baramati Messwala';
-    const payeeName = settings?.upiPayeeName || businessName;
-    const rawUpiId = settings?.upiId || '';
+    const businessName = settings?.businessName || DEFAULT_BUSINESS_PAYEE_NAME;
+    const payeeName = settings?.upiPayeeName || DEFAULT_BUSINESS_PAYEE_NAME;
+    const rawUpiId = (settings?.upiId || process.env.OWNER_UPI_ID || DEFAULT_BUSINESS_UPI_ID).trim();
 
     if (!isValidUpiId(rawUpiId)) {
       return errorResponse(
@@ -178,8 +184,8 @@ export const getUpiPaymentIntent = async (req, res, next) => {
     const refSeed = invoice ? invoice.invoiceNumber : customer.customerCode;
     const transactionRef = buildUpiTransactionRef(refSeed);
     const transactionNote = invoice
-      ? `MessMate ${invoice.invoiceNumber}`
-      : `MessMate ${customer.customerCode}`;
+      ? `Invoice Payment ${invoice.invoiceNumber}`
+      : `Invoice Payment ${customer.customerCode}`;
 
     const built = buildUpiPaymentUri({
       upiId: rawUpiId,
@@ -282,7 +288,9 @@ export const createPayment = async (req, res, next) => {
         },
       });
       if (dupRef) {
-        return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409);
+        return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409, {
+          code: 'DUPLICATE_TRANSACTION_REF',
+        });
       }
     }
 
@@ -290,21 +298,26 @@ export const createPayment = async (req, res, next) => {
     if (invoiceId) {
       invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
       if (!invoice) {
-        return errorResponse(res, 'Invoice not found', 404);
+        return errorResponse(res, 'Invoice not found', 404, { code: 'INVOICE_NOT_FOUND' });
       }
       if (invoice.customerId !== targetCustomerId) {
-        return errorResponse(res, 'Invoice does not belong to the specified customer.', 403);
+        return errorResponse(res, 'Invoice does not belong to the specified customer.', 403, {
+          code: 'INVOICE_CUSTOMER_MISMATCH',
+        });
       }
       if (req.user.role === 'CUSTOMER') {
         const remaining = Number(invoice.balanceDue || 0);
         if (invoice.status === 'PAID' || remaining <= 0) {
-          return errorResponse(res, 'हे बिल आधीच पूर्ण भरले आहे. (This invoice has no remaining balance due.)', 400);
+          return errorResponse(res, 'हे बिल आधीच पूर्ण भरले आहे. (This invoice has no remaining balance due.)', 400, {
+            code: 'NO_DUE_BALANCE',
+          });
         }
         if (numericAmount > remaining) {
           return errorResponse(
             res,
             `पेमेंट रक्कम बिलाच्या बाकी रकमेपेक्षा (₹${remaining}) जास्त असू शकत नाही. (Payment amount exceeds remaining invoice balance.)`,
-            400
+            400,
+            { code: 'INVALID_AMOUNT' }
           );
         }
       }

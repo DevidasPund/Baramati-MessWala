@@ -2,6 +2,8 @@ import crypto from 'crypto';
 
 const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/;
 export const MAX_UPI_AMOUNT = 500000;
+export const DEFAULT_BUSINESS_UPI_ID = 'baramatimesswala@upi';
+export const DEFAULT_BUSINESS_PAYEE_NAME = 'Baramati Messwala';
 
 /**
  * Validates a UPI Virtual Payment Address (VPA) such as merchant@okaxis.
