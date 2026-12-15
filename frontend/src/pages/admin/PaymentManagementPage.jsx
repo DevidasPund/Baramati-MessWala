@@ -111,7 +111,7 @@ export const PaymentManagementPage = () => {
         api.get('/payments/stats'),
         api.get('/payments', { params: { page: 1, limit: 150 } }),
         api.get('/invoices', { params: { page: 1, limit: 150 } }),
-        api.get('/customers', { params: { page: 1, limit: 150 } }),
+        api.get('/customers', { params: { page: 1, limit: 100 } }),
       ]);
       if (statsRes?.data) setStats(statsRes.data);
       setPayments(payRes?.data?.payments || []);

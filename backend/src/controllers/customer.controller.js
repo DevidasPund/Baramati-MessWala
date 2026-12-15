@@ -19,156 +19,19 @@ import {
   isRebateEligibleMealSkip,
   MealSkipError,
 } from '../services/mealSkipService.js';
+import {
+  queryAdminCustomers,
+  CustomerQueryValidationError,
+} from '../services/customerSearchService.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
-    const {
-      search = '',
-      status,
-      planId,
-      paymentStatus,
-      sortBy = 'newest',
-      page = 1,
-      limit = 10,
-    } = req.query;
-
-    const currentPage = Math.max(1, Number(page) || 1);
-    const take = Math.max(1, Math.min(200, Number(limit) || 10));
-    const skip = (currentPage - 1) * take;
-    const now = new Date();
-    const in7Days = new Date(now.getTime() + 7 * 86400000);
-
-    const where = {};
-
-    if (status && status !== 'ALL') {
-      if (status === 'ACTIVE' || status === 'APPROVED') {
-        where.status = { in: ['ACTIVE', 'APPROVED'] };
-      } else if (status === 'INACTIVE') {
-        where.status = { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] };
-      } else if (status === 'EXPIRING_SOON') {
-        where.subscriptions = {
-          some: { status: 'ACTIVE', endDate: { gte: now, lte: in7Days } },
-        };
-      } else {
-        where.status = status;
-      }
-    }
-
-    if (planId && planId !== 'ALL') {
-      where.subscriptions = {
-        some: { planId, status: { in: ['ACTIVE', 'PAUSED'] } },
-      };
-    }
-
-    if (paymentStatus === 'UNPAID') {
-      where.invoices = {
-        some: { status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] }, balanceDue: { gt: 0 } },
-      };
-    } else if (paymentStatus === 'PAID') {
-      where.invoices = {
-        none: { status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] }, balanceDue: { gt: 0 } },
-      };
-    }
-
-    if (search.trim()) {
-      where.OR = [
-        { name: { contains: search.trim(), mode: 'insensitive' } },
-        { phone: { contains: search.trim() } },
-        { customerCode: { contains: search.trim(), mode: 'insensitive' } },
-        { email: { contains: search.trim(), mode: 'insensitive' } },
-      ];
-    }
-
-    const dbOrderBy =
-      sortBy === 'oldest'
-        ? { createdAt: 'asc' }
-        : sortBy === 'name_asc'
-        ? { name: 'asc' }
-        : { createdAt: 'desc' };
-
-    const requiresMemorySort = sortBy === 'outstanding_desc' || sortBy === 'expiry_asc';
-
-    const customerInclude = {
-      subscriptions: {
-        include: { plan: true },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-      },
-      invoices: {
-        where: {
-          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
-          balanceDue: { gt: 0 },
-        },
-        select: {
-          id: true,
-          invoiceNumber: true,
-          balanceDue: true,
-          dueDate: true,
-          status: true,
-        },
-      },
-    };
-
-    const [
-      total,
-      rawCustomers,
-      totalCustomers,
-      activeCount,
-      pendingCount,
-      inactiveCount,
-      expiringSubCount,
-    ] = await Promise.all([
-      prisma.customer.count({ where }),
-      prisma.customer.findMany({
-        where,
-        ...(requiresMemorySort ? {} : { skip, take }),
-        orderBy: dbOrderBy,
-        include: customerInclude,
-      }),
-      prisma.customer.count(),
-      prisma.customer.count({ where: { status: { in: ['ACTIVE', 'APPROVED'] } } }),
-      prisma.customer.count({ where: { status: 'PENDING_APPROVAL' } }),
-      prisma.customer.count({ where: { status: { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] } } }),
-      prisma.subscription.count({
-        where: { status: 'ACTIVE', endDate: { gte: now, lte: in7Days } },
-      }),
-    ]);
-
-    const enriched = rawCustomers.map((c) => {
-      const pendingBalance = (c.invoices || []).reduce((s, inv) => s + Number(inv.balanceDue || 0), 0);
-      return { ...c, pendingBalance };
-    });
-
-    let finalList = enriched;
-    if (sortBy === 'outstanding_desc') {
-      finalList = [...enriched].sort((a, b) => b.pendingBalance - a.pendingBalance).slice(skip, skip + take);
-    } else if (sortBy === 'expiry_asc') {
-      finalList = [...enriched]
-        .sort((a, b) => {
-          const aEnd = a.subscriptions?.[0]?.endDate ? new Date(a.subscriptions[0].endDate).getTime() : Number.MAX_SAFE_INTEGER;
-          const bEnd = b.subscriptions?.[0]?.endDate ? new Date(b.subscriptions[0].endDate).getTime() : Number.MAX_SAFE_INTEGER;
-          return aEnd - bEnd;
-        })
-        .slice(skip, skip + take);
-    }
-
-    return successResponse(res, 'Customers fetched', {
-      customers: finalList,
-      summary: {
-        totalCustomers,
-        activeCustomers: activeCount,
-        pendingApprovals: pendingCount,
-        inactiveCustomers: inactiveCount,
-        expiringSubscriptions: expiringSubCount,
-      },
-      pagination: {
-        total,
-        page: currentPage,
-        limit: take,
-        totalPages: Math.max(1, Math.ceil(total / take)),
-      },
-    });
+    const result = await queryAdminCustomers(req.query, prisma);
+    return successResponse(res, 'Customers fetched', result);
   } catch (error) {
+    if (error instanceof CustomerQueryValidationError) {
+      return errorResponse(res, error.message, error.statusCode, { code: error.code });
+    }
     next(error);
   }
 };

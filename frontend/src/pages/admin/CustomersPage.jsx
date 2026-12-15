@@ -46,12 +46,14 @@ export const CustomersPage = () => {
 
   // Filters & Sorting
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'ALL');
   const [planFilter, setPlanFilter] = useState('ALL');
   const [paymentFilter, setPaymentFilter] = useState(() => searchParams.get('paymentStatus') || 'ALL');
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ totalPages: 1, total: 0 });
+  const [pageLimit, setPageLimit] = useState(20);
+  const [pagination, setPagination] = useState({ totalPages: 0, total: 0, page: 1, limit: 20 });
 
   // Modals
   const [addModalOpen, setAddModalOpen] = useState(() => searchParams.get('action') === 'new');
@@ -72,6 +74,13 @@ export const CustomersPage = () => {
     if (qpStatus) setStatusFilter(qpStatus);
   }, [searchParams]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchCustomers = useCallback(async () => {
     if (abortRef.current) {
       abortRef.current.abort();
@@ -85,13 +94,13 @@ export const CustomersPage = () => {
       const res = await api.get('/customers', {
         signal: controller.signal,
         params: {
-          search,
+          search: debouncedSearch || undefined,
           status: statusFilter,
           planId: planFilter,
           paymentStatus: paymentFilter === 'ALL' ? undefined : paymentFilter,
           sortBy,
           page,
-          limit: 10,
+          limit: pageLimit,
         },
       });
       if (controller.signal.aborted) return;
@@ -114,7 +123,7 @@ export const CustomersPage = () => {
         setLoading(false);
       }
     }
-  }, [search, statusFilter, planFilter, paymentFilter, sortBy, page, isMarathi]);
+  }, [debouncedSearch, statusFilter, planFilter, paymentFilter, sortBy, page, pageLimit, isMarathi]);
 
   useEffect(() => {
     fetchCustomers();
@@ -463,6 +472,7 @@ export const CustomersPage = () => {
               type="button"
               onClick={() => {
                 setSearch('');
+                setDebouncedSearch('');
                 setStatusFilter('ALL');
                 setPlanFilter('ALL');
                 setPaymentFilter('ALL');
@@ -764,25 +774,42 @@ export const CustomersPage = () => {
         )}
 
         {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-[#F5EFE6] flex items-center justify-between text-xs text-stone-600 font-bold">
-            <span>
-              {isMarathi ? `पान ${page} / ${pagination.totalPages} (${pagination.total} ग्राहक)` : `Page ${page} of ${pagination.totalPages} (${pagination.total})`}
-            </span>
+        {!loading && !fetchError && pagination.total > 0 && (
+          <div className="px-4 py-3 border-t border-[#F5EFE6] flex flex-wrap items-center justify-between gap-3 text-xs text-stone-700 font-bold">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                {isMarathi
+                  ? `पान ${page} / ${Math.max(1, pagination.totalPages)} (एकूण ${pagination.total} ग्राहक)`
+                  : `Page ${page} of ${Math.max(1, pagination.totalPages)} (${pagination.total} total)`}
+              </span>
+              <select
+                value={pageLimit}
+                onChange={(e) => {
+                  setPageLimit(Number(e.target.value));
+                  setPage(1);
+                }}
+                aria-label={isMarathi ? 'प्रति पान ग्राहक संख्या' : 'Rows per page'}
+                className="px-2 py-1 bg-[#FAF6ED] border border-[#EAE3D2] rounded-lg text-xs font-bold text-[#123F30]"
+              >
+                <option value={10}>{isMarathi ? '10 प्रति पान' : '10 / page'}</option>
+                <option value={20}>{isMarathi ? '20 प्रति पान' : '20 / page'}</option>
+                <option value={50}>{isMarathi ? '50 प्रति पान' : '50 / page'}</option>
+              </select>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-75 cursor-pointer"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] text-[#123F30] rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
-                {isMarathi ? 'मागे' : 'Prev'}
+                {isMarathi ? 'मागे' : 'Previous'}
               </button>
               <button
                 type="button"
-                disabled={page >= pagination.totalPages}
-                onClick={() => setPage(page + 1)}
-                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl disabled:opacity-75 cursor-pointer"
+                disabled={page >= Math.max(1, pagination.totalPages)}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1.5 min-h-[36px] bg-[#FAF6ED] border border-[#EAE3D2] text-[#123F30] rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isMarathi ? 'पुढे' : 'Next'}
               </button>

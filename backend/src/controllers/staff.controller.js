@@ -4,6 +4,10 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { getTodayIST } from '../utils/timezone.js';
 import { ensureBcryptHash, validatePasswordPolicy } from '../utils/passwordPolicy.js';
+import {
+  queryStaffCustomers,
+  CustomerQueryValidationError,
+} from '../services/customerSearchService.js';
 
 export const getStaffMembers = async (req, res, next) => {
   try {
@@ -164,46 +168,12 @@ export const getStaffDashboard = async (req, res, next) => {
 // Safe Customer Directory Search for Staff (No billing/PIN/CRUD exposure)
 export const searchCustomersForStaff = async (req, res, next) => {
   try {
-    const { search = '', limit = 10 } = req.query;
-    const take = Math.min(25, Math.max(1, Number(limit) || 10));
-    const q = String(search).trim();
-    if (!q) {
-      return successResponse(res, 'Customers fetched', { customers: [] });
-    }
-
-    const customers = await prisma.customer.findMany({
-      where: {
-        OR: [
-          { name: { contains: q, mode: 'insensitive' } },
-          { phone: { contains: q } },
-          { customerCode: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-      take,
-      select: {
-        id: true,
-        name: true,
-        customerCode: true,
-        phone: true,
-        status: true,
-        subscriptions: {
-          where: { status: 'ACTIVE' },
-          take: 1,
-          orderBy: { createdAt: 'desc' },
-          select: {
-            id: true,
-            status: true,
-            endDate: true,
-            plan: {
-              select: { name: true, includedMeals: true },
-            },
-          },
-        },
-      },
-    });
-
-    return successResponse(res, 'Customers fetched', { customers });
+    const result = await queryStaffCustomers(req.query, prisma);
+    return successResponse(res, 'Customers fetched', result);
   } catch (error) {
+    if (error instanceof CustomerQueryValidationError) {
+      return errorResponse(res, error.message, error.statusCode, { code: error.code });
+    }
     next(error);
   }
 };

@@ -1,37 +1,86 @@
-import React, { useState } from 'react';
-import { Search, User, Phone, CheckCircle2, XCircle, PauseCircle } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Search, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 
+const STAFF_PAGE_LIMIT = 20;
+
 export const StaffCustomerSearchPage = () => {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [page, setPage] = useState(1);
   const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: STAFF_PAGE_LIMIT, totalPages: 0 });
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
+  const abortRef = useRef(null);
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const fetchStaffCustomers = useCallback(async (searchValue = debouncedQuery, targetPage = page) => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setLoading(true);
-    setHasSearched(true);
+    setFetchError(null);
     try {
-      const res = await api.get('/staff/customers-search', { params: { search: query.trim(), limit: 10 } });
-      if (res?.data?.customers) {
-        setResults(res.data.customers);
+      const res = await api.get('/staff/customers-search', {
+        signal: controller.signal,
+        params: {
+          search: searchValue || undefined,
+          page: targetPage,
+          limit: STAFF_PAGE_LIMIT,
+        },
+      });
+      if (controller.signal.aborted) return;
+      setResults(res?.data?.customers || []);
+      if (res?.data?.pagination) {
+        setPagination(res.data.pagination);
       }
     } catch (err) {
-      toast.error('Search failed');
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || controller.signal.aborted) {
+        return;
+      }
+      const msg = 'Failed to search customer directory. Please try again.';
+      setFetchError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
+  }, [debouncedQuery, page]);
+
+  useEffect(() => {
+    fetchStaffCustomers(debouncedQuery, page);
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
+  }, [fetchStaffCustomers, debouncedQuery, page]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    setPage(1);
+    setDebouncedQuery(trimmed);
+    fetchStaffCustomers(trimmed, 1);
   };
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <div>
         <h2 className="text-xl font-bold text-slate-900">Customer Directory Search</h2>
-        <p className="text-xs text-slate-500">Quickly verify active meal plan, phone number, and status</p>
+        <p className="text-xs text-slate-600">Quickly verify active meal plan, phone number, and status</p>
       </div>
 
       <form onSubmit={handleSearch} className="flex gap-2">
@@ -39,17 +88,20 @@ export const StaffCustomerSearchPage = () => {
           <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-3" />
           <input
             type="text"
-            required
             placeholder="Search by customer name, phone number, or BMW-2026-..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 shadow-2xs"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Search customer directory"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-blue-600 shadow-2xs"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors"
+          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
         >
           {loading ? 'Searching...' : 'Search'}
         </button>
@@ -58,7 +110,22 @@ export const StaffCustomerSearchPage = () => {
       {/* Results */}
       <div className="space-y-3">
         {loading ? (
-          <div className="p-8 text-center text-xs text-slate-600">Searching directory...</div>
+          <div className="p-8 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
+            Loading customer directory...
+          </div>
+        ) : fetchError ? (
+          <div className="p-8 text-center space-y-3 bg-white rounded-2xl border border-rose-200">
+            <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
+            <p className="text-xs font-bold text-slate-800">{fetchError}</p>
+            <button
+              type="button"
+              onClick={() => fetchStaffCustomers(debouncedQuery, page)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : results.length > 0 ? (
           results.map((c) => {
             const activeSub = c.subscriptions?.[0];
@@ -76,10 +143,10 @@ export const StaffCustomerSearchPage = () => {
                   </div>
 
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    c.status === 'ACTIVE'
+                    c.status === 'ACTIVE' || c.status === 'APPROVED'
                       ? 'bg-emerald-50 text-emerald-700'
                       : c.status === 'PAUSED'
-                      ? 'bg-amber-50 text-amber-700'
+                      ? 'bg-amber-50 text-amber-800'
                       : 'bg-rose-50 text-rose-700'
                   }`}>
                     {c.status}
@@ -90,7 +157,7 @@ export const StaffCustomerSearchPage = () => {
                   {activeSub ? (
                     <>
                       <div className="font-bold text-slate-800">Plan: {activeSub.plan.name}</div>
-                      <div className="text-slate-500 text-[11px]">
+                      <div className="text-slate-600 text-[11px]">
                         Valid till: <strong>{new Date(activeSub.endDate).toLocaleDateString()}</strong> | Included: {activeSub.plan.includedMeals.join(', ')}
                       </div>
                     </>
@@ -101,12 +168,40 @@ export const StaffCustomerSearchPage = () => {
               </div>
             );
           })
-        ) : hasSearched ? (
-          <div className="p-10 text-center text-xs text-slate-600 bg-white rounded-2xl border border-slate-200">
-            No matching customers found for "{query}".
+        ) : (
+          <div className="p-10 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
+            {debouncedQuery
+              ? `No matching customers found for "${debouncedQuery}".`
+              : 'No customers found in directory.'}
           </div>
-        ) : null}
+        )}
       </div>
+
+      {!loading && !fetchError && pagination.total > 0 && (
+        <div className="px-4 py-3 bg-white rounded-2xl border border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>
+            Page {page} of {Math.max(1, pagination.totalPages)} ({pagination.total} total)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= Math.max(1, pagination.totalPages)}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

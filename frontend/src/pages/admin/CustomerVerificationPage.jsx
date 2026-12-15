@@ -45,16 +45,27 @@ const formatLocalizedReason = (rawReason, isMarathi) => {
 export const CustomerVerificationPage = () => {
   const { isMarathi } = useLanguage();
   const [customers, setCustomers] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 0 });
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [actionModal, setActionModal] = useState({ open: false, type: null, reason: '' });
   const [passwordModal, setPasswordModal] = useState({ open: false, newPassword: '' });
   const [actionLoading, setActionLoading] = useState(false);
   const abortRef = useRef(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const fetchCustomers = useCallback(async () => {
     if (abortRef.current) {
@@ -66,16 +77,27 @@ export const CustomerVerificationPage = () => {
     setLoading(true);
     setFetchError(null);
     try {
-      const res = await api.get('/customers?limit=250', { signal: controller.signal });
+      const res = await api.get('/customers', {
+        signal: controller.signal,
+        params: {
+          page,
+          limit: 20,
+          search: debouncedSearch || undefined,
+          status: filterStatus === 'ALL' ? undefined : filterStatus,
+          sortBy: 'newest',
+        },
+      });
       if (controller.signal.aborted) return;
       if (res?.data?.customers) {
-        // Put PENDING_APPROVAL registrations first so the owner immediately sees who needs permission
+        // Put PENDING_APPROVAL registrations first within the current page
         const sorted = [...res.data.customers].sort((a, b) => {
           if (a.status === 'PENDING_APPROVAL' && b.status !== 'PENDING_APPROVAL') return -1;
           if (a.status !== 'PENDING_APPROVAL' && b.status === 'PENDING_APPROVAL') return 1;
-          return new Date(b.createdAt) - new Date(a.createdAt);
+          return 0;
         });
         setCustomers(sorted);
+        if (res.data.summary) setSummary(res.data.summary);
+        if (res.data.pagination) setPagination(res.data.pagination);
         setHasLoaded(true);
       }
     } catch (err) {
@@ -92,7 +114,7 @@ export const CustomerVerificationPage = () => {
         setLoading(false);
       }
     }
-  }, [isMarathi]);
+  }, [page, debouncedSearch, filterStatus, isMarathi]);
 
   useEffect(() => {
     fetchCustomers();
@@ -177,24 +199,10 @@ export const CustomerVerificationPage = () => {
     }
   };
 
-  const filtered = customers.filter((c) => {
-    const matchesFilter =
-      filterStatus === 'ALL' ||
-      (filterStatus === 'PENDING_APPROVAL' && c.status === 'PENDING_APPROVAL') ||
-      (filterStatus === 'APPROVED' && (c.status === 'APPROVED' || c.status === 'ACTIVE')) ||
-      (filterStatus === 'REJECTED' && c.status === 'REJECTED') ||
-      (filterStatus === 'SUSPENDED' && c.status === 'SUSPENDED');
+  const filtered = customers;
 
-    const matchesSearch =
-      (c.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (c.phone || '').includes(searchTerm) ||
-      (c.customerCode && c.customerCode.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    return matchesFilter && matchesSearch;
-  });
-
-  const pendingCount = customers.filter((c) => c.status === 'PENDING_APPROVAL').length;
-  const approvedCount = customers.filter((c) => c.status === 'APPROVED' || c.status === 'ACTIVE').length;
+  const pendingCount = summary?.pendingApprovals ?? customers.filter((c) => c.status === 'PENDING_APPROVAL').length;
+  const approvedCount = summary?.activeCustomers ?? customers.filter((c) => c.status === 'APPROVED' || c.status === 'ACTIVE').length;
   const suspendedCount = customers.filter((c) => c.status === 'SUSPENDED').length;
   const rejectedCount = customers.filter((c) => c.status === 'REJECTED').length;
 
@@ -316,7 +324,10 @@ export const CustomerVerificationPage = () => {
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             placeholder={
               isMarathi
                 ? 'नावाने, मोबाइल नंबरने किंवा ग्राहक कोडने शोधा...'
@@ -331,7 +342,10 @@ export const CustomerVerificationPage = () => {
             <button
               key={st}
               type="button"
-              onClick={() => setFilterStatus(st)}
+              onClick={() => {
+                setFilterStatus(st);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 filterStatus === st
                   ? 'bg-[#205D48] text-white'
@@ -541,6 +555,34 @@ export const CustomerVerificationPage = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {!loading && !fetchError && pagination.totalPages > 1 && (
+        <div className="bg-white rounded-2xl border border-[#EAE3D2] px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>
+            {isMarathi
+              ? `पान ${page} / ${pagination.totalPages} (${pagination.total})`
+              : `Page ${page} of ${pagination.totalPages} (${pagination.total})`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl disabled:opacity-60 cursor-pointer"
+            >
+              {isMarathi ? 'मागे' : 'Previous'}
+            </button>
+            <button
+              type="button"
+              disabled={page >= pagination.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl disabled:opacity-60 cursor-pointer"
+            >
+              {isMarathi ? 'पुढे' : 'Next'}
+            </button>
+          </div>
         </div>
       )}
 

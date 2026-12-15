@@ -216,11 +216,16 @@ const buildCustomerQuickSummary = async (customerId, viewerRole = 'ADMIN') => {
 export const quickSearchCustomers = async (req, res, next) => {
   try {
     const rawQuery = req.query.q ?? req.query.search ?? '';
-    const q = String(rawQuery).trim();
-    const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 10));
+    const q = String(rawQuery).trim().slice(0, 100);
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
 
     if (!q) {
-      return successResponse(res, 'Search query empty', { customers: [] });
+      return successResponse(res, 'Search query empty', {
+        customers: [],
+        pagination: { total: 0, page, limit, totalPages: 0 },
+      });
     }
 
     const orConditions = [
@@ -235,8 +240,9 @@ export const quickSearchCustomers = async (req, res, next) => {
     const todayStr = getTodayIST();
     const customers = await prisma.customer.findMany({
       where: { OR: orConditions },
+      skip,
       take: limit,
-      orderBy: [{ status: 'asc' }, { name: 'asc' }],
+      orderBy: [{ status: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         customerCode: true,
