@@ -139,6 +139,7 @@ test('Production Login Fix: Root cause P2022 User.must_change_password fallback,
   };
 
   const origBusinessFindFirst = prisma.businessSettings.findFirst;
+  const origCustomerFindMany = prisma.customer.findMany;
   const origCustomerFindFirst = prisma.customer.findFirst;
   const origStaffFindFirst = prisma.staff.findFirst;
   const origUserFindUnique = prisma.user.findUnique;
@@ -152,24 +153,32 @@ test('Production Login Fix: Root cause P2022 User.must_change_password fallback,
     return { id: 'default', phone: '9209184035' };
   };
 
-  prisma.customer.findFirst = async (args) => {
+  prisma.customer.findMany = async (args) => {
     if (simulateDbDown) throw makeDbInitError();
     if (simulateMissingUserMustChangeCol && args?.include?.user?.include) {
       throw makeP2022('User.must_change_password');
     }
     const orList = args?.where?.OR || [];
-    const phones = orList.map((o) => o.phone).filter(Boolean);
+    const phones = orList.map((o) => o.phone).filter((p) => typeof p === 'string');
+    const containsPhones = orList.map((o) => o.phone?.contains).filter(Boolean);
     const code = args?.where?.customerCode;
-    const matched = allUsers.find(
-      (u) =>
-        u.customer &&
-        (phones.includes(u.customer.phone) || (code && u.customer.customerCode === code))
-    );
-    if (!matched) return null;
-    return {
-      ...matched.customer,
-      user: { ...matched },
-    };
+    return allUsers
+      .filter(
+        (u) =>
+          u.customer &&
+          (phones.includes(u.customer.phone) ||
+            containsPhones.some((needle) => String(u.customer.phone || '').includes(needle)) ||
+            (code && u.customer.customerCode === code))
+      )
+      .map((matched) => ({
+        ...matched.customer,
+        user: { ...matched },
+      }));
+  };
+
+  prisma.customer.findFirst = async (args) => {
+    const list = await prisma.customer.findMany(args);
+    return list[0] || null;
   };
 
   prisma.staff.findFirst = async (args) => {
@@ -346,6 +355,7 @@ test('Production Login Fix: Root cause P2022 User.must_change_password fallback,
   } finally {
     process.env.JWT_SECRET = origJwtSecret;
     prisma.businessSettings.findFirst = origBusinessFindFirst;
+    prisma.customer.findMany = origCustomerFindMany;
     prisma.customer.findFirst = origCustomerFindFirst;
     prisma.staff.findFirst = origStaffFindFirst;
     prisma.user.findUnique = origUserFindUnique;

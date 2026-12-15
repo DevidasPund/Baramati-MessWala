@@ -13,6 +13,7 @@ import {
   buildLegacyUserSelect,
   withUserMustChangePasswordFallback,
 } from '../utils/userSchemaCompat.js';
+import { findCustomerAccountByPhone } from '../services/customerIdentityService.js';
 
 export const login = async (req, res, next) => {
   const loginStartMs = performance.now();
@@ -174,53 +175,7 @@ export const login = async (req, res, next) => {
             })
         );
 
-      const findCustomerByPhone = () =>
-        withUserMustChangePasswordFallback(
-          () =>
-            prisma.customer.findFirst({
-              where: {
-                OR: [
-                  { phone: normalizedPhone },
-                  { phone: `+91${normalizedPhone}` },
-                  { phone: `91${normalizedPhone}` },
-                  { phone: `0${normalizedPhone}` },
-                ],
-              },
-              include: {
-                user: {
-                  include: {
-                    customer: {
-                      include: {
-                        subscriptions: {
-                          where: { status: 'ACTIVE' },
-                          include: { plan: true },
-                          orderBy: { createdAt: 'desc' },
-                          take: 1,
-                        },
-                      },
-                    },
-                    staff: true,
-                  },
-                },
-              },
-            }),
-          () =>
-            prisma.customer.findFirst({
-              where: {
-                OR: [
-                  { phone: normalizedPhone },
-                  { phone: `+91${normalizedPhone}` },
-                  { phone: `91${normalizedPhone}` },
-                  { phone: `0${normalizedPhone}` },
-                ],
-              },
-              include: {
-                user: {
-                  select: buildLegacyUserSelect({ activeSubscriptionOnly: true }),
-                },
-              },
-            })
-        );
+      let orphanedCustomerAccount = null;
 
       if (loginMode === 'ADMIN') {
         // Admin/Staff tab: prioritize SUPER_ADMIN / ADMIN owner phone and Staff lookup (never customer pending approval)
@@ -234,29 +189,51 @@ export const login = async (req, res, next) => {
           }
         }
       } else {
-        const [cust, ownerAdmin] = await Promise.all([
-          findCustomerByPhone(),
+        const [custLookup, ownerAdmin] = await Promise.all([
+          findCustomerAccountByPhone(normalizedPhone, { db: prisma, includeSubscriptions: true }),
           isOwnerPhone ? findMatchingOwnerAdmin() : Promise.resolve(null),
         ]);
 
-        if (ownerAdmin && cust?.user) {
+        if (custLookup.duplicateCount > 1) {
+          console.warn('[Auth] Multiple customer rows detected for normalized mobile.', {
+            count: custLookup.duplicateCount,
+          });
+        }
+
+        if (ownerAdmin && custLookup.status === 'FOUND' && custLookup.user) {
           // Owner mobile also has a Customer row: match password against Admin first so Admin is never blocked by PENDING_APPROVAL
           const matchesAdmin =
             ownerAdmin.isActive &&
             typeof ownerAdmin.passwordHash === 'string' &&
             ownerAdmin.passwordHash.trim() &&
             (await bcrypt.compare(password, ownerAdmin.passwordHash));
-          user = matchesAdmin ? ownerAdmin : cust.user;
-        } else if (cust?.user) {
-          user = cust.user;
+          user = matchesAdmin ? ownerAdmin : custLookup.user;
+        } else if (custLookup.status === 'FOUND' && custLookup.user) {
+          user = custLookup.user;
         } else if (ownerAdmin) {
           user = ownerAdmin;
+        } else if (custLookup.status === 'ORPHANED_CUSTOMER' || custLookup.status === 'ORPHANED_USER') {
+          orphanedCustomerAccount = custLookup;
         } else {
           const staffRecord = await findStaffByPhone();
           if (staffRecord?.user) {
             user = staffRecord.user;
           }
         }
+      }
+
+      if (!user && orphanedCustomerAccount) {
+        console.warn('[Auth] Orphaned customer record detected during login.', {
+          status: orphanedCustomerAccount.status,
+          customerId: orphanedCustomerAccount.customer?.id || null,
+          customerCode: orphanedCustomerAccount.customer?.customerCode || null,
+        });
+        return res.status(409).json({
+          success: false,
+          code: 'ORPHANED_ACCOUNT',
+          message:
+            'आपल्या मोबाइल नंबरची खाते नोंदणी अपूर्ण/विसंगत आहे. कृपया खाते पुनर्प्राप्तीसाठी मेस व्यवस्थापकाशी संपर्क साधा. (Account setup is incomplete and requires support recovery. Please contact mess management.)',
+        });
       }
     }
 
@@ -536,17 +513,39 @@ export const registerCustomer = async (req, res, next) => {
       mustChangePassword = true;
     }
 
-    // 5. Duplicate mobile detection across Customer and User records
-    const existingPhone = await prisma.customer.findFirst({
-      where: {
-        OR: [
-          { phone: cleanPhone },
-          { phone: { contains: cleanPhone } },
-        ],
-      },
-    });
-    if (existingPhone) {
-      return errorResponse(res, 'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे. कृपया लॉगिन करा किंवा दुसरा नंबर वापरा. (An account with this mobile number already exists.)', 409);
+    // 5. Canonical duplicate mobile detection (matches the exact same lookup rule used by login)
+    const existingPhoneLookup = await findCustomerAccountByPhone(cleanPhone, { db: prisma });
+    if (existingPhoneLookup.status === 'ORPHANED_CUSTOMER' || existingPhoneLookup.status === 'ORPHANED_USER') {
+      console.warn('[Auth Register] Orphaned customer/user record blocked duplicate registration.', {
+        status: existingPhoneLookup.status,
+        customerId: existingPhoneLookup.customer?.id || null,
+      });
+      return res.status(409).json({
+        success: false,
+        code: 'ORPHANED_ACCOUNT',
+        message:
+          'या मोबाइल नंबरची जुनी नोंदणी अपूर्ण स्थितीत आहे. कृपया खाते पुनर्प्राप्तीसाठी मेस व्यवस्थापकाशी संपर्क साधा. (An existing record for this mobile number requires account recovery. Please contact support.)',
+      });
+    }
+    if (existingPhoneLookup.status === 'FOUND') {
+      const custStatus = existingPhoneLookup.customer?.status;
+      if (
+        existingPhoneLookup.user?.isActive === false ||
+        ['REJECTED', 'SUSPENDED', 'INACTIVE'].includes(custStatus)
+      ) {
+        return res.status(409).json({
+          success: false,
+          code: 'ACCOUNT_DISABLED',
+          message:
+            'या मोबाइल नंबरवरील खाते सध्या निष्क्रिय किंवा स्थगित आहे. कृपया मेस व्यवस्थापकाशी संपर्क साधा. (An account with this mobile number is currently inactive or suspended. Please contact support.)',
+        });
+      }
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_MOBILE',
+        message:
+          'या मोबाइल नंबरवर आधीच खाते अस्तित्वात आहे. कृपया लॉगिन करा किंवा दुसरा नंबर वापरा. (An account with this mobile number already exists. Please log in.)',
+      });
     }
 
     // 6. Duplicate email detection across User records (detects missing User.must_change_password column before opening transaction)
@@ -566,7 +565,11 @@ export const registerCustomer = async (req, res, next) => {
       }
     );
     if (existingUser) {
-      return errorResponse(res, 'या ईमेल पत्त्यावर आधीच खाते अस्तित्वात आहे. (An account with this email address already exists.)', 409);
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_EMAIL',
+        message: 'या ईमेल पत्त्यावर आधीच खाते अस्तित्वात आहे. (An account with this email address already exists.)',
+      });
     }
 
     // 7. Atomic customer code generation with collision retry

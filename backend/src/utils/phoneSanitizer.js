@@ -54,6 +54,23 @@ export const sanitizeTenDigitPhone = (rawPhone) => {
   return tenDigit.length === 10 ? tenDigit : null;
 };
 
+export const buildPhoneLookupCandidates = (tenDigitPhone) => {
+  const { valid, phone } = normalizeIndianMobileStrict(tenDigitPhone);
+  const clean = valid ? phone : sanitizeTenDigitPhone(tenDigitPhone);
+  if (!clean) return [];
+  return Array.from(
+    new Set([
+      clean,
+      `+91${clean}`,
+      `+91 ${clean}`,
+      `+91-${clean}`,
+      `91${clean}`,
+      `91 ${clean}`,
+      `0${clean}`,
+    ])
+  );
+};
+
 /**
  * Builds international 91-prefixed number for wa.me
  * @param {string|number} rawPhone
