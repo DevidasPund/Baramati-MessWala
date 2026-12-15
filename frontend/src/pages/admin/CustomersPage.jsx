@@ -590,19 +590,43 @@ export const CustomersPage = () => {
                               className="flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-[#F0F6F2]"
                             >
                               <Eye className="w-3.5 h-3.5 text-[#205D48]" />
-                              <span>{isMarathi ? 'प्रोफाइल पहा' : 'Profile'}</span>
+                              <span>{isMarathi ? 'प्रोफाइल पहा' : 'View Profile'}</span>
                             </Link>
                             <button
                               type="button"
                               role="menuitem"
                               onClick={() => {
                                 setOpenMenuId(null);
-                                fetchCustomers();
+                                setEditCustomer(c);
                               }}
                               className="w-full flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-[#F0F6F2] text-left cursor-pointer"
                             >
-                              <RefreshCw className="w-3.5 h-3.5 text-[#205D48]" />
-                              <span>{isMarathi ? 'रिफ्रेश करा' : 'Refresh'}</span>
+                              <Edit3 className="w-3.5 h-3.5 text-[#205D48]" />
+                              <span>{isMarathi ? 'माहिती बदला' : 'Edit Customer'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setPayCustomer(c);
+                              }}
+                              className="w-full flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-[#F0F6F2] text-left cursor-pointer"
+                            >
+                              <CreditCard className="w-3.5 h-3.5 text-[#205D48]" />
+                              <span>{isMarathi ? 'पेमेंट नोंदवा' : 'Record Payment'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setDeactivateTarget(c);
+                              }}
+                              className="w-full flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] hover:bg-rose-50 text-[#B8322C] text-left cursor-pointer"
+                            >
+                              <UserX className="w-3.5 h-3.5" />
+                              <span>{isMarathi ? 'निष्क्रिय / हटवा' : 'Deactivate'}</span>
                             </button>
                           </div>
                         )}

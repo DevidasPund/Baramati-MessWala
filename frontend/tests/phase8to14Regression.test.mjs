@@ -32,3 +32,24 @@ test('Phase 12 & 14: AdminLayout mobile drawer supports Escape key, body scroll 
   assert.match(src, /role="dialog"/);
   assert.match(src, /aria-expanded=\{sidebarOpen\}/);
 });
+
+test('Admin Panel Master Upgrade: AdminDashboardPage, FoodMenuPage, and AdminUiPrimitives provide IST greetings, live progress, Copy Yesterday, and ConfirmDialog', () => {
+  const dashSrc = read('frontend/src/pages/admin/AdminDashboardPage.jsx');
+  const menuSrc = read('frontend/src/pages/admin/FoodMenuPage.jsx');
+  const primSrc = read('frontend/src/components/admin/AdminUiPrimitives.jsx');
+
+  assert.match(dashSrc, /getGreetingIST/);
+  assert.match(dashSrc, /getActiveMealMetaIST/);
+  assert.match(dashSrc, /Scan QR Attendance/);
+
+  assert.match(menuSrc, /getTodayISTInputValue/);
+  assert.match(menuSrc, /executeCopyYesterday/);
+  assert.match(menuSrc, /ConfirmDialog/);
+  assert.doesNotMatch(menuSrc, /window\.confirm/);
+
+  assert.match(primSrc, /export const SearchBar/);
+  assert.match(primSrc, /export const FilterChips/);
+  assert.match(primSrc, /export const MealSwitch/);
+  assert.match(primSrc, /export const Modal/);
+  assert.match(primSrc, /export const ConfirmDialog/);
+});

@@ -41,6 +41,45 @@ const getTodayISTStr = () =>
 const getDateISTStr = (dateInput) =>
   new Date(dateInput).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
+const getISTHour = () => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  return Number(parts.find((p) => p.type === 'hour')?.value || 12);
+};
+
+const getActiveMealMetaIST = (isMarathi) => {
+  const hour = getISTHour();
+  if (hour >= 6 && hour < 11) {
+    return {
+      key: 'BREAKFAST',
+      label: isMarathi ? 'नाश्ता' : 'Breakfast',
+      timing: isMarathi ? 'सकाळी ७:३० – १०:००' : '7:30–10:00 AM',
+    };
+  }
+  if (hour >= 11 && hour < 16) {
+    return {
+      key: 'LUNCH',
+      label: isMarathi ? 'दुपारचे जेवण' : 'Lunch',
+      timing: isMarathi ? 'दुपारी १२:०० – ३:००' : '12:00–3:00 PM',
+    };
+  }
+  return {
+    key: 'DINNER',
+    label: isMarathi ? 'रात्रीचे जेवण' : 'Dinner',
+    timing: isMarathi ? 'संध्याकाळी ७:३० – १०:३०' : '7:30–10:30 PM',
+  };
+};
+
+const getGreetingIST = (isMarathi) => {
+  const hour = getISTHour();
+  if (hour >= 5 && hour < 12) return isMarathi ? 'सुप्रभात' : 'Good morning';
+  if (hour >= 12 && hour < 17) return isMarathi ? 'शुभ दुपार' : 'Good afternoon';
+  return isMarathi ? 'शुभ संध्याकाळ' : 'Good evening';
+};
+
 export const AdminDashboardPage = () => {
   const { user } = useAuth();
   const { t, isMarathi } = useLanguage();
@@ -472,12 +511,10 @@ export const AdminDashboardPage = () => {
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#FFC94A] text-[11px] font-bold">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{isMarathi ? 'बारामती मेसवाला • दैनंदिन आढावा' : 'Baramati MessWala • Daily Overview'}</span>
+                <span>{isMarathi ? 'बारामती मेसवाला • दैनंदिन आढावा' : 'Baramati Messwala • Daily Overview'}</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                {isMarathi
-                  ? `नमस्कार, ${user?.name?.split(' ')[0] || 'मालक'}!`
-                  : `Hello, ${user?.name?.split(' ')[0] || 'Admin'}!`}
+                {getGreetingIST(isMarathi)}, {user?.name?.split(' ')[0] || (isMarathi ? 'मालक' : 'Admin')}!
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100/85">
                 {isMarathi
@@ -498,10 +535,10 @@ export const AdminDashboardPage = () => {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to="/admin/qr-scanner"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FFC94A] hover:bg-[#f7be34] text-[#123F30] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F5B82E] hover:bg-[#eab024] text-[#123F30] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
               >
                 <QrCode className="w-4 h-4" />
-                <span>{isMarathi ? 'QR स्कॅन करा' : 'Scan QR'}</span>
+                <span>{isMarathi ? 'QR हजेरी स्कॅन करा' : 'Scan QR Attendance'}</span>
               </Link>
               <Link
                 to="/admin/customers"
@@ -522,6 +559,37 @@ export const AdminDashboardPage = () => {
               </button>
             </div>
           </div>
+
+          {/* Live Meal Attendance Progress Bar (Asia/Kolkata auto-selected meal) */}
+          {(() => {
+            const activeMeal = getActiveMealMetaIST(isMarathi);
+            const activeCustTotal = Number(kpis.activeCustomers || expectedToday || 0);
+            const mealServed =
+              activeMeal.key === 'LUNCH' && hasMealSplit
+                ? Number(kpis.todayLunch || 0)
+                : activeMeal.key === 'DINNER' && hasMealSplit
+                ? Number(kpis.todayDinner || 0)
+                : servedToday;
+            const pct = activeCustTotal > 0 ? Math.min(100, Math.round((mealServed / activeCustTotal) * 100)) : 0;
+            return (
+              <div className="mt-4 pt-4 border-t border-white/15 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-emerald-100">
+                    {activeMeal.label} · {activeMeal.timing}
+                  </span>
+                  <span className="font-extrabold text-[#F5B82E]">
+                    {mealServed} / {activeCustTotal} {isMarathi ? 'स्कॅन झाले' : 'scanned'} ({pct}%)
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#F5B82E] transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </section>
 
         {/* 2. Quick Actions Strip — Clear One-Tap Navigation */}

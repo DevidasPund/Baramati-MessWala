@@ -16,24 +16,41 @@ import {
   ShoppingBag,
   Users,
   Flame,
+  Copy,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { MenuSkeleton } from '../../components/common/StatePrimitives';
+import { ConfirmDialog } from '../../components/admin/AdminUiPrimitives';
+import { getTodayISTInputValue } from '../../utils/date';
 import { useLanguage } from '../../context/LanguageContext';
+
+const addDaysIST = (dateStr, deltaDays) => {
+  const d = new Date(`${dateStr}T12:00:00+05:30`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+};
 
 export const FoodMenuPage = () => {
   const { isMarathi } = useLanguage();
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => getTodayISTInputValue());
   const [menus, setMenus] = useState([]);
   const [rationData, setRationData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
+  const [copyingYesterday, setCopyingYesterday] = useState(false);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [menuForm, setMenuForm] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayISTInputValue(),
     mealType: 'LUNCH',
     title: '',
     items: '',
@@ -97,14 +114,58 @@ export const FoodMenuPage = () => {
     }
   };
 
-  const handleDeleteMenu = async (id) => {
-    if (!window.confirm(isMarathi ? 'हा मेनू हटवायचा आहे का?' : 'Delete this menu?')) return;
+  const handleDeleteMenu = async () => {
+    if (!deleteTargetId) return;
     try {
-      await api.delete(`/menu/${id}`);
+      await api.delete(`/menu/${deleteTargetId}`);
       toast.success(isMarathi ? 'मेनू यशस्वीरित्या हटवण्यात आला' : 'Menu deleted successfully');
+      setDeleteTargetId(null);
       fetchMenus();
     } catch (err) {
-      toast.error(isMarathi ? 'मेनू हटवता आला नाही' : 'Failed to delete menu');
+      toast.error(err?.message || (isMarathi ? 'मेनू हटवता आला नाही' : 'Failed to delete menu'));
+    }
+  };
+
+  const executeCopyYesterday = async () => {
+    setCopyingYesterday(true);
+    try {
+      const yesterdayStr = addDaysIST(selectedDate, -1);
+      const res = await api.get('/menu', { params: { date: yesterdayStr }, forceRefresh: true });
+      const prevMenus = res?.data?.menus || [];
+      if (prevMenus.length === 0) {
+        toast.error(isMarathi ? 'कालचा कोणताही मेनू सापडला नाही' : 'No menu found for yesterday');
+        setCopyConfirmOpen(false);
+        return;
+      }
+      await Promise.all(
+        prevMenus.map((m) =>
+          api.post('/menu', {
+            date: selectedDate,
+            mealType: m.mealType,
+            title: m.title,
+            items: Array.isArray(m.items) ? m.items.join(', ') : m.items || '',
+            description: m.description || '',
+            isSpecial: Boolean(m.isSpecial),
+            specialNote: m.specialNote || '',
+            isPublished: true,
+          })
+        )
+      );
+      toast.success(isMarathi ? 'कालचा मेनू यशस्वीरित्या कॉपी केला!' : "Yesterday's menu copied successfully!");
+      setCopyConfirmOpen(false);
+      fetchMenus();
+    } catch (err) {
+      toast.error(err?.message || (isMarathi ? 'कालचा मेनू कॉपी करता आला नाही' : "Failed to copy yesterday's menu"));
+    } finally {
+      setCopyingYesterday(false);
+    }
+  };
+
+  const handleCopyYesterdayClick = () => {
+    if (menus.length > 0) {
+      setCopyConfirmOpen(true);
+    } else {
+      executeCopyYesterday();
     }
   };
 
@@ -133,16 +194,28 @@ export const FoodMenuPage = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setMenuForm((prev) => ({ ...prev, date: selectedDate }));
-            setModalOpen(true);
-          }}
-          className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isMarathi ? 'नवीन मेनू जोडा' : 'Add New Menu'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={handleCopyYesterdayClick}
+            disabled={copyingYesterday}
+            className="min-h-[44px] px-3.5 py-2 bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#205D48] border border-[#EAE3D2] text-xs font-extrabold rounded-xl transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Copy className="w-4 h-4" />
+            <span>{isMarathi ? 'कालचा मेनू कॉपी करा' : 'Copy Yesterday'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuForm((prev) => ({ ...prev, date: selectedDate }));
+              setModalOpen(true);
+            }}
+            className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isMarathi ? 'नवीन मेनू जोडा' : 'Add New Menu'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Date Selector Bar */}
@@ -162,18 +235,16 @@ export const FoodMenuPage = () => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
-            className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold rounded-lg transition-colors"
+            type="button"
+            onClick={() => setSelectedDate(getTodayISTInputValue())}
+            className="min-h-[40px] px-3 py-1.5 bg-[#F0F6F2] text-[#205D48] hover:bg-[#E8F5ED] text-xs font-bold rounded-lg transition-colors cursor-pointer"
           >
             {isMarathi ? 'आजचा मेनू' : "Today's Menu"}
           </button>
           <button
-            onClick={() => {
-              const d = new Date();
-              d.setDate(d.getDate() + 1);
-              setSelectedDate(d.toISOString().split('T')[0]);
-            }}
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors"
+            type="button"
+            onClick={() => setSelectedDate(addDaysIST(getTodayISTInputValue(), 1))}
+            className="min-h-[40px] px-3 py-1.5 bg-[#FAF6ED] hover:bg-[#F4F6F1] text-[#24352D] text-xs font-bold rounded-lg transition-colors cursor-pointer"
           >
             {isMarathi ? 'उद्याचा मेनू' : "Tomorrow's Menu"}
           </button>
@@ -400,8 +471,10 @@ export const FoodMenuPage = () => {
                     </button>
 
                     <button
-                      onClick={() => handleDeleteMenu(menu.id)}
-                      className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      type="button"
+                      onClick={() => setDeleteTargetId(menu.id)}
+                      aria-label={isMarathi ? 'मेनू हटवा' : 'Delete menu'}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -535,7 +608,7 @@ export const FoodMenuPage = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xs disabled:opacity-75"
+                  className="min-h-[44px] px-5 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl font-bold shadow-xs disabled:opacity-75 cursor-pointer"
                 >
                   {submitting
                     ? (isMarathi ? 'जतन होत आहे...' : 'Saving...')
@@ -546,6 +619,34 @@ export const FoodMenuPage = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={handleDeleteMenu}
+        danger
+        title={isMarathi ? 'मेनू हटवायचा का?' : 'Delete Menu?'}
+        message={
+          isMarathi
+            ? 'तुम्हाला हा मेनू कायमचा हटवायचा आहे का?'
+            : 'Are you sure you want to delete this menu entry?'
+        }
+        confirmLabel={isMarathi ? 'हटवा' : 'Delete'}
+      />
+
+      <ConfirmDialog
+        open={copyConfirmOpen}
+        onClose={() => setCopyConfirmOpen(false)}
+        onConfirm={executeCopyYesterday}
+        loading={copyingYesterday}
+        title={isMarathi ? 'कालचा मेनू कॉपी करायचा का?' : "Copy Yesterday's Menu?"}
+        message={
+          isMarathi
+            ? 'निवडलेल्या तारखेसाठी आधीच मेनू अस्तित्वात आहे. कालचा मेनू कॉपी केल्यास विद्यमान मेनू अद्यतनित होईल.'
+            : 'A menu already exists for this date. Copying yesterday’s menu will overwrite matching meals.'
+        }
+        confirmLabel={isMarathi ? 'कॉपी करा' : 'Copy Menu'}
+      />
     </div>
   );
 };
