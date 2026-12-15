@@ -1,6 +1,7 @@
-import React from 'react';
-import { UtensilsCrossed } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { UtensilsCrossed, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { checkServerHealth } from '../../services/api';
 
 /**
  * DabewalaLoadingScreen
@@ -10,11 +11,58 @@ import { useLanguage } from '../../context/LanguageContext';
  * Colors: Dark brown (#2B1208), Coffee brown (#6A3216), Golden yellow (#FFC533), Red accent (#D70D2E)
  * Features: Circular logo badge, branch badge, circular loading spinner, yellow progress bar, Marathi loading message.
  */
-export const DabewalaLoadingScreen = ({ message }) => {
+export const DabewalaLoadingScreen = ({ message, onRetry }) => {
   const { isMarathi } = useLanguage();
+  const [isSlow, setIsSlow] = useState(false);
+  const [showRetry, setShowRetry] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [healthStatus, setHealthStatus] = useState('');
+
+  useEffect(() => {
+    const slowTimer = setTimeout(() => setIsSlow(true), 3500);
+    const retryTimer = setTimeout(() => setShowRetry(true), 12000);
+    const handleColdStart = (e) => {
+      if (e.detail?.active) setIsSlow(true);
+    };
+    window.addEventListener('messmate:cold-start', handleColdStart);
+    return () => {
+      clearTimeout(slowTimer);
+      clearTimeout(retryTimer);
+      window.removeEventListener('messmate:cold-start', handleColdStart);
+    };
+  }, []);
+
+  const handleRetryClick = async () => {
+    setRetrying(true);
+    setHealthStatus('');
+    const result = await checkServerHealth({ timeoutMs: 12000 });
+    setRetrying(false);
+    if (result.ok) {
+      if (typeof onRetry === 'function') {
+        onRetry();
+      } else {
+        window.location.reload();
+      }
+      return;
+    }
+    setHealthStatus(
+      result.isTimeout
+        ? isMarathi
+          ? 'सर्व्हर अजूनही सुरू होत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
+          : 'Server is still waking up (timeout). Please retry.'
+        : isMarathi
+        ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया कनेक्शन तपासा.'
+        : 'Unable to reach server. Please check your connection.'
+    );
+  };
+
   const resolvedMessage =
     message ||
-    (isMarathi
+    (isSlow
+      ? isMarathi
+        ? 'सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…'
+        : 'Server is waking up. Please wait...'
+      : isMarathi
       ? 'मेस सर्व्हर सुरू होत आहे, कृपया काही सेकंद थांबा...'
       : 'Connecting to MessMate server, please wait...');
   return (
@@ -69,14 +117,26 @@ export const DabewalaLoadingScreen = ({ message }) => {
         </div>
 
         {/* Loading Message */}
-        <div className="mt-4 text-center">
+        <div className="mt-4 text-center space-y-2">
           <p className="text-xs sm:text-sm font-medium text-amber-100/90 leading-relaxed whitespace-pre-line">
-            {resolvedMessage.split(',').map((part, idx) => (
-              <span key={idx} className="block">
-                {part.trim()}{idx === 0 && resolvedMessage.includes(',') ? ',' : ''}
-              </span>
-            ))}
+            {resolvedMessage}
           </p>
+          {healthStatus && (
+            <p className="text-xs font-bold text-amber-200 bg-black/30 rounded-xl px-3 py-1.5 border border-amber-300/30">
+              {healthStatus}
+            </p>
+          )}
+          {showRetry && (
+            <button
+              type="button"
+              onClick={handleRetryClick}
+              disabled={retrying}
+              className="mt-2 inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#FFC533] text-[#2B1208] text-xs font-extrabold shadow-md hover:bg-amber-300 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${retrying ? 'animate-spin' : ''}`} />
+              <span>{isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>
+            </button>
+          )}
         </div>
       </div>
 

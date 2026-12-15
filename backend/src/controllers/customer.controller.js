@@ -14,6 +14,12 @@ import { ensureBcryptHash } from '../utils/passwordPolicy.js';
 import { buildMonthCalendarDays } from '../utils/attendanceCalendar.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
 import {
+  normalizeSubscriptionDateRangeIST,
+  selectCurrentValidSubscription,
+  selectUpcomingSubscription,
+  classifySubscriptionState,
+} from '../utils/subscriptionValidity.js';
+import {
   submitMealSkipRequest,
   getCustomerMealSkipOverview,
   isRebateEligibleMealSkip,
@@ -187,10 +193,18 @@ export const createCustomer = async (req, res, next) => {
         if (planId) {
           const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
           if (plan) {
-            const startDate = subscriptionStartDate ? new Date(subscriptionStartDate) : new Date();
-            const safeStart = Number.isNaN(startDate.getTime()) ? new Date() : startDate;
-            const endDate = new Date(safeStart);
-            endDate.setDate(endDate.getDate() + plan.durationDays);
+            const dateRange = normalizeSubscriptionDateRangeIST(
+              subscriptionStartDate,
+              plan.durationDays,
+              getTodayIST()
+            );
+            if (!dateRange.valid) {
+              const err = new Error(dateRange.error);
+              err.statusCode = 400;
+              throw err;
+            }
+            const safeStart = dateRange.startDate;
+            const endDate = dateRange.endDate;
 
             const planPrice = Number(plan.price);
             const hasPaid = Boolean(initialPaymentMethod && ['CASH', 'UPI'].includes(initialPaymentMethod));
@@ -225,8 +239,8 @@ export const createCustomer = async (req, res, next) => {
               },
             });
 
-            const invMonth = safeStart.getMonth() + 1;
-            const invYear = safeStart.getFullYear();
+            const invMonth = Number(dateRange.startKey.slice(5, 7));
+            const invYear = Number(dateRange.startKey.slice(0, 4));
             invoice = await tx.invoice.create({
               data: {
                 invoiceNumber: `INV-${invYear}-${customer.customerCode.replace('BMW-', '')}`,
@@ -474,19 +488,12 @@ export const getMyQrPass = async (req, res, next) => {
 
     const signedPass = issueSignedCustomerQrToken(customer, 120);
     const todayStr = getTodayIST();
-    const toISTKey = (dt) => {
-      if (!dt) return null;
-      return new Date(dt).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    };
-
-    const activeSubscription = (customer.subscriptions || []).find((sub) => {
-      if (sub.status !== 'ACTIVE') return false;
-      const startKey = toISTKey(sub.startDate);
-      const endKey = toISTKey(sub.endDate);
-      return startKey && endKey && startKey <= todayStr && endKey >= todayStr;
-    }) || null;
-
+    const activeSubscription = selectCurrentValidSubscription(customer.subscriptions || [], todayStr);
+    const upcomingSubscription = selectUpcomingSubscription(customer.subscriptions || [], todayStr);
     const latestSubscription = customer.subscriptions?.[0] || null;
+    const latestSubscriptionStatus = upcomingSubscription && !activeSubscription
+      ? 'UPCOMING'
+      : classifySubscriptionState(latestSubscription, todayStr);
 
     return successResponse(res, 'Customer QR pass generated', {
       signedQrToken: signedPass.token,
@@ -510,7 +517,17 @@ export const getMyQrPass = async (req, res, next) => {
             includedMeals: activeSubscription.plan?.includedMeals || [],
           }
         : null,
-      latestSubscriptionStatus: latestSubscription?.status || 'NONE',
+      upcomingSubscription: upcomingSubscription
+        ? {
+            id: upcomingSubscription.id,
+            status: 'UPCOMING',
+            startDate: upcomingSubscription.startDate,
+            endDate: upcomingSubscription.endDate,
+            planName: upcomingSubscription.plan?.name,
+            includedMeals: upcomingSubscription.plan?.includedMeals || [],
+          }
+        : null,
+      latestSubscriptionStatus,
     });
   } catch (error) {
     next(error);
@@ -935,7 +952,7 @@ export const getCustomerDashboard = async (req, res, next) => {
     const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getUTCDate()).padStart(2, '0')}`;
 
     // Parallel fetch
-    const [customer, activeSub, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData] = await Promise.all([
+    const [customer, activeSubsList, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         include: {
@@ -943,11 +960,10 @@ export const getCustomerDashboard = async (req, res, next) => {
             where: { status: 'ACTIVE' },
             include: { plan: true },
             orderBy: { createdAt: 'desc' },
-            take: 1,
           },
         },
       }),
-      prisma.subscription.findFirst({
+      prisma.subscription.findMany({
         where: { customerId, status: 'ACTIVE' },
         include: { plan: true },
         orderBy: { createdAt: 'desc' },
@@ -972,8 +988,11 @@ export const getCustomerDashboard = async (req, res, next) => {
       calculateCustomerBalance(customerId, targetMonth, targetYear),
     ]);
 
+    const activeSub = selectCurrentValidSubscription(activeSubsList, todayStr);
+    const upcomingSub = selectUpcomingSubscription(activeSubsList, todayStr);
+
     // Plan progress calculation
-    let planName = activeSub?.plan?.name || 'Lunch + Dinner plan';
+    let planName = activeSub?.plan?.name || upcomingSub?.plan?.name || 'Lunch + Dinner plan';
     let daysLeft = 0;
     let progressPercent = 0;
     if (activeSub?.startDate && activeSub?.endDate) {
@@ -1073,12 +1092,23 @@ export const getCustomerDashboard = async (req, res, next) => {
       },
       plan: {
         name: planName,
-        endDate: activeSub?.endDate || null,
-        includedMeals: activeSub?.plan?.includedMeals || [],
+        status: activeSub ? 'ACTIVE' : upcomingSub ? 'UPCOMING' : 'NONE',
+        startDate: activeSub?.startDate || upcomingSub?.startDate || null,
+        endDate: activeSub?.endDate || upcomingSub?.endDate || null,
+        includedMeals: activeSub?.plan?.includedMeals || upcomingSub?.plan?.includedMeals || [],
         daysLeft,
-        totalDays: activeSub?.plan?.durationDays || 30,
+        totalDays: activeSub?.plan?.durationDays || upcomingSub?.plan?.durationDays || 30,
         progressPercent,
       },
+      upcomingSubscription: upcomingSub
+        ? {
+            id: upcomingSub.id,
+            status: 'UPCOMING',
+            planName: upcomingSub.plan?.name || null,
+            startDate: upcomingSub.startDate,
+            endDate: upcomingSub.endDate,
+          }
+        : null,
       todayMeals: {
         dateFormatted,
         lunch: {

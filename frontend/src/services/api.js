@@ -23,23 +23,97 @@ const api = axios.create({
 });
 
 let coldStartTimer = null;
+let inFlightRequests = 0;
+let activeHealthCheckPromise = null;
+
+const isEnglishSelected = () => {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('messmate_lang') === 'en';
+  } catch {
+    return false;
+  }
+};
+
+const getColdStartToastText = (attempt = 0) => {
+  const en = isEnglishSelected();
+  if (attempt > 0) {
+    return en
+      ? `Server is waking up. Please wait... (Retry ${attempt}/2)`
+      : `सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${attempt}/2)`;
+  }
+  return en
+    ? 'Server is waking up. Please wait...'
+    : 'सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…';
+};
+
+const clearColdStartIndicator = () => {
+  if (coldStartTimer) {
+    clearTimeout(coldStartTimer);
+    coldStartTimer = null;
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
+    );
+  }
+  toast.dismiss('server-cold-start');
+};
+
+/**
+ * Lightweight, deduplicated health check against GET /api/health.
+ * Avoids aggressive polling by sharing any in-flight check.
+ */
+export const checkServerHealth = async ({ timeoutMs = 10000 } = {}) => {
+  if (activeHealthCheckPromise) {
+    return activeHealthCheckPromise;
+  }
+
+  activeHealthCheckPromise = axios
+    .get(`${baseURL}/health`, { timeout: timeoutMs })
+    .then((res) => ({
+      ok: res.status >= 200 && res.status < 300,
+      status: res.status,
+      data: res.data,
+      error: null,
+    }))
+    .catch((err) => {
+      const isTimeout =
+        err?.code === 'ECONNABORTED' ||
+        /timeout/i.test(err?.message || '');
+      const status = err?.response?.status || null;
+      return {
+        ok: false,
+        status,
+        isTimeout,
+        isConnectionError: !err?.response,
+        error: err?.response?.data?.message || err?.message || 'Health check failed',
+      };
+    })
+    .finally(() => {
+      activeHealthCheckPromise = null;
+    });
+
+  return activeHealthCheckPromise;
+};
 
 api.interceptors.request.use(
   (config) => {
+    inFlightRequests += 1;
     const token = localStorage.getItem('messmate_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
     // If request takes longer than 3.5 seconds, show cold-start warning for Render free instances
-    if (!coldStartTimer) {
+    if (!coldStartTimer && !config?.skipColdStartBanner) {
       coldStartTimer = setTimeout(() => {
+        if (inFlightRequests <= 0) return;
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
             new CustomEvent('messmate:cold-start', { detail: { active: true, attempt: 0, maxAttempts: 2 } })
           );
         }
-        toast.loading('सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…', {
+        toast.loading(getColdStartToastText(0), {
           id: 'server-cold-start',
           duration: 15000,
         });
@@ -49,49 +123,37 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    if (coldStartTimer) {
-      clearTimeout(coldStartTimer);
-      coldStartTimer = null;
+    inFlightRequests = Math.max(0, inFlightRequests - 1);
+    if (inFlightRequests === 0) {
+      clearColdStartIndicator();
     }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
-      );
-    }
-    toast.dismiss('server-cold-start');
     return Promise.reject(error);
   }
 );
 
 api.interceptors.response.use(
   (response) => {
-    if (coldStartTimer) {
-      clearTimeout(coldStartTimer);
-      coldStartTimer = null;
+    inFlightRequests = Math.max(0, inFlightRequests - 1);
+    if (inFlightRequests === 0) {
+      clearColdStartIndicator();
     }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
-      );
-    }
-    toast.dismiss('server-cold-start');
     return response.data;
   },
   async (error) => {
-    if (coldStartTimer) {
-      clearTimeout(coldStartTimer);
-      coldStartTimer = null;
-    }
+    inFlightRequests = Math.max(0, inFlightRequests - 1);
 
     const config = error.config;
     const status = error.response?.status;
+    const isTimeout =
+      error.code === 'ECONNABORTED' ||
+      /timeout/i.test(error.message || '');
+    const isConnectionError = !error.response;
     const isColdStartError =
-      !error.response ||
+      isConnectionError ||
       status === 502 ||
       status === 503 ||
       status === 504 ||
-      error.code === 'ECONNABORTED' ||
-      error.message?.includes('timeout') ||
+      isTimeout ||
       error.message?.includes('Network Error');
 
     const isSafeMethod = (config?.method || 'get').toUpperCase() === 'GET';
@@ -107,7 +169,7 @@ api.interceptors.response.use(
           })
         );
       }
-      toast.loading(`सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${config.__retryCount}/2)`, {
+      toast.loading(getColdStartToastText(config.__retryCount), {
         id: 'server-cold-start',
         duration: 8000,
       });
@@ -117,12 +179,9 @@ api.interceptors.response.use(
       return api(config);
     }
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
-      );
+    if (inFlightRequests === 0) {
+      clearColdStartIndicator();
     }
-    toast.dismiss('server-cold-start');
 
     const requestUrl = config?.url || '';
     const isAuthAttempt = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
@@ -151,11 +210,27 @@ api.interceptors.response.use(
       }
     }
 
-    const message = error.response?.data?.message || error.message || 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';
+    const en = isEnglishSelected();
+    const defaultMessage = isTimeout
+      ? en
+        ? 'Server request timed out. Please try again.'
+        : 'सर्व्हरला प्रतिसाद देण्यास वेळ लागला (Timeout). कृपया पुन्हा प्रयत्न करा.'
+      : isConnectionError
+      ? en
+        ? 'Unable to connect to the server. Please check your internet connection.'
+        : 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा.'
+      : en
+      ? 'An error occurred. Please try again.'
+      : 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';
+
+    const message = error.response?.data?.message || defaultMessage;
     const enrichedError = new Error(message);
     enrichedError.response = error.response;
     enrichedError.status = status;
     enrichedError.code = error.response?.data?.code || error.code;
+    enrichedError.isTimeout = isTimeout;
+    enrichedError.isConnectionError = isConnectionError;
+    enrichedError.isColdStart = isColdStartError;
     return Promise.reject(enrichedError);
   }
 );

@@ -3,6 +3,13 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { getTodayIST } from '../utils/timezone.js';
+import {
+  normalizeSubscriptionDateRangeIST,
+  doDateRangesOverlapIST,
+  addDaysToISTDateKey,
+  toISTDateKey,
+} from '../utils/subscriptionValidity.js';
 
 export const CANONICAL_PLANS = [
   {
@@ -242,9 +249,13 @@ export const assignSubscription = async (req, res, next) => {
       return errorResponse(res, 'Customer or active Plan not found', 404);
     }
 
-    const start = startDate ? new Date(startDate) : new Date();
-    const end = new Date(start);
-    end.setDate(end.getDate() + plan.durationDays);
+    const todayIST = getTodayIST();
+    const dateRange = normalizeSubscriptionDateRangeIST(startDate, plan.durationDays, todayIST);
+    if (!dateRange.valid) {
+      return errorResponse(res, dateRange.error, 400);
+    }
+    const start = dateRange.startDate;
+    const end = dateRange.endDate;
 
     const netAmount = Math.max(0, Number(plan.price) - Number(discount));
 
@@ -475,22 +486,43 @@ export const renewSubscription = async (req, res, next) => {
       }
     }
 
-    // Start date is either old end date + 1 day or today (whichever is later)
-    const baseStart = new Date(oldSub.endDate) > new Date() ? new Date(oldSub.endDate) : new Date();
-    const newStart = new Date(baseStart);
-    if (new Date(oldSub.endDate) > new Date()) {
-      newStart.setDate(newStart.getDate() + 1);
-    }
+    const todayIST = getTodayIST();
+    const oldEndKey = toISTDateKey(oldSub.endDate);
+    const isOldStillValid = Boolean(oldSub.status === 'ACTIVE' && oldEndKey && oldEndKey >= todayIST);
+    const requestedStartKey = isOldStillValid ? addDaysToISTDateKey(oldEndKey, 1) : todayIST;
 
-    const newEnd = new Date(newStart);
-    newEnd.setDate(newEnd.getDate() + selectedPlan.durationDays);
+    const dateRange = normalizeSubscriptionDateRangeIST(
+      requestedStartKey,
+      selectedPlan.durationDays,
+      todayIST
+    );
+    if (!dateRange.valid) {
+      return errorResponse(res, dateRange.error, 400);
+    }
+    const newStart = dateRange.startDate;
+    const newEnd = dateRange.endDate;
 
     const result = await prisma.$transaction(async (tx) => {
-      // Mark old sub as expired
-      await tx.subscription.update({
-        where: { id: oldSub.id },
-        data: { status: 'EXPIRED' },
+      const existingActiveSubs = await tx.subscription.findMany({
+        where: { customerId: oldSub.customerId, status: 'ACTIVE' },
       });
+      const overlappingSub = existingActiveSubs.find((sub) =>
+        doDateRangesOverlapIST(sub.startDate, sub.endDate, newStart, newEnd)
+      );
+      if (overlappingSub) {
+        const err = new Error('An active or upcoming subscription already covers this renewal period.');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Only mark old sub expired if its end date has already passed in IST;
+      // otherwise keep it ACTIVE so QR attendance continues working until oldSub.endDate.
+      if (!isOldStillValid && oldSub.status === 'ACTIVE') {
+        await tx.subscription.update({
+          where: { id: oldSub.id },
+          data: { status: 'EXPIRED' },
+        });
+      }
 
       const newSub = await tx.subscription.create({
         data: {

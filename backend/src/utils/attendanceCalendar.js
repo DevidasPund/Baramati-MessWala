@@ -1,24 +1,10 @@
 import { isRebateEligibleMealSkip } from '../services/mealSkipService.js';
-
-const IST_TIMEZONE = 'Asia/Kolkata';
+import { toISTDateKey } from './subscriptionValidity.js';
 
 /**
  * Format a Date/ISO input strictly as YYYY-MM-DD in Asia/Kolkata (IST).
  */
-export const formatISTDateString = (value) => {
-  if (!value) return null;
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
-    return value.trim();
-  }
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: IST_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-};
+export const formatISTDateString = (value) => toISTDateKey(value);
 
 /**
  * Returns total calendar days in (year, month) cleanly supporting leap years (e.g., Feb 2028 = 29).

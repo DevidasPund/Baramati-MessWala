@@ -16,12 +16,51 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { DashboardSkeleton } from '../../components/common/StatePrimitives';
-import { formatDateDDMMYYYY } from '../../utils/date';
+import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
+import {
+  classifySubscriptionState,
+  selectCurrentValidSubscription,
+  selectUpcomingSubscription,
+} from '../../utils/subscriptionValidity';
 import { OneTapMealSkipCard } from '../../components/customer/OneTapMealSkipCard';
+
+const SUBSCRIPTION_BADGE_MAP = {
+  ACTIVE: {
+    label: 'सक्रिय सबस्क्रिप्शन',
+    className: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
+    Icon: CheckCircle2,
+  },
+  UPCOMING: {
+    label: 'येणारे सबस्क्रिप्शन (Upcoming)',
+    className: 'bg-amber-500/20 text-amber-200 border-amber-400/30',
+    Icon: Clock,
+  },
+  PENDING: {
+    label: 'मंजुरीच्या प्रतीक्षेत (Pending)',
+    className: 'bg-sky-500/20 text-sky-200 border-sky-400/30',
+    Icon: Clock,
+  },
+  PAUSED: {
+    label: 'तात्पुरते थांबवलेले (Paused)',
+    className: 'bg-amber-500/20 text-amber-200 border-amber-400/30',
+    Icon: AlertTriangle,
+  },
+  EXPIRED: {
+    label: 'मुदत संपलेले (Expired)',
+    className: 'bg-rose-500/20 text-rose-200 border-rose-400/30',
+    Icon: AlertTriangle,
+  },
+  CANCELLED: {
+    label: 'रद्द केलेले (Cancelled)',
+    className: 'bg-rose-500/20 text-rose-200 border-rose-400/30',
+    Icon: AlertTriangle,
+  },
+};
 
 export const CustomerSubscriptionPage = () => {
   const { user } = useAuth();
   const [subscription, setSubscription] = useState(null);
+  const [upcomingSubscription, setUpcomingSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,12 +76,17 @@ export const CustomerSubscriptionPage = () => {
 
       if (custRes.status === 'fulfilled' && custRes.value?.data) {
         const custObj = custRes.value.data.customer;
-        const activeSub =
-          custObj?.subscriptions?.find((s) => s.status === 'ACTIVE') ||
-          custObj?.subscriptions?.[0] ||
-          custObj?.subscription ||
-          null;
-        setSubscription(activeSub);
+        const subsList = Array.isArray(custObj?.subscriptions)
+          ? custObj.subscriptions
+          : custObj?.subscription
+          ? [custObj.subscription]
+          : [];
+        const todayIST = getTodayISTInputValue();
+        const validSub = selectCurrentValidSubscription(subsList, todayIST);
+        const upcomingSub = selectUpcomingSubscription(subsList, todayIST);
+
+        setSubscription(validSub || upcomingSub || subsList[0] || null);
+        setUpcomingSubscription(validSub && upcomingSub ? upcomingSub : null);
       }
       if (plansRes.status === 'fulfilled' && plansRes.value?.data?.plans) {
         setPlans(plansRes.value.data.plans);
@@ -67,7 +111,10 @@ export const CustomerSubscriptionPage = () => {
     return diffDays > 0 ? diffDays : 0;
   };
 
-  const daysLeft = subscription ? calculateDaysLeft(subscription.endDate) : 0;
+  const effectiveState = subscription ? classifySubscriptionState(subscription) : 'NONE';
+  const badgeConfig = SUBSCRIPTION_BADGE_MAP[effectiveState] || SUBSCRIPTION_BADGE_MAP.EXPIRED;
+  const BadgeIcon = badgeConfig.Icon;
+  const daysLeft = subscription && effectiveState === 'ACTIVE' ? calculateDaysLeft(subscription.endDate) : 0;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -102,9 +149,9 @@ export const CustomerSubscriptionPage = () => {
 
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-white/10 relative z-10">
               <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full text-[11px] font-bold tracking-wide uppercase mb-3">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  सक्रिय सबस्क्रिप्शन
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 border rounded-full text-[11px] font-bold tracking-wide uppercase mb-3 ${badgeConfig.className}`}>
+                  <BadgeIcon className="w-3.5 h-3.5" />
+                  {badgeConfig.label}
                 </span>
                 <h2 className="text-2xl font-black tracking-tight text-white">
                   {subscription?.plan?.name || 'मासिक संपूर्ण मेस योजना'}
@@ -168,8 +215,23 @@ export const CustomerSubscriptionPage = () => {
             </div>
           </div>
 
+          {/* Upcoming Scheduled Renewal Notice */}
+          {upcomingSubscription && (
+            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-start gap-3">
+              <Clock className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <div className="font-bold text-emerald-900">पुढील नूतनीकरण योजना रांगेत आहे (Upcoming Renewal)</div>
+                <p className="text-emerald-800 mt-0.5">
+                  {upcomingSubscription?.plan?.name || 'मेस योजना'} •{' '}
+                  {formatDateDDMMYYYY(upcomingSubscription.startDate)} ते{' '}
+                  {formatDateDDMMYYYY(upcomingSubscription.endDate)} या कालावधीत सुरू होईल.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Quick Notice if Expiring Soon */}
-          {daysLeft <= 5 && (
+          {effectiveState === 'ACTIVE' && daysLeft <= 5 && !upcomingSubscription && (
             <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-xs">

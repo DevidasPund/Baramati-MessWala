@@ -224,7 +224,7 @@ export const TRANSLATIONS = {
     },
     common: {
       loading: 'Loading information...',
-      coldStartTitle: 'Server is waking up, please wait a moment…',
+      coldStartTitle: 'Server is waking up. Please wait...',
       coldStartDesc: 'Free hosting may take 10–30 seconds to wake from sleep mode.',
       coldStartAttempt: 'Attempt {{count}} in progress...',
       retry: 'Retry',

@@ -13,19 +13,11 @@ import {
 import { verifyCustomerQrInput, getQrTokenDigest } from '../utils/qrToken.js';
 import { subscribeAttendanceStream, publishAttendanceEvent } from '../utils/realtimeHub.js';
 import { syncOfflineAttendanceBatch } from '../services/offlineAttendanceSyncService.js';
-
-const toISTDateKey = (value) => {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const part = (type) => parts.find((entry) => entry.type === type)?.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
-};
+import {
+  toISTDateKey,
+  isSubscriptionValidToday,
+  selectUpcomingSubscription,
+} from '../utils/subscriptionValidity.js';
 
 // Resolve customer securely from either signed short-lived QR pass or static QR token
 const resolveCustomerFromQrInput = async (rawQrToken, options = {}) => {
@@ -222,30 +214,28 @@ export const processAttendanceRecord = async ({
     orderBy: { createdAt: 'desc' },
   });
 
-  const activeDateMatchedSubscriptions = allSubscriptions.filter((subscription) => {
-    if (subscription.status !== 'ACTIVE') return false;
-    const startKey = toISTDateKey(subscription.startDate);
-    const endKey = toISTDateKey(subscription.endDate);
-    return startKey && endKey && startKey <= effectiveDateStr && endKey >= effectiveDateStr;
-  });
+  const activeDateMatchedSubscriptions = allSubscriptions.filter((subscription) =>
+    isSubscriptionValidToday(subscription, effectiveDateStr)
+  );
 
   if (activeDateMatchedSubscriptions.length === 0) {
+    const upcomingSub = selectUpcomingSubscription(allSubscriptions, effectiveDateStr);
     const activeOutOfRange = allSubscriptions.find((s) => s.status === 'ACTIVE');
     const pendingSub = allSubscriptions.find((s) => s.status === 'PENDING');
     const pausedSub = allSubscriptions.find((s) => s.status === 'PAUSED');
     const expiredSub = allSubscriptions.find((s) => s.status === 'EXPIRED');
     const cancelledSub = allSubscriptions.find((s) => s.status === 'CANCELLED');
 
+    if (upcomingSub) {
+      return {
+        allowed: false,
+        code: 'SUBSCRIPTION_NOT_STARTED',
+        subscriptionStatus: 'UPCOMING',
+        reason: 'ग्राहकाचे सबस्क्रिप्शन अद्याप सुरू झालेले नाही. कृपया वैधता तारीख तपासा.',
+      };
+    }
+
     if (activeOutOfRange) {
-      const startKey = toISTDateKey(activeOutOfRange.startDate);
-      if (startKey && startKey > effectiveDateStr) {
-        return {
-          allowed: false,
-          code: 'SUBSCRIPTION_NOT_STARTED',
-          subscriptionStatus: 'UPCOMING',
-          reason: 'ग्राहकाचे सबस्क्रिप्शन अद्याप सुरू झालेले नाही. कृपया वैधता तारीख तपासा.',
-        };
-      }
       return {
         allowed: false,
         code: 'SUBSCRIPTION_EXPIRED',

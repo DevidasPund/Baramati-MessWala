@@ -19,7 +19,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { checkServerHealth } from '../../services/api';
+import { ColdStartBanner } from '../../components/common/StatePrimitives';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
@@ -31,6 +32,8 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingServer, setCheckingServer] = useState(false);
+  const [canRetryConnection, setCanRetryConnection] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Pending approval notice modal for newly registered customers
@@ -52,10 +55,36 @@ export const LoginPage = () => {
     }
   }, []);
 
+  const handleWakeServer = async () => {
+    setCheckingServer(true);
+    const result = await checkServerHealth({ timeoutMs: 15000 });
+    setCheckingServer(false);
+    if (result.ok) {
+      setCanRetryConnection(false);
+      setErrorMessage('');
+      toast.success(
+        isMarathi
+          ? 'सर्व्हर तयार आहे! आता लॉगिन करा.'
+          : 'Server is awake and ready. You can log in now.'
+      );
+    } else {
+      const msg = result.isTimeout
+        ? isMarathi
+          ? 'सर्व्हर अजूनही सुरू होत आहे (Timeout). कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.'
+          : 'Server is still waking up (timeout). Please wait a few seconds and retry.'
+        : isMarathi
+        ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट तपासा.'
+        : 'Unable to connect to the server. Please check your connection.';
+      setErrorMessage(msg);
+      toast.error(msg);
+    }
+  };
+
   // Handle Login Submit
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setCanRetryConnection(false);
 
     const cleanInput = identifier.trim();
 
@@ -175,10 +204,18 @@ export const LoginPage = () => {
           : 'Your account is disabled or suspended. Please contact management.');
         setErrorMessage(msg);
         toast.error(msg);
-      } else if (!err.response) {
+      } else if (err.isTimeout) {
+        const timeoutMsg = isMarathi
+          ? 'सर्व्हर सुरू होण्यास जास्त वेळ लागत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
+          : 'Server request timed out while waking up. Please try again.';
+        setCanRetryConnection(true);
+        setErrorMessage(timeoutMsg);
+        toast.error(timeoutMsg);
+      } else if (!err.response || err.isConnectionError) {
         const netMsg = isMarathi
           ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.'
           : 'Unable to reach the server. Please check your connection and try again.';
+        setCanRetryConnection(true);
         setErrorMessage(netMsg);
         toast.error(netMsg);
       } else if (
@@ -192,6 +229,7 @@ export const LoginPage = () => {
           (isMarathi
             ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
             : 'Service temporarily unavailable. Please try again shortly.');
+        setCanRetryConnection(true);
         setErrorMessage(serverMsg);
         toast.error(serverMsg);
       } else {
@@ -345,11 +383,28 @@ export const LoginPage = () => {
             </button>
           </div>
 
+          <div className="mb-4">
+            <ColdStartBanner onManualRetry={handleWakeServer} />
+          </div>
+
           {/* Inline Error Banner if error exists */}
           {errorMessage && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-              <span>{errorMessage}</span>
+            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl space-y-2 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <span>{errorMessage}</span>
+              </div>
+              {canRetryConnection && (
+                <button
+                  type="button"
+                  onClick={handleWakeServer}
+                  disabled={checkingServer}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {checkingServer && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isMarathi ? 'सर्व्हर स्थिती तपासा / पुन्हा प्रयत्न करा' : 'Check Server / Retry'}</span>
+                </button>
+              )}
             </div>
           )}
 

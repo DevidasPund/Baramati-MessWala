@@ -54,15 +54,7 @@ const normalizePaymentMethod = (method = 'UPI') => {
   return SUPPORTED_METHODS.includes(upper) ? upper : null;
 };
 
-/**
- * Generates a collision-resistant receipt/payment number inside or outside a transaction.
- */
-const generateUniquePaymentNumber = async (tx) => {
-  const year = new Date().getFullYear();
-  const count = await tx.payment.count();
-  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-  return `PAY-${year}-${String(count + 1).padStart(4, '0')}-${rand}`;
-};
+// Canonical payment number generator is imported from ../utils/paymentIdGenerator.js via buildPaymentNumber.
 
 /**
  * Reconciles invoice paidAmount/balanceDue and credits any unallocated amount or overpayment to advanceBalance.
@@ -872,7 +864,9 @@ export const toggleInvoiceStatus = async (req, res, next) => {
         const remainingDue = Number(invoice.balanceDue);
         let createdSettlementPayment = null;
         if (remainingDue > 0) {
-          const paymentNumber = await generateUniquePaymentNumber(tx);
+          const paymentNumber = await buildPaymentNumber(tx, 0, {
+            customerId: invoice.customerId,
+          });
           createdSettlementPayment = await tx.payment.create({
             data: {
               paymentNumber,
