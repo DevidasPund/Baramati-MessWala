@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TRANSLATIONS } from '../src/i18n/translations.js';
+import { mapApiErrorMessage, translateStatusLabel } from '../src/i18n/apiErrors.js';
+import { formatTimeLocale, formatDateLocale, formatCurrencyINR } from '../src/utils/date.js';
 
 const frontendRoot = path.join(process.cwd(), 'frontend');
 
@@ -77,4 +79,56 @@ test('Phase 3: LanguageContext persists selection in messmate_lang and AuthConte
   assert.match(langCtxSrc, /localStorage\.setItem/);
   assert.match(langCtxSrc, /document\.documentElement\.lang/);
   assert.doesNotMatch(authCtxSrc, /messmate_lang/);
+});
+
+test('Phase 3: mapApiErrorMessage and translateStatusLabel localize known codes/statuses and preserve unknown messages', () => {
+  assert.equal(
+    mapApiErrorMessage({ code: 'SUBSCRIPTION_EXPIRED', status: 403, rawMessage: 'Expired', lang: 'en' }),
+    'Customer subscription has expired. Please renew the plan.'
+  );
+  assert.match(
+    mapApiErrorMessage({ code: 'SUBSCRIPTION_EXPIRED', status: 403, rawMessage: 'Expired', lang: 'mr' }),
+    /सबस्क्रिप्शन संपले/
+  );
+  assert.equal(
+    mapApiErrorMessage({ code: 'UNKNOWN_CUSTOM_CODE', status: 400, rawMessage: 'Custom validation error', lang: 'en' }),
+    'Custom validation error'
+  );
+  assert.equal(translateStatusLabel('PENDING_APPROVAL', 'en'), 'Pending Approval');
+  assert.equal(translateStatusLabel('PENDING_APPROVAL', 'mr'), 'मंजुरीच्या प्रतीक्षेत');
+  assert.equal(translateStatusLabel('CUSTOM_STATUS', 'en'), 'CUSTOM_STATUS');
+});
+
+test('Phase 3: Locale-aware date, time, and INR formatting helpers preserve financial values', () => {
+  const sampleIso = '2026-12-15T08:30:00+05:30';
+  const enTime = formatTimeLocale(sampleIso, false);
+  const mrTime = formatTimeLocale(sampleIso, true);
+  assert.ok(enTime && enTime !== '—');
+  assert.ok(mrTime && mrTime !== '—');
+
+  const enDate = formatDateLocale(sampleIso, false);
+  const mrDate = formatDateLocale(sampleIso, true);
+  assert.ok(enDate && enDate !== '—');
+  assert.ok(mrDate && mrDate !== '—');
+
+  assert.equal(formatCurrencyINR(3500, false), '₹3,500');
+  assert.ok(formatCurrencyINR(3500, true).startsWith('₹'));
+});
+
+test('Phase 3: No page hardcodes static mr-IN in toLocaleTimeString/toLocaleDateString without isMarathi', () => {
+  const pagesDir = path.join(frontendRoot, 'src', 'pages');
+  const pageFiles = listPageFiles(pagesDir);
+  const offenders = [];
+
+  for (const file of pageFiles) {
+    const src = fs.readFileSync(file, 'utf8');
+    const lines = src.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (/toLocale(Date|Time)?String\(\s*['"]mr-IN['"]/.test(line)) {
+        offenders.push(`${path.relative(frontendRoot, file)}:${idx + 1}`);
+      }
+    });
+  }
+
+  assert.deepEqual(offenders, [], `Static mr-IN locale calls found: ${offenders.join(', ')}`);
 });

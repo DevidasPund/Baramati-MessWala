@@ -199,7 +199,7 @@ export const LoginPage = () => {
         setErrorMessage(msg);
         toast.error(msg);
       } else if (resp?.code === 'ACCOUNT_DISABLED' || resp?.code === 'STAFF_DISABLED') {
-        const msg = resp?.message || (isMarathi
+        const msg = err.message || (isMarathi
           ? 'आपले खाते निष्क्रिय किंवा स्थगित आहे. कृपया व्यवस्थापकाशी संपर्क साधा.'
           : 'Your account is disabled or suspended. Please contact management.');
         setErrorMessage(msg);
@@ -225,7 +225,7 @@ export const LoginPage = () => {
         (err.status >= 500)
       ) {
         const serverMsg =
-          resp?.message ||
+          err.message ||
           (isMarathi
             ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
             : 'Service temporarily unavailable. Please try again shortly.');
@@ -236,7 +236,7 @@ export const LoginPage = () => {
         const fallbackMsg = isMarathi
           ? 'लॉगिन अयशस्वी झाले. कृपया तपशील तपासा.'
           : 'Login failed. Please check your details.';
-        const apiMsg = resp?.message || fallbackMsg;
+        const apiMsg = err.message || resp?.message || fallbackMsg;
         setErrorMessage(apiMsg);
         toast.error(apiMsg);
       }
@@ -247,7 +247,9 @@ export const LoginPage = () => {
 
   const ownerPhone = import.meta.env.VITE_OWNER_PHONE || '9209184035';
   const whatsappHelpUrl = `https://wa.me/91${ownerPhone}?text=${encodeURIComponent(
-    'नमस्कार, मी बारामतीचा डबेवाला (MessMate) ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.'
+    isMarathi
+      ? 'नमस्कार, मी बारामतीचा डबेवाला (MessMate) ॲपचा पासवर्ड / पिन विसरलो आहे. कृपया मदत करा.'
+      : 'Hello, I forgot my MessMate (Baramaticha Dabewala) password / PIN. Please help.'
   )}`;
 
   return (
@@ -518,7 +520,11 @@ export const LoginPage = () => {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-2.5 p-2 text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white focus:outline-none transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPassword
+                      ? (isMarathi ? 'पासवर्ड लपवा' : 'Hide password')
+                      : (isMarathi ? 'पासवर्ड दाखवा' : 'Show password')
+                  }
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -585,7 +591,9 @@ export const LoginPage = () => {
           {/* Footer Branch Badge */}
           <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/50 text-center">
             <p className="text-[11px] text-stone-600 dark:text-stone-300 font-marathi">
-              शाखा नं. १९, बारामती • सुरक्षित मेस व्यवस्थापन प्रणाली
+              {isMarathi
+                ? 'शाखा नं. १९, बारामती • सुरक्षित मेस व्यवस्थापन प्रणाली'
+                : 'Branch No. 19, Baramati • Secure Mess Management System'}
             </p>
           </div>
 
@@ -601,23 +609,26 @@ export const LoginPage = () => {
             </div>
 
             <h3 className="text-lg font-black text-stone-900 dark:text-white">
-              नोंदणी मंजुरीच्या प्रतीक्षेत!
+              {isMarathi ? 'नोंदणी मंजुरीच्या प्रतीक्षेत!' : 'Registration Pending Approval!'}
             </h3>
 
             <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-              {pendingNotice.message ||
-                'आपली नोंदणी यशस्वीरीत्या प्राप्त झाली आहे. मेस मालकाच्या मंजुरीनंतर आपले खाते सुरू केले जाईल.'}
+              {isMarathi
+                ? (pendingNotice.message ||
+                  'आपली नोंदणी यशस्वीरीत्या प्राप्त झाली आहे. मेस मालकाच्या मंजुरीनंतर आपले खाते सुरू केले जाईल.')
+                : 'Your registration was received successfully. Your account will be activated after the mess owner approves it.'}
             </p>
 
             <div className="bg-stone-50 dark:bg-stone-800/60 p-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs text-stone-700 dark:text-stone-300 space-y-1 text-left">
               <div>
-                ग्राहक: <span className="font-bold">{pendingNotice.name || 'ग्राहक'}</span>
+                {isMarathi ? 'ग्राहक:' : 'Customer:'}{' '}
+                <span className="font-bold">{pendingNotice.name || (isMarathi ? 'ग्राहक' : 'Customer')}</span>
               </div>
               <div>
-                मोबाइल: <span className="font-bold">{pendingNotice.phone}</span>
+                {isMarathi ? 'मोबाइल:' : 'Mobile:'} <span className="font-bold">{pendingNotice.phone}</span>
               </div>
               <div className="text-[11px] text-amber-700 dark:text-amber-400 font-bold">
-                स्थिती: PENDING_APPROVAL
+                {isMarathi ? 'स्थिती: मंजुरीच्या प्रतीक्षेत' : 'Status: Pending Approval'}
               </div>
             </div>
 
@@ -626,7 +637,7 @@ export const LoginPage = () => {
               onClick={() => setPendingNotice(null)}
               className="w-full h-11 bg-[#d6112b] hover:bg-[#b50e24] text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer"
             >
-              समजले (Close)
+              {isMarathi ? 'समजले (Close)' : 'Got It (Close)'}
             </button>
           </div>
         </div>

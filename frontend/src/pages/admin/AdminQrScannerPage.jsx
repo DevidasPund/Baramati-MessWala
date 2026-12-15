@@ -142,17 +142,18 @@ export const AdminQrScannerPage = () => {
         if (evt.attendanceId && prev.some((item) => item.attendanceId === evt.attendanceId)) {
           return prev;
         }
+        const locale = isMarathi ? 'mr-IN' : 'en-IN';
         return [
           {
             id: evt.attendanceId || Date.now(),
             attendanceId: evt.attendanceId,
-            name: evt.customerName || 'ग्राहक',
+            name: evt.customerName || (isMarathi ? 'ग्राहक' : 'Customer'),
             code: evt.customerCode || '',
-            plan: evt.planName || 'थेट सिंक',
+            plan: evt.planName || (isMarathi ? 'थेट सिंक' : 'Live Sync'),
             mealType: evt.mealType || mealType,
             time: evt.scanTime
-              ? new Date(evt.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-              : new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+              ? new Date(evt.scanTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              : new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
             success: true,
           },
           ...prev.slice(0, 11),

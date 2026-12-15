@@ -338,7 +338,7 @@ export const AttendancePage = () => {
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-slate-600 font-mono">
-                        {new Date(r.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </td>
                       <td className="py-3.5 px-5 text-slate-500 text-[11px]">
                         {r.method === 'CUSTOMER_SCANS_MESS' ? 'मेस QR स्कॅन' : r.method === 'STAFF_SCANS_CUSTOMER' ? 'काउंटर स्कॅन' : 'मॅन्युअल नोंद'}

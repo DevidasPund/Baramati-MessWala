@@ -1,5 +1,6 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { mapApiErrorMessage } from '../i18n/apiErrors';
 
 // Normalize VITE_API_URL to ensure /api suffix is present and trailing slashes are handled
 const rawApiUrl = import.meta.env.VITE_API_URL;
@@ -198,12 +199,17 @@ api.interceptors.response.use(
       }
     } else if (status === 403) {
       if (typeof window !== 'undefined') {
+        const enForbidden = isEnglishSelected();
+        const forbiddenMessage = mapApiErrorMessage({
+          code: error.response?.data?.code || 'FORBIDDEN',
+          status: 403,
+          rawMessage: error.response?.data?.message,
+          lang: enForbidden ? 'en' : 'mr',
+        });
         window.dispatchEvent(
           new CustomEvent('messmate:access-denied', {
             detail: {
-              message:
-                error.response?.data?.message ||
-                'प्रवेश नाकारला: ही कृती करण्यासाठी आपल्याकडे अधिकार नाहीत. (Access denied: insufficient permissions.)',
+              message: forbiddenMessage,
             },
           })
         );
@@ -223,8 +229,16 @@ api.interceptors.response.use(
       ? 'An error occurred. Please try again.'
       : 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';
 
-    const message = error.response?.data?.message || defaultMessage;
+    const rawMessage = error.response?.data?.message;
+    const mappedMessage = mapApiErrorMessage({
+      code: error.response?.data?.code || error.code,
+      status,
+      rawMessage,
+      lang: en ? 'en' : 'mr',
+    });
+    const message = mappedMessage || defaultMessage;
     const enrichedError = new Error(message);
+    enrichedError.rawMessage = rawMessage;
     enrichedError.response = error.response;
     enrichedError.status = status;
     enrichedError.code = error.response?.data?.code || error.code;
@@ -247,10 +261,15 @@ export const downloadProtectedFile = async (apiPath, fallbackFilename = 'downloa
   });
 
   if (!response.ok) {
+    const en = isEnglishSelected();
     if (response.status === 403) {
-      throw new Error('प्रवेश नाकारला: ही फाइल डाउनलोड करण्याचे अधिकार नाहीत. (Access denied.)');
+      throw new Error(
+        en
+          ? 'Access denied: you do not have permission to download this file.'
+          : 'प्रवेश नाकारला: ही फाइल डाउनलोड करण्याचे अधिकार नाहीत.'
+      );
     }
-    throw new Error('फाइल डाउनलोड करण्यात अडचण आली.');
+    throw new Error(en ? 'Failed to download file.' : 'फाइल डाउनलोड करण्यात अडचण आली.');
   }
 
   const blob = await response.blob();

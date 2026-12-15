@@ -68,3 +68,31 @@ export const getTodayISTInputValue = () =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+
+export const formatTimeLocale = (
+  value,
+  isMarathi = true,
+  options = { hour: '2-digit', minute: '2-digit', second: '2-digit' }
+) => {
+  const date = parseInputDate(value);
+  if (!date) return '—';
+  return date.toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', {
+    timeZone: IST_TIMEZONE,
+    ...options,
+  });
+};
+
+export const formatDateLocale = (value, isMarathi = true, options = undefined) => {
+  const date = parseInputDate(value);
+  if (!date) return '—';
+  return date.toLocaleDateString(isMarathi ? 'mr-IN' : 'en-IN', {
+    timeZone: IST_TIMEZONE,
+    ...(options || {}),
+  });
+};
+
+export const formatCurrencyINR = (amount, isMarathi = true) => {
+  const num = Number(amount || 0);
+  const locale = isMarathi ? 'mr-IN' : 'en-IN';
+  return `₹${num.toLocaleString(locale)}`;
+};

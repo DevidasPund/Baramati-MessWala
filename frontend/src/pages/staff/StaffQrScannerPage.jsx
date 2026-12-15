@@ -120,23 +120,24 @@ export const StaffQrScannerPage = () => {
         if (evt.attendanceId && prev.some((item) => item.attendanceId === evt.attendanceId)) {
           return prev;
         }
+        const locale = isMarathi ? 'mr-IN' : 'en-IN';
         return [
           {
             id: evt.attendanceId || Date.now(),
             attendanceId: evt.attendanceId,
-            name: evt.customerName || 'ग्राहक',
+            name: evt.customerName || (isMarathi ? 'ग्राहक' : 'Customer'),
             code: evt.customerCode || '',
             plan: evt.planName || '',
             mealType: evt.mealType || mealType,
             time: evt.scanTime
-              ? new Date(evt.scanTime).toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-              : new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+              ? new Date(evt.scanTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              : new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
             success: true,
           },
           ...prev.slice(0, 9),
         ];
       });
-    }, [mealType]),
+    }, [mealType, isMarathi]),
   });
 
   useEffect(() => {
@@ -316,7 +317,7 @@ export const StaffQrScannerPage = () => {
           code: errorResult.customerCode,
           plan: errorResult.duplicateBanner || errorResult.message,
           mealType: errorResult.mealType,
-          time: errorResult.markedAt || new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          time: errorResult.markedAt || new Date().toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           success: false,
         },
         ...prev.slice(0, 9),
