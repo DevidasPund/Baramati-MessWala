@@ -731,14 +731,31 @@ export const PaymentManagementPage = () => {
       {activeTab === 'dues' && (
         <div className="bg-white rounded-2xl border border-[#EAE3D2] shadow-xs overflow-hidden">
           {filteredDues.length === 0 ? (
-            <div className="py-14 text-center space-y-2">
-              <CheckCircle2 className="w-10 h-10 text-[#205D48] mx-auto" />
-              <p className="text-sm font-bold text-[#123F30]">
-                {isMarathi ? 'कोणाकडेही थकबाकी शिल्लक नाही!' : 'No outstanding dues remaining!'}
+            <div className="py-14 text-center space-y-2 px-4">
+              <CheckCircle2 className="w-10 h-10 text-[#1F5C3D] mx-auto" />
+              <p className="text-base font-extrabold text-[#1B2B22]">
+                {isMarathi ? 'सर्व थकबाकी पूर्ण झाली आहे!' : 'All Caught Up!'}
+              </p>
+              <p className="text-xs font-medium text-[#5B6B61]">
+                {isMarathi ? 'कोणाकडेही थकबाकी शिल्लक नाही.' : 'No outstanding dues remaining.'}
               </p>
             </div>
           ) : (
             <>
+              <div className="px-4 py-3 bg-[#F6F4EE] border-b border-[#EAE3D2] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#1B2B22]">
+                  {isMarathi
+                    ? `गोळा करायची थकबाकी (${filteredDues.length})`
+                    : `Dues to Collect (${filteredDues.length})`}
+                </span>
+                <Link
+                  to="/admin/notifications"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1fb858] text-[#1B2B22] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{isMarathi ? 'एकत्रित WhatsApp स्मरण यादी' : 'Bulk WhatsApp Reminders'}</span>
+                </Link>
+              </div>
               <div className="lg:hidden p-3 space-y-3">
                 {filteredDues.map((inv) => {
                   const overdueDays = calcDaysOverdueIST(inv.dueDate);

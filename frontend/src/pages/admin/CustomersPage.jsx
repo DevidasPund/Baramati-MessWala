@@ -31,6 +31,7 @@ import {
 } from '../../components/admin/CustomerActionModals';
 import { formatDateIST, formatCurrencyIN, getStatusBadgeStyle, getStatusLabel, getLocalizedPlanName } from '../../components/admin/DashboardSections';
 import { CustomersSkeleton } from '../../components/common/StatePrimitives';
+import { FloatingScanCta } from '../../components/common/FloatingScanCta';
 
 export const CustomersPage = () => {
   const { isMarathi } = useLanguage();
@@ -884,6 +885,8 @@ export const CustomersPage = () => {
         loading={deactivating}
         isMarathi={isMarathi}
       />
+
+      <FloatingScanCta to="/admin/qr-scanner" variant="amber" />
     </div>
   );
 };
