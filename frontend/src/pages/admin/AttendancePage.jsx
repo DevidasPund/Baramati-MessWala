@@ -137,7 +137,7 @@ export const AttendancePage = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
       {/* Page Title & Main Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -195,7 +195,7 @@ export const AttendancePage = () => {
             type="date"
             value={selectedDate}
             onChange={(e) => { setSelectedDate(e.target.value); setPage(1); }}
-            className="px-3 py-1.5 min-h-[40px] bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#24352D] focus:outline-none focus:border-[#205D48] font-mono"
+            className="min-w-0 flex-1 sm:flex-none px-3 py-1.5 min-h-[40px] bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#24352D] focus:outline-none focus:border-[#205D48] font-mono"
           />
           <button
             onClick={() => { setSelectedDate(new Date().toISOString().split('T')[0]); setPage(1); }}
@@ -334,23 +334,23 @@ export const AttendancePage = () => {
                           {r.mealType === 'BREAKFAST' && <Coffee className="w-3 h-3" />}
                           {r.mealType === 'LUNCH' && <Utensils className="w-3 h-3" />}
                           {r.mealType === 'DINNER' && <Moon className="w-3 h-3" />}
-                          {r.mealType === 'BREAKFAST' ? 'नाश्ता' : r.mealType === 'LUNCH' ? 'दुपार' : 'रात्र'}
+                          {r.mealType === 'BREAKFAST' ? (isMarathi ? 'नाश्ता' : 'Breakfast') : r.mealType === 'LUNCH' ? (isMarathi ? 'दुपार' : 'Lunch') : (isMarathi ? 'रात्र' : 'Dinner')}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-slate-600 font-mono">
                         {new Date(r.scanTime).toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </td>
                       <td className="py-3.5 px-5 text-slate-500 text-[11px]">
-                        {r.method === 'CUSTOMER_SCANS_MESS' ? 'मेस QR स्कॅन' : r.method === 'STAFF_SCANS_CUSTOMER' ? 'काउंटर स्कॅन' : 'मॅन्युअल नोंद'}
+                        {r.method === 'CUSTOMER_SCANS_MESS' ? (isMarathi ? 'मेस QR स्कॅन' : 'Mess QR Scan') : r.method === 'STAFF_SCANS_CUSTOMER' ? (isMarathi ? 'काउंटर स्कॅन' : 'Counter Scan') : (isMarathi ? 'मॅन्युअल नोंद' : 'Manual Entry')}
                       </td>
                       <td className="py-3.5 px-5 text-slate-500">
-                        {r.scannedByStaff ? `${r.scannedByStaff.name}` : 'स्वयं / सिस्टीम'}
+                        {r.scannedByStaff ? `${r.scannedByStaff.name}` : (isMarathi ? 'स्वयं / सिस्टीम' : 'Self / System')}
                       </td>
                       <td className="py-3.5 px-5 text-right">
                         <button
                           onClick={() => handleDelete(r.id, r.customer?.name, r.mealType)}
                           className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title="हजेरी नोंद हटवा"
+                          title={isMarathi ? 'हजेरी नोंद हटवा' : 'Delete attendance record'}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -365,7 +365,9 @@ export const AttendancePage = () => {
           <div className="text-center py-16 space-y-2">
             <CalendarCheck className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-xs font-semibold text-slate-500">
-              {selectedDate} रोजीच्या ({mealType}) हजेरी नोंदी आढळल्या नाहीत.
+              {isMarathi
+                ? `${selectedDate} रोजीच्या (${mealType}) हजेरी नोंदी आढळल्या नाहीत.`
+                : `No attendance records found for ${selectedDate} (${mealType}).`}
             </p>
           </div>
         )}
@@ -373,21 +375,21 @@ export const AttendancePage = () => {
         {/* Pagination */}
         {pagination.totalPages > 1 && (
           <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>पान {page} / {pagination.totalPages}</span>
+            <span>{isMarathi ? `पान ${page} / ${pagination.totalPages}` : `Page ${page} / ${pagination.totalPages}`}</span>
             <div className="flex items-center gap-2">
               <button
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
                 className="px-3 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-75 rounded-lg font-semibold"
               >
-                मागे
+                {isMarathi ? 'मागे' : 'Prev'}
               </button>
               <button
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(page + 1)}
                 className="px-3 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-75 rounded-lg font-semibold"
               >
-                पुढे
+                {isMarathi ? 'पुढे' : 'Next'}
               </button>
             </div>
           </div>
@@ -399,13 +401,17 @@ export const AttendancePage = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">मॅन्युअल हजेरी नोंदवा</h3>
-              <button onClick={() => setManualModalOpen(false)} className="text-slate-600 hover:text-slate-600">✕</button>
+              <h3 className="text-base font-bold text-slate-900">
+                {isMarathi ? 'मॅन्युअल हजेरी नोंदवा' : 'Record Manual Attendance'}
+              </h3>
+              <button onClick={() => setManualModalOpen(false)} aria-label={isMarathi ? 'बंद करा' : 'Close'} className="text-slate-600 hover:text-slate-800 cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={handleManualSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">ग्राहक निवडा *</label>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  {isMarathi ? 'ग्राहक निवडा *' : 'Select Customer *'}
+                </label>
                 <select
                   value={manualData.customerId}
                   onChange={(e) => setManualData({ ...manualData, customerId: e.target.value })}

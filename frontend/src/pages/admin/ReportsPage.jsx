@@ -223,7 +223,7 @@ export const ReportsPage = () => {
               {isMarathi ? 'एकूण जमा महसूल' : 'Total Collected Revenue'}
             </span>
             <div className="text-xl sm:text-2xl font-black text-emerald-700 break-words">
-              ₹{Number(report.summary.totalRevenue).toLocaleString('en-IN')}
+              ₹{Number(report.summary.totalRevenue ?? 0).toLocaleString('en-IN')}
             </div>
             <p className="text-[10px] text-slate-600 font-medium">
               {isMarathi ? 'प्रत्यक्ष प्रमाणित रोख + UPI' : 'Verified Cash + UPI payments'}
@@ -235,12 +235,12 @@ export const ReportsPage = () => {
               {isMarathi ? 'एकूण हजेरी नोंदी' : 'Total Attendance'}
             </span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
-              {report.summary.totalAttendance}
+              {Number(report.summary.totalAttendance ?? 0)}
             </div>
             <p className="text-[10px] text-slate-600 font-medium break-words">
               {isMarathi
-                ? `नाश्ता: ${report.summary.breakfastCount} | दुपार: ${report.summary.lunchCount} | रात्र: ${report.summary.dinnerCount}`
-                : `Breakfast: ${report.summary.breakfastCount} | Lunch: ${report.summary.lunchCount} | Dinner: ${report.summary.dinnerCount}`}
+                ? `नाश्ता: ${Number(report.summary.breakfastCount ?? 0)} | दुपार: ${Number(report.summary.lunchCount ?? 0)} | रात्र: ${Number(report.summary.dinnerCount ?? 0)}`
+                : `Breakfast: ${Number(report.summary.breakfastCount ?? 0)} | Lunch: ${Number(report.summary.lunchCount ?? 0)} | Dinner: ${Number(report.summary.dinnerCount ?? 0)}`}
             </p>
           </div>
 
@@ -249,7 +249,7 @@ export const ReportsPage = () => {
               {isMarathi ? 'मंजूर अतिरिक्त जेवणे' : 'Approved Extra Meals'}
             </span>
             <div className="text-xl sm:text-2xl font-black text-blue-700 font-mono">
-              {report.summary.totalExtraMeals}
+              {Number(report.summary.totalExtraMeals ?? 0)}
             </div>
             <p className="text-[10px] text-slate-600 font-medium">
               {isMarathi ? 'बिलिंगमध्ये समाविष्ट केलेले' : 'Included in billing'}
@@ -261,7 +261,7 @@ export const ReportsPage = () => {
               {isMarathi ? 'नवीन ग्राहक नोंदणी' : 'New Customer Registrations'}
             </span>
             <div className="text-xl sm:text-2xl font-black text-indigo-700 font-mono">
-              {report.summary.newCustomers}
+              {Number(report.summary.newCustomers ?? 0)}
             </div>
             <p className="text-[10px] text-slate-600 font-medium">
               {isMarathi ? 'या कालावधीत जोडलेले सभासद' : 'Members joined in period'}

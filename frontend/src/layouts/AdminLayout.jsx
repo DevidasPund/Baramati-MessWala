@@ -31,6 +31,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
+import { ConfirmDialog } from '../components/admin/AdminUiPrimitives';
 
 /**
  * Formats today's date in Asia/Kolkata (IST) for Marathi or English display.
@@ -83,6 +84,7 @@ export const AdminLayout = () => {
     }
   });
   const [unreadCount, setUnreadCount] = useState(0);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -312,7 +314,8 @@ export const AdminLayout = () => {
     ? 'ॲडमिन पॅनेल'
     : 'Admin Panel';
 
-  const handleLogout = () => {
+  const handleLogoutConfirm = () => {
+    setLogoutConfirmOpen(false);
     logout();
     toast.success(
       isMarathi ? 'व्यवस्थापक खात्यातून यशस्वीरीत्या लॉगआउट झाले.' : 'Signed out of admin portal.'
@@ -417,8 +420,10 @@ export const AdminLayout = () => {
             </div>
           )}
           <button
-            onClick={handleLogout}
+            type="button"
+            onClick={() => setLogoutConfirmOpen(true)}
             title={isMarathi ? 'लॉगआउट' : 'Logout'}
+            aria-label={isMarathi ? 'लॉगआउट' : 'Logout'}
             className={`p-2 text-emerald-100/80 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer ${
               sidebarCollapsed ? 'mx-auto' : ''
             }`}
@@ -495,7 +500,7 @@ export const AdminLayout = () => {
                 type="button"
                 onClick={() => {
                   setSidebarOpen(false);
-                  handleLogout();
+                  setLogoutConfirmOpen(true);
                 }}
                 aria-label={isMarathi ? 'लॉगआउट' : 'Logout'}
                 className="flex items-center gap-1.5 text-xs font-extrabold text-white bg-[#C2352E] hover:bg-[#A62822] px-3.5 py-2 rounded-xl min-h-[44px] cursor-pointer transition-colors"
@@ -622,7 +627,7 @@ export const AdminLayout = () => {
 
         {/* 4. Mobile 5-Tab Bottom Navigation (Equal-width tabs, 44px+ touch target, safe-area inset) */}
         <nav
-          aria-label="अ‍ॅडमिन मोबाइल नेव्हिगेशन"
+          aria-label={isMarathi ? 'अ‍ॅडमिन मोबाइल नेव्हिगेशन' : 'Admin mobile navigation'}
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EAE3D2] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] grid grid-cols-5 items-stretch"
         >
           {[
@@ -688,6 +693,21 @@ export const AdminLayout = () => {
           })}
         </nav>
       </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogoutConfirm}
+        danger
+        title={isMarathi ? 'लॉगआउटची खात्री करा' : 'Confirm Logout'}
+        message={
+          isMarathi
+            ? 'तुम्हाला अ‍ॅडमिन पोर्टलमधून खरोखर बाहेर पडायचे आहे का?'
+            : 'Are you sure you want to sign out of the admin portal?'
+        }
+        confirmLabel={isMarathi ? 'होय, लॉगआउट करा' : 'Yes, Logout'}
+        cancelLabel={isMarathi ? 'रद्द करा' : 'Cancel'}
+      />
     </div>
   );
 };
