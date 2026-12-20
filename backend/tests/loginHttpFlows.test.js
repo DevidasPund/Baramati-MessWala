@@ -389,3 +389,66 @@ test('7. SUPER_ADMIN & ADMIN log in directly via mobile & email even if a PENDIN
     else process.env.SECONDARY_OWNER_PHONE = prevSecondaryOwner;
   }
 });
+
+test('8. Customer mobile on ADMIN tab returns 403 ADMIN_ROLE_REQUIRED without authenticating or leaking customer data', async () => {
+  // 1. Customer mobile (10-digit and +91) on ADMIN tab -> 403 ADMIN_ROLE_REQUIRED, no token/user returned
+  const custAdmin10 = await postJson('/api/auth/login', {
+    emailOrPhone: custPhone,
+    phone: custPhone,
+    password: 'FreshResetPass#2026!',
+    loginMode: 'ADMIN',
+  });
+  assert.equal(custAdmin10.status, 403);
+  assert.equal(custAdmin10.json.success, false);
+  assert.equal(custAdmin10.json.code, 'ADMIN_ROLE_REQUIRED');
+  assert.equal(custAdmin10.json.token, undefined);
+  assert.equal(custAdmin10.json.data, undefined);
+  assert.equal(custAdmin10.json.customer, undefined);
+
+  const custAdmin91 = await postJson('/api/auth/login', {
+    emailOrPhone: `+91${custPhone}`,
+    password: 'FreshResetPass#2026!',
+    loginMode: 'ADMIN',
+  });
+  assert.equal(custAdmin91.status, 403);
+  assert.equal(custAdmin91.json.code, 'ADMIN_ROLE_REQUIRED');
+  assert.equal(custAdmin91.json.token, undefined);
+
+  // 2. Same customer mobile on CUSTOMER tab -> 200 with valid session
+  const custOk = await postJson('/api/auth/login', {
+    emailOrPhone: custPhone,
+    phone: custPhone,
+    password: 'FreshResetPass#2026!',
+    loginMode: 'CUSTOMER',
+  });
+  assert.equal(custOk.status, 200);
+  assert.equal(custOk.json.data.user.role, 'CUSTOMER');
+  assert.ok(custOk.json.data.token);
+
+  // 3. Unregistered mobile on both ADMIN and CUSTOMER tabs -> 401 ACCOUNT_NOT_FOUND
+  const unknownAdmin = await postJson('/api/auth/login', {
+    emailOrPhone: '9000000002',
+    password: 'SomePassword1!',
+    loginMode: 'ADMIN',
+  });
+  assert.equal(unknownAdmin.status, 401);
+  assert.equal(unknownAdmin.json.code, 'ACCOUNT_NOT_FOUND');
+
+  const unknownCustomer = await postJson('/api/auth/login', {
+    emailOrPhone: '9000000002',
+    password: 'SomePassword1!',
+    loginMode: 'CUSTOMER',
+  });
+  assert.equal(unknownCustomer.status, 401);
+  assert.equal(unknownCustomer.json.code, 'ACCOUNT_NOT_FOUND');
+
+  // 4. Staff phone on ADMIN tab -> 200
+  const staffAdminMode = await postJson('/api/auth/login', {
+    emailOrPhone: staffPhone,
+    password: staffPassword,
+    loginMode: 'ADMIN',
+  });
+  assert.equal(staffAdminMode.status, 200);
+  assert.equal(staffAdminMode.json.data.user.role, 'STAFF');
+  assert.ok(staffAdminMode.json.data.token);
+});

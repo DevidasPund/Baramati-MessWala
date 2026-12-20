@@ -188,6 +188,17 @@ export const login = async (req, res, next) => {
             user = staffRecord.user;
           }
         }
+        if (!user) {
+          // Identify if the mobile belongs to a Customer so the existing guard returns 403 ADMIN_ROLE_REQUIRED
+          // instead of a misleading 401 ACCOUNT_NOT_FOUND. Customer is never authenticated in ADMIN mode.
+          const custLookup = await findCustomerAccountByPhone(normalizedPhone, {
+            db: prisma,
+            includeSubscriptions: false,
+          });
+          if (custLookup.status === 'FOUND' && custLookup.user) {
+            user = custLookup.user;
+          }
+        }
       } else {
         const [custLookup, ownerAdmin] = await Promise.all([
           findCustomerAccountByPhone(normalizedPhone, { db: prisma, includeSubscriptions: true }),

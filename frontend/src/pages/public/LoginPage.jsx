@@ -27,6 +27,8 @@ import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/pho
 
 export const LoginPage = () => {
   const [roleTab, setRoleTab] = useState('CUSTOMER'); // 'CUSTOMER' | 'ADMIN'
+  const [autoSwitchedAdminFromRemembered, setAutoSwitchedAdminFromRemembered] = useState(false);
+  const [needsCustomerTabSwitch, setNeedsCustomerTabSwitch] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -51,6 +53,7 @@ export const LoginPage = () => {
       setRememberMe(true);
       if (savedIdentifier.includes('@')) {
         setRoleTab('ADMIN');
+        setAutoSwitchedAdminFromRemembered(true);
       }
     }
   }, []);
@@ -85,6 +88,7 @@ export const LoginPage = () => {
     e.preventDefault();
     setErrorMessage('');
     setCanRetryConnection(false);
+    setNeedsCustomerTabSwitch(false);
 
     const cleanInput = identifier.trim();
 
@@ -180,6 +184,13 @@ export const LoginPage = () => {
           phone: resp.customer?.phone,
           message: resp.message,
         });
+      } else if (resp?.code === 'ADMIN_ROLE_REQUIRED') {
+        const msg = isMarathi
+          ? 'हे विद्यार्थी / ग्राहक खाते आहे. कृपया विद्यार्थी / ग्राहक लॉगिनवर स्विच करा.'
+          : 'This is a Customer account. Please switch to Customer Login.';
+        setNeedsCustomerTabSwitch(true);
+        setErrorMessage(msg);
+        toast.error(msg);
       } else if (resp?.code === 'INVALID_MOBILE_FORMAT') {
         const msg = isMarathi
           ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा).'
@@ -244,6 +255,22 @@ export const LoginPage = () => {
       setLoading(false);
     }
   };
+
+  const handleSwitchToCustomerTab = () => {
+    const normalizedPhone = normalizeIndianMobileInput(identifier);
+    if (isValidIndianMobile(normalizedPhone)) {
+      setIdentifier(normalizedPhone);
+    }
+    setRoleTab('CUSTOMER');
+    setAutoSwitchedAdminFromRemembered(false);
+    setNeedsCustomerTabSwitch(false);
+    setErrorMessage('');
+  };
+
+  const showCustomerTabSuggestion =
+    roleTab === 'ADMIN' &&
+    !identifier.includes('@') &&
+    isValidIndianMobile(normalizeIndianMobileInput(identifier));
 
   const ownerPhone = import.meta.env.VITE_OWNER_PHONE || '9209184035';
   const whatsappHelpUrl = `https://wa.me/91${ownerPhone}?text=${encodeURIComponent(
@@ -352,6 +379,8 @@ export const LoginPage = () => {
               type="button"
               onClick={() => {
                 setRoleTab('CUSTOMER');
+                setAutoSwitchedAdminFromRemembered(false);
+                setNeedsCustomerTabSwitch(false);
                 setErrorMessage('');
               }}
               className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
@@ -368,6 +397,8 @@ export const LoginPage = () => {
               type="button"
               onClick={() => {
                 setRoleTab('ADMIN');
+                setAutoSwitchedAdminFromRemembered(false);
+                setNeedsCustomerTabSwitch(false);
                 setErrorMessage('');
               }}
               className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
@@ -392,6 +423,16 @@ export const LoginPage = () => {
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                 <span>{errorMessage}</span>
               </div>
+              {needsCustomerTabSwitch && (
+                <button
+                  type="button"
+                  onClick={handleSwitchToCustomerTab}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#d6112b] hover:bg-[#b50e24] text-white text-xs font-bold cursor-pointer"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>{isMarathi ? 'विद्यार्थी / ग्राहक लॉगिनवर जा' : 'Switch to Customer Login'}</span>
+                </button>
+              )}
               {canRetryConnection && (
                 <button
                   type="button"
@@ -466,7 +507,13 @@ export const LoginPage = () => {
                       autoComplete="username"
                       value={identifier}
                       onChange={(e) => {
-                        setIdentifier(e.target.value);
+                        const val = e.target.value;
+                        setIdentifier(val);
+                        if (autoSwitchedAdminFromRemembered && !val.trim()) {
+                          setRoleTab('CUSTOMER');
+                          setAutoSwitchedAdminFromRemembered(false);
+                        }
+                        if (needsCustomerTabSwitch) setNeedsCustomerTabSwitch(false);
                         if (errorMessage) setErrorMessage('');
                       }}
                       placeholder={isMarathi ? 'admin@baramatimesswala.com किंवा फोन' : 'Email or mobile number'}
@@ -475,6 +522,23 @@ export const LoginPage = () => {
                   </>
                 )}
               </div>
+              {showCustomerTabSuggestion && !needsCustomerTabSwitch && (
+                <div className="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs font-marathi">
+                  <span className="text-amber-900 dark:text-amber-200 font-bold">
+                    {isMarathi
+                      ? 'विद्यार्थी / ग्राहक खाते आहे का?'
+                      : 'Logging in as a Customer?'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSwitchToCustomerTab}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#d6112b] hover:bg-[#b50e24] text-white font-bold text-[11px] cursor-pointer transition-colors"
+                  >
+                    <UserCheck className="w-3 h-3" />
+                    <span>{isMarathi ? 'विद्यार्थी / ग्राहक लॉगिनवर जा' : 'Switch to Customer Login'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Input 2: Password / PIN */}
