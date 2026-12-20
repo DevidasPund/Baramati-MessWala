@@ -52,7 +52,7 @@ export const CustomerLayout = () => {
     navigate('/login', { replace: true });
   };
 
-  // Primary Customer Portal links
+  // Primary Customer Portal links (Desktop nav includes Attendance)
   const desktopNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
     { label: isMarathi ? 'मेनू' : 'Menu', path: '/customer/menu', icon: UtensilsCrossed },
@@ -63,21 +63,20 @@ export const CustomerLayout = () => {
     { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
-  // Mobile 5-tab bottom navigation: Home | Menu | Attendance | Bills | Profile
+  // Mobile 4-tab bottom navigation (Reference Screen): Home | Menu | Payments | Profile
   const bottomNavLinks = [
     { label: t('customer.nav.home'), path: '/customer/dashboard', icon: LayoutDashboard },
     { label: isMarathi ? 'मेनू' : 'Menu', path: '/customer/menu', icon: UtensilsCrossed },
-    { label: isMarathi ? 'हजेरी' : 'Attendance', path: '/customer/attendance', icon: CalendarCheck },
-    { label: t('customer.nav.payments'), path: '/customer/bills', icon: Receipt },
+    { label: isMarathi ? 'पेमेंट' : 'Payments', path: '/customer/bills', icon: Receipt },
     { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
   const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F1] text-[#24352D] flex flex-col pb-20 md:pb-8 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F6F4EE] text-[#25352D] flex flex-col pb-24 md:pb-8 overflow-x-hidden">
       {/* Compact Branded Header */}
-      <header className="bg-[#205D48] text-white sticky top-0 z-40 shadow-sm border-b border-[#123F30]">
+      <header className="bg-[#1F5C3D] text-white sticky top-0 z-40 shadow-sm border-b border-[#17482f]">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link to="/customer/dashboard" className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center shadow-xs shrink-0">
@@ -169,12 +168,12 @@ export const CustomerLayout = () => {
         <Outlet />
       </main>
 
-      {/* Mobile Fixed Bottom Navigation (5 equal-width 44px+ targets) */}
+      {/* Mobile Fixed Bottom Navigation (4 equal-width 44px+ targets) */}
       <nav
         aria-label="Customer bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-lg pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#EAE3D2] shadow-lg pb-[max(0.25rem,env(safe-area-inset-bottom,0px))]"
       >
-        <div className="grid grid-cols-5 items-stretch h-16 px-1">
+        <div className="grid grid-cols-4 items-stretch h-16 px-1">
           {bottomNavLinks.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
@@ -183,11 +182,11 @@ export const CustomerLayout = () => {
                 key={item.path}
                 to={item.path}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors ${
-                  isActive ? 'text-[#205D48]' : 'text-[#556159] hover:text-[#24352D]'
+                  isActive ? 'text-[#1F5C3D]' : 'text-[#556159] hover:text-[#25352D]'
                 }`}
               >
                 {isActive && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[#205D48]" />
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[#1F5C3D]" />
                 )}
                 <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
                 <span className="text-[11px] font-bold leading-tight text-center truncate max-w-full">

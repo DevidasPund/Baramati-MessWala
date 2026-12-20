@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Star, MessageSquare, AlertCircle, CheckCircle2, Clock, Send, ThumbsUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -6,7 +7,10 @@ import { useLanguage } from '../../context/LanguageContext';
 
 export const CustomerFeedbackPage = () => {
   const { isMarathi } = useLanguage();
-  const [activeTab, setActiveTab] = useState('rate'); // 'rate' or 'complaint'
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'complaint' ? 'complaint' : 'rate'
+  ); // 'rate' or 'complaint'
   const [rating, setRating] = useState(5);
   const [foodRating, setFoodRating] = useState(5);
   const [hygieneRating, setHygieneRating] = useState(5);

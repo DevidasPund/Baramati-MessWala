@@ -1,26 +1,25 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   CalendarCheck,
-  ChevronLeft,
   ChevronRight,
-  Phone,
-  MapPin,
-  Edit3,
-  X,
-  BadgeCheck,
   UtensilsCrossed,
   QrCode,
-  Receipt,
+  PauseCircle,
+  Star,
+  AlertCircle,
+  MessageCircle,
   Sparkles,
-  Calendar,
+  Maximize2,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDateDDMMYYYY, formatDateLocale, getTodayISTInputValue } from '../../utils/date';
 import { classifySubscriptionState } from '../../utils/subscriptionValidity';
-import { getLocalizedPlanName, getStatusLabel } from '../../components/admin/DashboardSections';
+import { getLocalizedPlanName, getStatusLabel, formatCurrencyIN } from '../../components/admin/DashboardSections';
 import {
   DashboardSkeleton,
   ErrorState,
@@ -37,35 +36,57 @@ const getISTNowInfo = () => {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
+    hour: 'numeric',
+    hourCycle: 'h23',
   }).formatToParts(now);
   const map = Object.fromEntries(parts.map((p) => [p.type, Number(p.value)]));
   return {
     year: map.year,
     month: map.month,
     day: map.day,
+    hour: map.hour,
   };
+};
+
+const getCurrentMealKeyIST = (hour) => {
+  if (hour >= 6 && hour < 11) return 'BREAKFAST';
+  if (hour >= 11 && hour < 16) return 'LUNCH';
+  return 'DINNER';
+};
+
+const addDaysIST = (dateStr, deltaDays) => {
+  const d = new Date(`${dateStr}T12:00:00+05:30`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
 };
 
 export const CustomerDashboardPage = () => {
   const { user } = useAuth();
-  const { t, isMarathi } = useLanguage();
+  const { t, isMarathi, toggleLang } = useLanguage();
   const istNow = getISTNowInfo();
-
-  const [selectedMonth, setSelectedMonth] = useState(istNow.month);
-  const [selectedYear, setSelectedYear] = useState(istNow.year);
+  const currentMealKey = getCurrentMealKeyIST(istNow.hour);
 
   const [data, setData] = useState(null);
+  const [qrPass, setQrPass] = useState(null);
   const [todayMenu, setTodayMenu] = useState([]);
+  const [tomorrowMenu, setTomorrowMenu] = useState([]);
+  const [showTomorrowMenu, setShowTomorrowMenu] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [selectedDayDetail, setSelectedDayDetail] = useState(null);
+  const [ownerPhone, setOwnerPhone] = useState(import.meta.env.VITE_OWNER_PHONE || '9209184035');
   const requestInFlightRef = useRef(false);
   const hasDataRef = useRef(false);
+  const skipSectionRef = useRef(null);
 
   const fetchDashboard = useCallback(
-    async (month = selectedMonth, year = selectedYear, isManualRefresh = false) => {
+    async (isManualRefresh = false) => {
       if (requestInFlightRef.current) return;
       requestInFlightRef.current = true;
 
@@ -77,14 +98,35 @@ export const CustomerDashboardPage = () => {
       setError(null);
 
       try {
-        const [dashRes, menuRes] = await Promise.all([
-          api.get(`/customer/dashboard?month=${month}&year=${year}`),
-          api.get('/menu/today').catch(() => null),
+        const todayStr = getTodayISTInputValue();
+        const tomorrowStr = addDaysIST(todayStr, 1);
+        const [dashRes, qrRes, todayMenuRes, tomorrowMenuRes, settingsRes] = await Promise.all([
+          api.get(`/customer/dashboard?month=${istNow.month}&year=${istNow.year}`),
+          api.get('/customers/qr-pass').catch(() => null),
+          api.get('/menu/today', { params: { date: todayStr } }).catch(() => null),
+          api.get('/menu/today', { params: { date: tomorrowStr } }).catch(() => null),
+          api.get('/settings/public').catch(() => null),
         ]);
+
         const payload = dashRes?.data?.data || dashRes?.data || null;
         setData(payload);
-        const menuList = menuRes?.data?.menus || menuRes?.data?.menu || [];
-        setTodayMenu(Array.isArray(menuList) ? menuList : []);
+
+        if (qrRes?.data) {
+          setQrPass(qrRes.data);
+        }
+
+        const tMenu = todayMenuRes?.data?.menus || todayMenuRes?.data?.menu || [];
+        setTodayMenu(Array.isArray(tMenu) ? tMenu : []);
+
+        const tmMenu = tomorrowMenuRes?.data?.menus || tomorrowMenuRes?.data?.menu || [];
+        setTomorrowMenu(Array.isArray(tmMenu) ? tmMenu : []);
+
+        const settingsPhone = settingsRes?.data?.settings?.phone;
+        if (settingsPhone) {
+          const clean = String(settingsPhone).replace(/\D/g, '').slice(-10);
+          if (clean.length === 10) setOwnerPhone(clean);
+        }
+
         hasDataRef.current = Boolean(payload);
         setLastUpdated(new Date());
       } catch (err) {
@@ -95,71 +137,27 @@ export const CustomerDashboardPage = () => {
         requestInFlightRef.current = false;
       }
     },
-    [selectedMonth, selectedYear, t]
+    [istNow.month, istNow.year, t]
   );
 
   useEffect(() => {
-    fetchDashboard(selectedMonth, selectedYear, false);
-  }, [selectedMonth, selectedYear, fetchDashboard]);
+    fetchDashboard(false);
+  }, [fetchDashboard]);
 
   useAttendanceRealtime({
     enabled: true,
     onAttendanceEvent: useCallback(() => {
-      fetchDashboard(selectedMonth, selectedYear, false);
-    }, [fetchDashboard, selectedMonth, selectedYear]),
+      fetchDashboard(false);
+    }, [fetchDashboard]),
     onReconnect: useCallback(() => {
-      fetchDashboard(selectedMonth, selectedYear, false);
-    }, [fetchDashboard, selectedMonth, selectedYear]),
+      fetchDashboard(false);
+    }, [fetchDashboard]),
   });
-
-  const handleMonthChange = (delta) => {
-    let m = selectedMonth + delta;
-    let y = selectedYear;
-    if (m < 1) {
-      m = 12;
-      y -= 1;
-    } else if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-    setSelectedMonth(m);
-    setSelectedYear(y);
-  };
-
-  const handleDayClick = async (dayObj) => {
-    const dayNum = dayObj.dayNumber || dayObj.day;
-    const dateStr =
-      dayObj.date ||
-      `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-
-    setSelectedDayDetail({
-      day: dayNum,
-      date: dateStr,
-      formattedDate: formatDateDDMMYYYY(dateStr),
-      status: dayObj.status,
-      mealsServedList: Array.isArray(dayObj.mealsServed) ? dayObj.mealsServed : [],
-    });
-
-    try {
-      const res = await api.get(`/customer/day/${dateStr}`);
-      const detail = res?.data?.data || res?.data;
-      if (detail) {
-        setSelectedDayDetail((prev) => ({
-          ...prev,
-          formattedDate: formatDateDDMMYYYY(dateStr),
-          status: detail.status || prev.status,
-          mealsServedList: detail.mealsServed || prev.mealsServedList,
-        }));
-      }
-    } catch {
-      // Keep base day detail if request fails
-    }
-  };
 
   if (loading && !data) {
     return (
       <div className="space-y-4">
-        <ColdStartBanner onManualRetry={() => fetchDashboard(selectedMonth, selectedYear, true)} />
+        <ColdStartBanner onManualRetry={() => fetchDashboard(true)} />
         <DashboardSkeleton variant="customer" />
       </div>
     );
@@ -168,10 +166,10 @@ export const CustomerDashboardPage = () => {
   if (error && !data) {
     return (
       <div className="space-y-4">
-        <ColdStartBanner onManualRetry={() => fetchDashboard(selectedMonth, selectedYear, true)} />
+        <ColdStartBanner onManualRetry={() => fetchDashboard(true)} />
         <ErrorState
           description={error}
-          onRetry={() => fetchDashboard(selectedMonth, selectedYear, true)}
+          onRetry={() => fetchDashboard(true)}
           retrying={refreshing}
         />
       </div>
@@ -180,145 +178,232 @@ export const CustomerDashboardPage = () => {
 
   const customer = data?.customer || user?.customer || {};
   const customerName = customer?.name || (isMarathi ? 'ग्राहक' : 'Customer');
+  const firstName = customerName.split(' ')[0] || customerName;
   const customerCode = customer?.customerCode || 'BMW-MEMBER';
-  const customerPhone = customer?.phone || '';
-  const customerAddress = customer?.address || '';
   const planName = data?.plan?.name ? getLocalizedPlanName(data.plan.name, isMarathi) : t('customer.hero.noPlan');
-  const daysLeft = data?.plan?.daysLeft ?? null;
-  const planStartDate = data?.plan?.startDate ? formatDateDDMMYYYY(data.plan.startDate) : null;
   const planEndDate = data?.plan?.endDate ? formatDateDDMMYYYY(data.plan.endDate) : null;
   const subscriptionObj = data?.subscription || data?.plan || null;
   const subscriptionState = subscriptionObj
     ? classifySubscriptionState(subscriptionObj, getTodayISTInputValue())
     : 'NONE';
-  const upcomingSub = data?.upcomingSubscription || null;
-  const todayISTLabel = formatDateLocale(getTodayISTInputValue(), isMarathi, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
 
-  const calendarDays = data?.monthCalendar?.days || [];
-  const presentCount = calendarDays.filter((d) => d.status === 'ATE').length;
-  const absentCount = calendarDays.filter((d) => d.status === 'SKIPPED' || d.status === 'ABSENT').length;
-  const holidayCount = calendarDays.filter((d) => d.status === 'HOLIDAY' || d.status === 'NO_MEAL').length;
+  const qrTokenValue = qrPass?.token || qrPass?.staticQrToken || customer?.qrToken || '';
+  const pendingBalance = Number(data?.balance?.pendingBalance || 0);
+  const displayedMenus = showTomorrowMenu ? tomorrowMenu : todayMenu;
+  const eatenCount = Number(data?.monthCalendar?.eatenCount || 0);
+
+  const handleOpenWhatsApp = () => {
+    const cleanPhone = String(ownerPhone || '').replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length !== 10) {
+      toast.error(
+        isMarathi
+          ? 'मेस व्यवस्थापकाचा WhatsApp क्रमांक सध्या उपलब्ध नाही.'
+          : 'Mess owner WhatsApp contact is currently unavailable.'
+      );
+      return;
+    }
+    const text = isMarathi
+      ? `नमस्कार, मी ${customerName} (${customerCode}). मला बारामती मेसवाला सेवेबाबत मदत हवी आहे.`
+      : `Hello, I am ${customerName} (${customerCode}). I need assistance regarding my Baramati Messwala plan.`;
+    window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleScrollToSkip = () => {
+    skipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <PullToRefresh onRefresh={() => fetchDashboard(selectedMonth, selectedYear, true)} refreshing={refreshing}>
-      <div className="space-y-4 sm:space-y-5">
-        <ColdStartBanner onManualRetry={() => fetchDashboard(selectedMonth, selectedYear, true)} />
+    <PullToRefresh onRefresh={() => fetchDashboard(true)} refreshing={refreshing}>
+      <div className="max-w-xl mx-auto space-y-4">
+        <ColdStartBanner onManualRetry={() => fetchDashboard(true)} />
 
-        <LastUpdatedBar
-          lastUpdated={lastUpdated}
-          onRefresh={() => fetchDashboard(selectedMonth, selectedYear, true)}
-          refreshing={refreshing}
-        />
-
-        {/* CUSTOMER OVERVIEW & SUBSCRIPTION SUMMARY + QUICK ACTIONS */}
-        <section className="rounded-2xl bg-[#205D48] text-white p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold text-[#FFC94A] flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>{todayISTLabel}</span>
-              </div>
-              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight truncate mt-0.5">
-                {customerName}
-              </h2>
-              <div className="flex flex-wrap items-center gap-2 mt-1">
-                <span className="px-2 py-0.5 rounded-lg bg-[#123F30] text-[#FAF6ED] text-[11px] font-mono font-bold">
-                  {customerCode}
-                </span>
-                {subscriptionState !== 'NONE' && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#FFC94A] text-[#123F30] text-[10px] font-extrabold uppercase">
-                    {getStatusLabel(subscriptionState, isMarathi)}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-[#123F30]/80 rounded-xl px-3.5 py-2.5 text-xs space-y-0.5 shrink-0">
-              <div className="font-extrabold text-[#FAF6ED]">{planName}</div>
-              {planStartDate && planEndDate && (
-                <div className="text-[11px] text-[#FAF6ED]/80">
-                  {planStartDate} – {planEndDate}
-                  {daysLeft !== null && subscriptionState === 'ACTIVE'
-                    ? isMarathi
-                      ? ` • ${daysLeft} दिवस शिल्लक`
-                      : ` • ${daysLeft}d left`
-                    : ''}
-                </div>
-              )}
-              {upcomingSub && (
-                <div className="text-[11px] text-[#FFC94A] font-bold">
-                  {isMarathi ? 'पुढील योजना:' : 'Upcoming:'}{' '}
-                  {formatDateDDMMYYYY(upcomingSub.startDate)} – {formatDateDDMMYYYY(upcomingSub.endDate)}
-                </div>
-              )}
-            </div>
+        {/* 1. Reference Header: Greeting, Customer Code & Language Pill */}
+        <header className="flex items-start justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black text-[#25352D] tracking-tight truncate">
+              {isMarathi ? `नमस्कार, ${firstName} 👋` : `नमस्कार, ${firstName} 👋`}
+            </h1>
+            <p className="text-xs font-mono font-bold text-[#556159] mt-0.5">{customerCode}</p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <button
+            type="button"
+            onClick={toggleLang}
+            aria-label={isMarathi ? 'Switch to English' : 'मराठीमध्ये बदला'}
+            className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white border border-[#EAE3D2] text-xs font-extrabold text-[#25352D] shadow-2xs hover:border-[#1F5C3D] transition-colors cursor-pointer shrink-0"
+          >
+            <span className={isMarathi ? 'text-[#1F5C3D]' : 'text-[#7A817B]'}>मराठी</span>
+            <span className="mx-1 text-[#EAE3D2]">|</span>
+            <span className={!isMarathi ? 'text-[#1F5C3D]' : 'text-[#7A817B]'}>EN</span>
+          </button>
+        </header>
+
+        {/* 2. Subscription Pill Badge */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            to="/customer/subscription"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E6F1EA] border border-[#1F5C3D]/15 text-xs font-extrabold text-[#1F5C3D] hover:bg-[#d8ebdf] transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {planName}
+              {planEndDate ? ` · ${isMarathi ? 'समाप्ती' : 'Exp'} ${planEndDate}` : ''}
+            </span>
+          </Link>
+
+          {subscriptionState !== 'NONE' && (
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${
+                subscriptionState === 'ACTIVE'
+                  ? 'bg-emerald-50 text-[#1F5C3D]'
+                  : subscriptionState === 'PENDING' || subscriptionState === 'UPCOMING'
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'bg-rose-50 text-rose-700'
+              }`}
+            >
+              {getStatusLabel(subscriptionState, isMarathi)}
+            </span>
+          )}
+        </div>
+
+        {/* 3. Prominent Dark Green QR Attendance Card */}
+        <section
+          aria-label={isMarathi ? 'QR हजेरी कार्ड' : 'QR Attendance Card'}
+          className="rounded-3xl bg-[#1F5C3D] text-white p-5 sm:p-6 shadow-md space-y-4 text-center"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-emerald-100/90 mx-auto">
+              {isMarathi ? 'काउंटरवर हा QR दाखवा' : 'Show this QR at the counter'}
+            </span>
             <Link
               to="/customer/my-qr"
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FAF6ED] hover:bg-white text-[#123F30] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+              aria-label={isMarathi ? 'पूर्ण स्क्रीन QR उघडा' : 'Open full screen QR'}
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors shrink-0"
             >
-              <QrCode className="w-4 h-4 text-[#205D48]" />
-              <span>{t('customer.nav.myQr')}</span>
+              <Maximize2 className="w-4 h-4" />
             </Link>
-            <Link
-              to="/customer/bills"
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Receipt className="w-4 h-4 text-[#FFC94A]" />
-              <span>{t('customer.nav.payments')}</span>
-            </Link>
-            <Link
-              to="/customer/menu"
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <UtensilsCrossed className="w-4 h-4 text-[#FFC94A]" />
-              <span>{isMarathi ? 'आजचा मेनू' : "Today's Menu"}</span>
-            </Link>
-            <Link
-              to="/customer/subscription"
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#123F30] hover:bg-[#0D2E23] text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Sparkles className="w-4 h-4 text-[#FFC94A]" />
-              <span>{isMarathi ? 'सबस्क्रिप्शन' : 'Subscription'}</span>
-            </Link>
+          </div>
+
+          <div className="bg-white rounded-2xl p-4 inline-flex flex-col items-center justify-center shadow-sm mx-auto">
+            {qrTokenValue ? (
+              <QRCodeSVG
+                value={qrTokenValue}
+                size={168}
+                level="M"
+                includeMargin={false}
+                fgColor="#123F30"
+                bgColor="#FFFFFF"
+              />
+            ) : (
+              <div className="w-[168px] h-[168px] flex flex-col items-center justify-center text-center text-xs text-[#556159] p-3">
+                <QrCode className="w-8 h-8 text-[#1F5C3D] mb-2" />
+                <span>
+                  {isMarathi
+                    ? 'QR पास उपलब्ध नाही. पूर्ण पास पहा.'
+                    : 'QR pass unavailable. Tap expand.'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <p className="text-[11px] text-emerald-100/85 font-medium">
+            {isMarathi
+              ? 'जेवणाच्या वेळी स्टाफ किंवा काउंटर स्कॅनरसमोर धरून हजेरी नोंदवा.'
+              : 'Hold this QR in front of the counter scanner to mark your meal attendance.'}
+          </p>
+
+          {/* Breakfast | Lunch | Dinner meal pills (current eligible meal highlighted in golden yellow) */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {[
+              { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast' },
+              { id: 'LUNCH', label: isMarathi ? 'दुपार' : 'Lunch' },
+              { id: 'DINNER', label: isMarathi ? 'रात्र' : 'Dinner' },
+            ].map((meal) => {
+              const isCurrent = currentMealKey === meal.id;
+              return (
+                <span
+                  key={meal.id}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-colors ${
+                    isCurrent
+                      ? 'bg-[#F2B632] text-[#123F30] shadow-xs'
+                      : 'bg-white/12 text-emerald-100'
+                  }`}
+                >
+                  {meal.label}
+                  {isCurrent ? (isMarathi ? ' · आता' : ' · now') : ''}
+                </span>
+              );
+            })}
           </div>
         </section>
 
-        {/* TODAY'S MENU PREVIEW */}
+        {/* 4. Today's Menu Card (with Tomorrow toggle) */}
         <section
-          aria-label={isMarathi ? 'आजचा मेनू' : "Today's Menu"}
-          className="rounded-2xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-xs space-y-3"
+          aria-label={isMarathi ? 'आजचा मेनू' : "Today's menu"}
+          className="rounded-3xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-2xs space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <UtensilsCrossed className="w-4 h-4 text-[#205D48]" />
-              <h2 className="text-sm sm:text-base font-extrabold text-[#24352D]">
-                {isMarathi ? 'आजचा मेनू' : "Today's Food Menu"}
+            <div>
+              <h2 className="text-base font-black text-[#25352D]">
+                {showTomorrowMenu
+                  ? isMarathi
+                    ? 'उद्याचा मेनू'
+                    : "Tomorrow's menu"
+                  : isMarathi
+                  ? 'आजचा मेनू'
+                  : "Today's menu"}
               </h2>
+              <p className="text-[11px] font-semibold text-[#556159]">
+                {formatDateLocale(
+                  showTomorrowMenu ? addDaysIST(getTodayISTInputValue(), 1) : getTodayISTInputValue(),
+                  isMarathi,
+                  { weekday: 'short', day: 'numeric', month: 'short' }
+                )}
+              </p>
             </div>
-            <Link to="/customer/menu" className="text-xs font-extrabold text-[#205D48] hover:underline">
-              {t('common.viewAll')}
-            </Link>
+
+            <button
+              type="button"
+              onClick={() => setShowTomorrowMenu((prev) => !prev)}
+              className="min-h-[38px] px-3 py-1 rounded-xl text-xs font-extrabold text-[#1F5C3D] hover:bg-[#F6F4EE] inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>
+                {showTomorrowMenu
+                  ? isMarathi
+                    ? 'आज >'
+                    : 'Today >'
+                  : isMarathi
+                  ? 'उद्या >'
+                  : 'Tomorrow >'}
+              </span>
+            </button>
           </div>
-          {todayMenu.length > 0 ? (
+
+          {displayedMenus.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              {todayMenu.slice(0, 3).map((m) => (
-                <div key={m.id || m.mealType} className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 space-y-1">
-                  <div className="font-extrabold text-[#205D48] uppercase text-[10px]">
-                    {m.mealType === 'BREAKFAST'
-                      ? isMarathi ? 'नाश्ता' : 'Breakfast'
-                      : m.mealType === 'LUNCH'
-                      ? isMarathi ? 'दुपारचे जेवण' : 'Lunch'
-                      : isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
+              {displayedMenus.slice(0, 3).map((m) => (
+                <div key={m.id || m.mealType} className="rounded-2xl bg-[#F6F4EE] border border-[#EAE3D2] p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-extrabold text-[#1F5C3D] uppercase text-[10px]">
+                      {m.mealType === 'BREAKFAST'
+                        ? isMarathi
+                          ? 'नाश्ता'
+                          : 'Breakfast'
+                        : m.mealType === 'LUNCH'
+                        ? isMarathi
+                          ? 'दुपारचे जेवण'
+                          : 'Lunch'
+                        : isMarathi
+                        ? 'रात्रीचे जेवण'
+                        : 'Dinner'}
+                    </span>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                      {isMarathi ? 'प्रकाशित' : 'Published'}
+                    </span>
                   </div>
-                  <div className="font-bold text-[#24352D]">{m.title || (Array.isArray(m.items) ? m.items.join(', ') : '')}</div>
+                  <div className="font-bold text-[#25352D]">
+                    {m.title || (Array.isArray(m.items) ? m.items.join(', ') : '')}
+                  </div>
                   {Array.isArray(m.items) && m.items.length > 0 && (
                     <div className="text-[11px] text-[#556159]">{m.items.join(', ')}</div>
                   )}
@@ -326,227 +411,131 @@ export const CustomerDashboardPage = () => {
               ))}
             </div>
           ) : (
+            <div className="py-4 text-center space-y-1">
+              <p className="text-xs font-bold text-[#556159]">आजचा मेनू लवकरच जाहीर होईल</p>
+              <p className="text-xs font-medium text-[#7A817B]">Menu will be published soon.</p>
+            </div>
+          )}
+        </section>
+
+        {/* 5. Payment Pending Card */}
+        <section
+          aria-label={isMarathi ? 'पेमेंट स्थिती' : 'Payment status'}
+          className="rounded-3xl bg-[#FDF6E7] border border-[#F2B632]/40 p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-sm sm:text-base font-black text-[#25352D]">
+              {pendingBalance > 0
+                ? isMarathi
+                  ? `पेमेंट प्रलंबित · ${formatCurrencyIN(pendingBalance)}`
+                  : `Payment pending · ${formatCurrencyIN(pendingBalance)}`
+                : isMarathi
+                ? 'सर्व पेमेंट पूर्ण आहे'
+                : 'All payments clear'}
+            </h2>
             <p className="text-xs text-[#556159] font-medium">
-              {isMarathi ? 'आजचा मेनू अद्याप प्रकाशित केलेला नाही.' : 'Today’s menu has not been published yet.'}
+              {pendingBalance > 0
+                ? isMarathi
+                  ? 'UPI ने पेमेंट करा आणि स्क्रीनशॉट शेअर करा'
+                  : 'Pay by UPI and share screenshot'
+                : isMarathi
+                ? 'तुमची बिले आणि पावत्या पहा'
+                : 'View your bills and payment receipts'}
             </p>
-          )}
+          </div>
+
+          <Link
+            to="/customer/bills"
+            className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#F2B632] hover:bg-[#e5a825] text-[#123F30] text-xs sm:text-sm font-black shrink-0 inline-flex items-center justify-center shadow-xs transition-colors"
+          >
+            {pendingBalance > 0
+              ? isMarathi
+                ? 'आता भरा'
+                : 'Pay now'
+              : isMarathi
+              ? 'बिले पहा'
+              : 'View bills'}
+          </Link>
         </section>
 
-        {/* SECTION A: MONTHLY ATTENDANCE */}
-        <section
-          aria-label={t('customer.home.monthlyAttendance')}
-          className="rounded-2xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-xs space-y-4"
+        {/* 6. Four Compact Quick Actions */}
+        <section aria-label={isMarathi ? 'त्वरित कृती' : 'Quick actions'} className="grid grid-cols-4 gap-2">
+          <button
+            type="button"
+            onClick={handleScrollToSkip}
+            className="min-h-[76px] rounded-2xl bg-white border border-[#EAE3D2] hover:border-[#1F5C3D] p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+          >
+            <PauseCircle className="w-5 h-5 text-[#25352D]" />
+            <span className="text-[11px] font-extrabold text-[#25352D] text-center leading-tight">
+              {isMarathi ? 'जेवण थांबवा' : 'Pause meals'}
+            </span>
+          </button>
+
+          <Link
+            to="/customer/feedback?tab=rate"
+            className="min-h-[76px] rounded-2xl bg-white border border-[#EAE3D2] hover:border-[#1F5C3D] p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-2xs transition-colors"
+          >
+            <Star className="w-5 h-5 text-[#F2B632] fill-[#F2B632]" />
+            <span className="text-[11px] font-extrabold text-[#25352D] text-center leading-tight">
+              {isMarathi ? 'जेवण रेट करा' : 'Rate meal'}
+            </span>
+          </Link>
+
+          <Link
+            to="/customer/feedback?tab=complaint"
+            className="min-h-[76px] rounded-2xl bg-white border border-[#EAE3D2] hover:border-[#1F5C3D] p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-2xs transition-colors"
+          >
+            <AlertCircle className="w-5 h-5 text-[#C2352E]" />
+            <span className="text-[11px] font-extrabold text-[#25352D] text-center leading-tight">
+              {isMarathi ? 'तक्रार' : 'Complaint'}
+            </span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleOpenWhatsApp}
+            className="min-h-[76px] rounded-2xl bg-white border border-[#EAE3D2] hover:border-[#1F5C3D] p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+          >
+            <MessageCircle className="w-5 h-5 text-[#25D366]" />
+            <span className="text-[11px] font-extrabold text-[#25352D] text-center leading-tight">
+              WhatsApp
+            </span>
+          </button>
+        </section>
+
+        {/* 7. My Attendance Summary Link */}
+        <Link
+          to="/customer/attendance"
+          className="rounded-2xl bg-white border border-[#EAE3D2] hover:border-[#1F5C3D] p-4 shadow-2xs flex items-center justify-between gap-3 transition-colors"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center shrink-0">
-                <CalendarCheck className="w-5 h-5" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#E6F1EA] text-[#1F5C3D] flex items-center justify-center shrink-0">
+              <CalendarCheck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-[#25352D]">
+                {isMarathi ? 'माझी हजेरी व कॅलेंडर' : 'My Attendance & Calendar'}
               </div>
-              <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-extrabold text-[#24352D] truncate">
-                  {t('customer.home.monthlyAttendance')}
-                </h1>
-                <p className="text-xs font-semibold text-[#556159]">
-                  {data?.monthCalendar?.monthName || `${selectedMonth}/${selectedYear}`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleMonthChange(-1)}
-                aria-label="Previous month"
-                className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F4F6F1] hover:bg-[#FAF6ED] text-[#24352D] flex items-center justify-center cursor-pointer border border-[#EAE3D2]"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMonthChange(1)}
-                aria-label="Next month"
-                className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F4F6F1] hover:bg-[#FAF6ED] text-[#24352D] flex items-center justify-center cursor-pointer border border-[#EAE3D2]"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Monthly Summary Pills */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-[#21865B]/10 border border-[#21865B]/25 p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#1A6B48]">{presentCount}</div>
-              <div className="text-xs font-bold text-[#1A6B48]">{t('customer.calendar.present')}</div>
-            </div>
-            <div className="rounded-xl bg-[#C2352E]/10 border border-[#C2352E]/25 p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#B8322C]">{absentCount}</div>
-              <div className="text-xs font-bold text-[#B8322C]">{t('customer.calendar.absent')}</div>
-            </div>
-            <div className="rounded-xl bg-[#FAF6ED] border border-[#EAE3D2] p-2.5 text-center">
-              <div className="text-lg font-extrabold text-[#556159]">{holidayCount}</div>
-              <div className="text-xs font-bold text-[#556159]">{t('customer.calendar.holiday')}</div>
-            </div>
-          </div>
-
-          {/* Dynamic Meal-Skip Cutoff Info Banner */}
-          {(data?.cutoff?.lunchCutoff || data?.cutoff?.dinnerCutoff) && (
-            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs text-[#78350F] flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold">
+              <div className="text-xs text-[#556159] font-medium">
                 {isMarathi
-                  ? `⏰ जेवण रद्द (Skip) अंतिम वेळ: दुपार ${data.cutoff.lunchCutoff || '10:00'} • रात्री ${data.cutoff.dinnerCutoff || '17:00'} पर्यंत`
-                  : `⏰ Meal skip cutoff: Lunch by ${data.cutoff.lunchCutoff || '10:00'} • Dinner by ${data.cutoff.dinnerCutoff || '17:00'}`}
-              </span>
-              <Link to="/customer/attendance" className="font-extrabold text-[#92400E] hover:underline">
-                {isMarathi ? 'तपशील पहा' : 'View Attendance'}
-              </Link>
+                  ? `या महिन्यात ${eatenCount} जेवणे नोंदवली`
+                  : `${eatenCount} meals attended this month`}
+              </div>
             </div>
-          )}
-
-          {/* Compact Mobile-Friendly Calendar Grid */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-            {calendarDays.map((dayObj) => {
-              const dayNum = dayObj.dayNumber || dayObj.day;
-              const status = dayObj.status;
-              let tileClasses = 'bg-[#F4F6F1] text-[#556159] border-stone-200';
-              if (status === 'ATE') {
-                tileClasses = 'bg-[#21865B]/15 text-[#1A6B48] border-[#21865B]/40 font-extrabold';
-              } else if (status === 'SKIPPED' || status === 'ABSENT') {
-                tileClasses = 'bg-[#C2352E]/15 text-[#B8322C] border-[#C2352E]/40 font-extrabold';
-              } else if (status === 'HOLIDAY' || status === 'NO_MEAL') {
-                tileClasses = 'bg-stone-100 text-stone-500 border-stone-200';
-              }
-              return (
-                <button
-                  key={dayObj.date || dayNum}
-                  type="button"
-                  onClick={() => handleDayClick(dayObj)}
-                  className={`min-h-[40px] rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer ${tileClasses} ${
-                    dayObj.isToday ? 'ring-2 ring-[#205D48]' : ''
-                  }`}
-                >
-                  {dayNum}
-                </button>
-              );
-            })}
           </div>
-        </section>
+          <ChevronRight className="w-4 h-4 text-[#556159] shrink-0" />
+        </Link>
 
-        {/* ONE-TAP MEAL SKIP & AUTOMATIC SUBSCRIPTION EXTENSION */}
-        <OneTapMealSkipCard
-          onUpdated={() => fetchDashboard(selectedMonth, selectedYear, false)}
+        {/* 8. One-Tap Meal Skip & Extension (Target for "Pause meals" Quick Action) */}
+        <div ref={skipSectionRef}>
+          <OneTapMealSkipCard onUpdated={() => fetchDashboard(false)} />
+        </div>
+
+        <LastUpdatedBar
+          lastUpdated={lastUpdated}
+          onRefresh={() => fetchDashboard(true)}
+          refreshing={refreshing}
         />
-
-        {/* SECTION B: CUSTOMER PROFILE */}
-        <section
-          aria-label={t('customer.home.profileTitle')}
-          className="rounded-2xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-xs space-y-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-[#205D48] text-[#FFC94A] flex items-center justify-center font-extrabold text-lg shrink-0">
-                {customerName.charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-base sm:text-lg font-extrabold text-[#24352D] truncate">
-                  {customerName}
-                </h2>
-                <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-lg bg-[#FAF6ED] border border-[#EAE3D2] text-[#205D48] text-xs font-mono font-bold">
-                  {customerCode}
-                </span>
-              </div>
-            </div>
-
-            <Link
-              to="/customer/profile"
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF6ED] hover:bg-[#205D48] hover:text-white text-[#205D48] border border-[#EAE3D2] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors shrink-0"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>{t('customer.home.editProfile')}</span>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            {customerPhone && (
-              <div className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-[#205D48] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.mobile')}</div>
-                  <div className="font-bold text-[#24352D] font-mono">+91 {customerPhone}</div>
-                </div>
-              </div>
-            )}
-
-            <div className="rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-center gap-2.5">
-              <BadgeCheck className="w-4 h-4 text-[#205D48] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.plan')}</div>
-                <div className="font-bold text-[#24352D] truncate">
-                  {planName}
-                  {planEndDate ? ` • ${planEndDate}` : ''}
-                  {daysLeft !== null ? ` (${daysLeft}d)` : ''}
-                </div>
-              </div>
-            </div>
-
-            {customerAddress && (
-              <div className="sm:col-span-2 rounded-xl bg-[#F4F6F1] border border-[#EAE3D2] p-3 flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-[#205D48] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#556159]">{t('customer.home.address')}</div>
-                  <div className="font-semibold text-[#24352D] break-words">{customerAddress}</div>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Day Detail Modal */}
-        {selectedDayDetail && (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-extrabold text-[#24352D]">
-                  {selectedDayDetail.formattedDate || selectedDayDetail.date}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDayDetail(null)}
-                  aria-label={t('common.close')}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F4F6F1] flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-xs font-bold text-[#205D48]">
-                {selectedDayDetail.status === 'ATE'
-                  ? t('customer.calendar.present')
-                  : selectedDayDetail.status === 'SKIPPED'
-                  ? isMarathi
-                    ? 'जेवण रद्द (Skipped)'
-                    : 'Meal Skipped'
-                  : selectedDayDetail.status === 'HOLIDAY' || selectedDayDetail.status === 'NO_MEAL'
-                  ? t('customer.calendar.holiday')
-                  : selectedDayDetail.status === 'EMPTY'
-                  ? isMarathi
-                    ? 'हजेरी नोंद नाही'
-                    : 'No attendance recorded'
-                  : getStatusLabel(selectedDayDetail.status, isMarathi)}
-              </p>
-              {selectedDayDetail.mealsServedList?.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedDayDetail.mealsServedList.map((m, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-lg bg-[#FAF6ED] text-xs font-bold text-[#24352D]"
-                    >
-                      {m}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </PullToRefresh>
   );
