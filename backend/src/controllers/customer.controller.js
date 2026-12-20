@@ -958,7 +958,7 @@ export const getCustomerDashboard = async (req, res, next) => {
     const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getUTCDate()).padStart(2, '0')}`;
 
     // Parallel fetch
-    const [customer, activeSubsList, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData] = await Promise.all([
+    const [customer, activeSubsList, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData, allCustomerPayments] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         include: {
@@ -992,6 +992,11 @@ export const getCustomerDashboard = async (req, res, next) => {
       }),
       // Centralized financial calculation in integer paise
       calculateCustomerBalance(customerId, targetMonth, targetYear),
+      prisma.payment.findMany({
+        where: { customerId },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, amount: true, status: true, verifiedAt: true, createdAt: true },
+      }),
     ]);
 
     const activeSub = selectCurrentValidSubscription(activeSubsList, todayStr);
@@ -1136,11 +1141,55 @@ export const getCustomerDashboard = async (req, res, next) => {
         lunchCutoffPassed,
         dinnerCutoffPassed,
       },
-      balance: {
-        pendingBalance: balanceData.pendingBalance,
-        paidThisMonth: balanceData.paidThisMonth,
-        breakdown: balanceData.breakdown,
-      },
+      balance: (() => {
+        const verifiedPaymentsList = (allCustomerPayments || []).filter((p) => p.status === 'VERIFIED');
+        const pendingPaymentsList = (allCustomerPayments || []).filter((p) => p.status === 'PENDING');
+        const rejectedPaymentsList = (allCustomerPayments || []).filter((p) => p.status === 'REJECTED');
+        const verifiedPaise = verifiedPaymentsList.reduce((acc, p) => acc + Math.round(Number(p.amount || 0) * 100), 0);
+        const pendingPaise = pendingPaymentsList.reduce((acc, p) => acc + Math.round(Number(p.amount || 0) * 100), 0);
+        const totalSubscriptionAmount = Number(
+          activeSub?.amount || upcomingSub?.amount || balanceData.breakdown?.planCharges || 0
+        );
+        const totalPaid = verifiedPaise / 100;
+        const pendingPaymentAmount = pendingPaise / 100;
+        const remainingAmount = Number(balanceData.pendingBalance || 0);
+        const paymentProgressPercent =
+          totalSubscriptionAmount > 0
+            ? Math.min(100, Math.round((totalPaid / totalSubscriptionAmount) * 100))
+            : remainingAmount === 0 && totalPaid > 0
+            ? 100
+            : 0;
+        const latestVerified = verifiedPaymentsList[0] || null;
+        const latestAny = allCustomerPayments?.[0] || null;
+        const lastPaymentDate =
+          latestVerified?.verifiedAt ||
+          latestVerified?.createdAt ||
+          latestAny?.createdAt ||
+          null;
+        const verificationStatus =
+          pendingPaymentsList.length > 0
+            ? 'PENDING'
+            : verifiedPaymentsList.length > 0
+            ? 'VERIFIED'
+            : rejectedPaymentsList.length > 0
+            ? 'REJECTED'
+            : 'NONE';
+
+        return {
+          pendingBalance: balanceData.pendingBalance,
+          paidThisMonth: balanceData.paidThisMonth,
+          breakdown: balanceData.breakdown,
+          totalSubscriptionAmount,
+          totalPaid,
+          remainingAmount,
+          pendingPaymentAmount,
+          pendingPaymentCount: pendingPaymentsList.length,
+          verificationStatus,
+          lastPaymentDate,
+          paymentProgressPercent,
+          gatewayConfigured: false,
+        };
+      })(),
       monthCalendar: {
         month: targetMonth,
         monthName,

@@ -142,6 +142,9 @@ export const CustomerDashboardPage = () => {
 
   useEffect(() => {
     fetchDashboard(false);
+    const onFocus = () => fetchDashboard(false);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [fetchDashboard]);
 
   useAttendanceRealtime({
@@ -188,7 +191,14 @@ export const CustomerDashboardPage = () => {
     : 'NONE';
 
   const qrTokenValue = qrPass?.signedQrToken || qrPass?.token || qrPass?.staticQrToken || customer?.qrToken || '';
-  const pendingBalance = Number(data?.balance?.pendingBalance || 0);
+  const balanceObj = data?.balance || {};
+  const totalSubscriptionAmount = Number(balanceObj.totalSubscriptionAmount || 0);
+  const totalPaid = Number(balanceObj.totalPaid ?? balanceObj.paidThisMonth ?? 0);
+  const remainingAmount = Number(balanceObj.remainingAmount ?? balanceObj.pendingBalance ?? 0);
+  const pendingPaymentAmount = Number(balanceObj.pendingPaymentAmount || 0);
+  const paymentProgressPercent = Number(balanceObj.paymentProgressPercent || 0);
+  const verificationStatus = balanceObj.verificationStatus || 'NONE';
+  const lastPaymentDate = balanceObj.lastPaymentDate ? formatDateDDMMYYYY(balanceObj.lastPaymentDate) : null;
   const displayedMenus = showTomorrowMenu ? tomorrowMenu : todayMenu;
   const eatenCount = Number(data?.monthCalendar?.eatenCount || 0);
 
@@ -418,44 +428,129 @@ export const CustomerDashboardPage = () => {
           )}
         </section>
 
-        {/* 5. Payment Pending Card */}
+        {/* 5. My Payments / माझे पेमेंट Summary Card */}
         <section
-          aria-label={isMarathi ? 'पेमेंट स्थिती' : 'Payment status'}
-          className="rounded-3xl bg-[#FDF6E7] border border-[#F2B632]/40 p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3"
+          aria-label={isMarathi ? 'माझे पेमेंट' : 'My Payments'}
+          className="rounded-3xl bg-white border border-[#EAE3D2] p-4 sm:p-5 shadow-2xs space-y-3.5"
         >
-          <div className="min-w-0 space-y-0.5">
-            <h2 className="text-sm sm:text-base font-black text-[#25352D]">
-              {pendingBalance > 0
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-black text-[#25352D]">
+                {isMarathi ? 'माझे पेमेंट' : 'My Payments'}
+              </h2>
+              <p className="text-[11px] font-medium text-[#556159]">
+                {lastPaymentDate
+                  ? isMarathi
+                    ? `शेवटचे पेमेंट: ${lastPaymentDate}`
+                    : `Last payment: ${lastPaymentDate}`
+                  : isMarathi
+                  ? 'अद्याप कोणतेही पेमेंट नोंद नाही'
+                  : 'No payments recorded yet'}
+              </p>
+            </div>
+
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                verificationStatus === 'PENDING'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : verificationStatus === 'VERIFIED'
+                  ? 'bg-emerald-50 text-[#1F5C3D] border border-emerald-200'
+                  : verificationStatus === 'REJECTED'
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : 'bg-[#F6F4EE] text-[#556159] border border-[#EAE3D2]'
+              }`}
+            >
+              {verificationStatus === 'PENDING'
                 ? isMarathi
-                  ? `पेमेंट प्रलंबित · ${formatCurrencyIN(pendingBalance)}`
-                  : `Payment pending · ${formatCurrencyIN(pendingBalance)}`
-                : isMarathi
-                ? 'सर्व पेमेंट पूर्ण आहे'
-                : 'All payments clear'}
-            </h2>
-            <p className="text-xs text-[#556159] font-medium">
-              {pendingBalance > 0
+                  ? 'मंजुरी प्रलंबित'
+                  : 'Awaiting Verification'
+                : verificationStatus === 'VERIFIED'
                 ? isMarathi
-                  ? 'UPI ने पेमेंट करा आणि स्क्रीनशॉट शेअर करा'
-                  : 'Pay by UPI and share screenshot'
+                  ? 'पडताळणी पूर्ण'
+                  : 'Verified'
+                : verificationStatus === 'REJECTED'
+                ? isMarathi
+                  ? 'नाकारलेले'
+                  : 'Rejected'
                 : isMarathi
-                ? 'तुमची बिले आणि पावत्या पहा'
-                : 'View your bills and payment receipts'}
-            </p>
+                ? 'नोंद नाही'
+                : 'No Payments'}
+            </span>
           </div>
 
-          <Link
-            to="/customer/bills"
-            className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#F2B632] hover:bg-[#e5a825] text-[#123F30] text-xs sm:text-sm font-black shrink-0 inline-flex items-center justify-center shadow-xs transition-colors"
-          >
-            {pendingBalance > 0
-              ? isMarathi
-                ? 'आता भरा'
-                : 'Pay now'
-              : isMarathi
-              ? 'बिले पहा'
-              : 'View bills'}
-          </Link>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-[#F6F4EE] p-3">
+              <div className="text-[10px] font-bold text-[#556159]">
+                {isMarathi ? 'एकूण योजना' : 'Total Plan'}
+              </div>
+              <div className="text-sm sm:text-base font-black text-[#25352D] mt-0.5">
+                {formatCurrencyIN(totalSubscriptionAmount)}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#E6F1EA] p-3">
+              <div className="text-[10px] font-bold text-[#1F5C3D]">
+                {isMarathi ? 'भरलेली रक्कम' : 'Total Paid'}
+              </div>
+              <div className="text-sm sm:text-base font-black text-[#1F5C3D] mt-0.5">
+                {formatCurrencyIN(totalPaid)}
+              </div>
+            </div>
+            <div className={`rounded-2xl p-3 ${remainingAmount > 0 ? 'bg-[#FDF6E7]' : 'bg-[#F6F4EE]'}`}>
+              <div className="text-[10px] font-bold text-[#556159]">
+                {isMarathi ? 'बाकी रक्कम' : 'Remaining'}
+              </div>
+              <div className={`text-sm sm:text-base font-black mt-0.5 ${remainingAmount > 0 ? 'text-[#B8322C]' : 'text-[#1F5C3D]'}`}>
+                {formatCurrencyIN(remainingAmount)}
+              </div>
+            </div>
+          </div>
+
+          {/* Payment Progress Bar */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#556159]">
+              <span>{isMarathi ? 'पेमेंट प्रगती' : 'Payment progress'}</span>
+              <span className="text-[#1F5C3D]">{paymentProgressPercent}%</span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-[#F6F4EE] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#1F5C3D] transition-all duration-300"
+                style={{ width: `${paymentProgressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          {pendingPaymentAmount > 0 && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-bold text-amber-900">
+              {isMarathi
+                ? `${formatCurrencyIN(pendingPaymentAmount)} पेमेंट मेस मालकाच्या मंजुरीच्या प्रतीक्षेत आहे.`
+                : `${formatCurrencyIN(pendingPaymentAmount)} payment is awaiting admin verification.`}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-[#556159] font-medium">
+              {remainingAmount > 0
+                ? isMarathi
+                  ? 'UPI ने पेमेंट करून स्क्रीनशॉट शेअर करा'
+                  : 'Pay via UPI and share screenshot'
+                : isMarathi
+                ? 'तुमची सर्व बिले व पावत्या पहा'
+                : 'View your bills and payment receipts'}
+            </p>
+
+            <Link
+              to="/customer/bills"
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#F2B632] hover:bg-[#e5a825] text-[#123F30] text-xs sm:text-sm font-black shrink-0 inline-flex items-center justify-center shadow-xs transition-colors"
+            >
+              {remainingAmount > 0
+                ? isMarathi
+                  ? 'बाकी रक्कम भरा'
+                  : 'Pay Now'
+                : isMarathi
+                ? 'पेमेंट इतिहास'
+                : 'View Bills'}
+            </Link>
+          </div>
         </section>
 
         {/* 6. Four Compact Quick Actions */}

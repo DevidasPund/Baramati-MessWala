@@ -101,10 +101,17 @@ export const calculateCustomerBalance = async (customerId, month, year, tx = pri
     return acc + (inv.status !== 'PAID' ? toPaise(inv.balanceDue) : 0);
   }, 0);
 
-  // Final pending balance
-  const finalBalancePaise = computedBalancePaise > 0 
-    ? computedBalancePaise 
-    : (invoiceBalanceDuePaise > 0 ? invoiceBalanceDuePaise : 0);
+  // Final pending balance: when subscription charges exist, trust computed net balance
+  // (Plan Charges + Approved Extras - Skip Credits - Verified Payments).
+  // Only fall back to unpaid invoice balanceDue when no active subscription charge is present.
+  const finalBalancePaise =
+    planChargesPaise > 0
+      ? Math.max(0, computedBalancePaise)
+      : computedBalancePaise > 0
+      ? computedBalancePaise
+      : invoiceBalanceDuePaise > 0
+      ? invoiceBalanceDuePaise
+      : 0;
 
   return {
     pendingBalance: toRupees(finalBalancePaise),

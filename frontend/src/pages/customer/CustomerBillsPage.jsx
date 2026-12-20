@@ -19,7 +19,7 @@ import api, {
   downloadProtectedFile,
   fetchProtectedScreenshotUrl,
 } from '../../services/api';
-import { PaymentsSkeleton } from '../../components/common/StatePrimitives';
+import { PaymentsSkeleton, EmptyState } from '../../components/common/StatePrimitives';
 import { validateUtrFrontend } from '../../utils/utrValidator';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import {
@@ -33,6 +33,7 @@ export const CustomerBillsPage = () => {
   const { isMarathi } = useLanguage();
   const [invoices, setInvoices] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [paymentFilter, setPaymentFilter] = useState('ALL'); // ALL | VERIFIED | PENDING | REJECTED
   const [loading, setLoading] = useState(true);
 
   // Pay Modal & Verified UPI Intent State
@@ -71,7 +72,10 @@ export const CustomerBillsPage = () => {
 
   useEffect(() => {
     fetchBillingData();
+    const onFocus = () => fetchBillingData();
+    window.addEventListener('focus', onFocus);
     return () => {
+      window.removeEventListener('focus', onFocus);
       if (proofRevokeRef.current) {
         proofRevokeRef.current();
         proofRevokeRef.current = null;
@@ -509,23 +513,65 @@ export const CustomerBillsPage = () => {
 
       {/* 2. Payment History & Official PDF Receipts */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#1A6B48]" />
-            <h3 className="text-sm font-bold text-slate-900">
-              {isMarathi ? 'पेमेंट व PDF पावती इतिहास (Payment Records)' : 'Payment & PDF Receipt History'}
-            </h3>
+        <div className="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[#1A6B48]" />
+              <h3 className="text-sm font-bold text-slate-900">
+                {isMarathi ? 'पेमेंट व PDF पावती इतिहास (Payment Records)' : 'Payment & PDF Receipt History'}
+              </h3>
+            </div>
+            <span className="text-xs text-slate-600 font-medium">
+              {isMarathi ? `एकूण: ${payments.length} नोंदी` : `Total: ${payments.length} records`}
+            </span>
           </div>
-          <span className="text-xs text-slate-600 font-medium">
-            {isMarathi ? `एकूण: ${payments.length} नोंदी` : `Total: ${payments.length} records`}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'ALL', label: isMarathi ? `सर्व (${payments.length})` : `All (${payments.length})` },
+              {
+                id: 'VERIFIED',
+                label: isMarathi
+                  ? `मंजूर (${payments.filter((p) => p.status === 'VERIFIED').length})`
+                  : `Verified (${payments.filter((p) => p.status === 'VERIFIED').length})`,
+              },
+              {
+                id: 'PENDING',
+                label: isMarathi
+                  ? `प्रलंबित (${payments.filter((p) => p.status === 'PENDING').length})`
+                  : `Pending (${payments.filter((p) => p.status === 'PENDING').length})`,
+              },
+              {
+                id: 'REJECTED',
+                label: isMarathi
+                  ? `नाकारलेले (${payments.filter((p) => p.status === 'REJECTED').length})`
+                  : `Rejected (${payments.filter((p) => p.status === 'REJECTED').length})`,
+              },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPaymentFilter(tab.id)}
+                className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  paymentFilter === tab.id
+                    ? 'bg-[#1F5C3D] text-white'
+                    : 'bg-[#F6F4EE] text-[#25352D] hover:bg-[#EAE3D2]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {payments.length > 0 ? (
+        {(() => {
+          const filteredPayments =
+            paymentFilter === 'ALL' ? payments : payments.filter((p) => p.status === paymentFilter);
+          return filteredPayments.length > 0 ? (
           <>
             {/* Mobile Payment Cards */}
             <div className="sm:hidden divide-y divide-slate-100 p-3 space-y-3">
-              {payments.map((p) => (
+              {filteredPayments.map((p) => (
                 <div key={p.id} className="pt-3 first:pt-0 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -601,7 +647,7 @@ export const CustomerBillsPage = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                  {payments.map((p) => (
+                  {filteredPayments.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-5 font-bold text-slate-900 font-mono">{p.paymentNumber}</td>
                       <td className="py-3.5 px-5 font-bold text-[#1A6B48] font-mono text-sm">
@@ -659,11 +705,25 @@ export const CustomerBillsPage = () => {
               </table>
             </div>
           </>
-        ) : (
-          <div className="py-12 text-center text-xs text-slate-600">
-            {isMarathi ? 'अद्याप कोणतीही पेमेंट नोंद नाही.' : 'No payment records yet.'}
-          </div>
-        )}
+          ) : (
+            <div className="p-4">
+              <EmptyState
+                icon={CreditCard}
+                title={
+                  paymentFilter !== 'ALL'
+                    ? isMarathi
+                      ? 'निवडलेल्या फिल्टरसाठी कोणतेही पेमेंट आढळले नाही.'
+                      : 'No payments match the selected filter.'
+                    : isMarathi
+                    ? 'अद्याप कोणतीही पेमेंट नोंद नाही.'
+                    : 'No payment records yet.'
+                }
+                actionLabel={paymentFilter !== 'ALL' ? (isMarathi ? 'सर्व पहा' : 'Show All') : undefined}
+                onAction={paymentFilter !== 'ALL' ? () => setPaymentFilter('ALL') : undefined}
+              />
+            </div>
+          );
+        })()}
       </div>
 
       {/* Pay Modal with Backend-Verified UPI Deep Link & Live QR */}

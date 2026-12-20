@@ -16,6 +16,7 @@ import { uploadDir } from '../middleware/upload.js';
 import { persistUpload } from '../utils/persistUpload.js';
 import { validateTransactionRef } from '../utils/utrValidator.js';
 import { generateNextPaymentNumber } from '../utils/paymentIdGenerator.js';
+import { calculateCustomerBalance } from '../services/billingCalculator.js';
 import {
   buildUpiPaymentUri,
   buildUpiTransactionRef,
@@ -996,7 +997,7 @@ export const getCustomerPaymentHistory = async (req, res, next) => {
   try {
     const { customerId } = req.params;
 
-    const [customer, payments, invoices] = await Promise.all([
+    const [customer, payments, invoices, activeSub] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         select: { id: true, name: true, phone: true, customerCode: true, status: true, advanceBalance: true },
@@ -1013,16 +1014,55 @@ export const getCustomerPaymentHistory = async (req, res, next) => {
         orderBy: { createdAt: 'desc' },
         include: { items: true },
       }),
+      prisma.subscription.findFirst({
+        where: { customerId, status: 'ACTIVE' },
+        include: { plan: true },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
 
     if (!customer) {
       return errorResponse(res, 'Customer not found', 404);
     }
 
+    const nowIST = new Date();
+    const curMonth = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', month: 'numeric' }).format(nowIST));
+    const curYear = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(nowIST));
+    const balanceData = await calculateCustomerBalance(customerId, curMonth, curYear);
+
+    const verifiedPaymentsList = payments.filter((p) => p.status === 'VERIFIED');
+    const pendingPaymentsList = payments.filter((p) => p.status === 'PENDING');
+    const totalPaidVerified =
+      verifiedPaymentsList.reduce((acc, p) => acc + Math.round(Number(p.amount || 0) * 100), 0) / 100;
+    const pendingPaymentAmount =
+      pendingPaymentsList.reduce((acc, p) => acc + Math.round(Number(p.amount || 0) * 100), 0) / 100;
+    const totalSubscriptionAmount = Number(
+      activeSub?.amount || balanceData.breakdown?.planCharges || 0
+    );
+    const remainingBalance = Number(balanceData.pendingBalance || 0);
+    const paymentProgressPercent =
+      totalSubscriptionAmount > 0
+        ? Math.min(100, Math.round((totalPaidVerified / totalSubscriptionAmount) * 100))
+        : remainingBalance === 0 && totalPaidVerified > 0
+        ? 100
+        : 0;
+    const latestVerified = verifiedPaymentsList[0] || null;
+    const lastPaymentDate =
+      latestVerified?.verifiedAt || latestVerified?.createdAt || payments[0]?.createdAt || null;
+
     return successResponse(res, 'Customer payment history fetched', {
       customer,
       payments,
       invoices,
+      summary: {
+        totalSubscriptionAmount,
+        totalPaidVerified,
+        remainingBalance,
+        pendingPaymentAmount,
+        pendingPaymentCount: pendingPaymentsList.length,
+        lastPaymentDate,
+        paymentProgressPercent,
+      },
     });
   } catch (error) {
     next(error);
