@@ -223,14 +223,19 @@ api.interceptors.response.use(
     }
 
     const en = isEnglishSelected();
+    const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     const defaultMessage = isTimeout
       ? en
         ? 'Server request timed out. Please try again.'
         : 'सर्व्हरला प्रतिसाद देण्यास वेळ लागला (Timeout). कृपया पुन्हा प्रयत्न करा.'
       : isConnectionError
-      ? en
-        ? 'Unable to connect to the server. Please check your internet connection.'
-        : 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा.'
+      ? isBrowserOffline
+        ? en
+          ? 'No internet connection detected. Please check your network and try again.'
+          : 'इंटरनेट कनेक्शन बंद आहे. कृपया नेटवर्क तपासा आणि पुन्हा प्रयत्न करा.'
+        : en
+        ? 'Unable to connect to the server (it may still be waking up). Please wait a few seconds and try again.'
+        : 'सर्व्हरशी संपर्क होऊ शकला नाही (सर्व्हर सुरू होत असू शकतो). कृपया काही सेकंद थांबून पुन्हा प्रयत्न करा.'
       : en
       ? 'An error occurred. Please try again.'
       : 'काहीतरी त्रुटी आली, कृपया पुन्हा प्रयत्न करा';

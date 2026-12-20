@@ -23,7 +23,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { checkServerHealth } from '../../services/api';
+import { ColdStartBanner } from '../../components/common/StatePrimitives';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
 import { validateUtrFrontend } from '../../utils/utrValidator';
@@ -42,6 +43,10 @@ export const RegisterPage = () => {
     mealType: '',
     planId: preselectedPlanId,
   });
+
+  useEffect(() => {
+    checkServerHealth().catch(() => {});
+  }, []);
 
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -202,6 +207,9 @@ export const RegisterPage = () => {
         toast.success(isMarathi ? 'नोंदणी यशस्वीरीत्या प्राप्त झाली!' : 'Registration submitted successfully!');
       }
     } catch (err) {
+      if (err?.isColdStart || err?.isConnectionError || err?.isTimeout) {
+        checkServerHealth().catch(() => {});
+      }
       const errMsg =
         err.response?.data?.message || err.message || (isMarathi ? 'नोंदणी अयशस्वी झाली.' : 'Registration failed.');
       setApiError(errMsg);
@@ -289,6 +297,10 @@ export const RegisterPage = () => {
           <p className="text-xs sm:text-sm text-[#FAF6ED]/85 mt-1 font-medium">
             {isMarathi ? 'नवीन ग्राहक नोंदणी आणि प्लॅन पेमेंट' : 'New Customer Registration & Plan Payment'}
           </p>
+        </div>
+
+        <div className="px-5 pt-3">
+          <ColdStartBanner />
         </div>
 
         {/* SECTION 4: SUBMITTED CONFIRMATION & OPTIONAL UPI PAYMENT */}
