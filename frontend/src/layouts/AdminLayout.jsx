@@ -344,7 +344,7 @@ export const AdminLayout = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF6ED] flex font-sans text-[#2D312E] selection:bg-[#205D48] selection:text-white">
+    <div className="min-h-screen bg-[#F6F4EE] flex font-sans text-[#25352D] selection:bg-[#1F5C3D] selection:text-white">
       {/* 1. Desktop Collapsible Sidebar (lg+) */}
       <aside
         className={`hidden lg:flex flex-col bg-[#123F30] text-white shrink-0 select-none border-r border-[#0E3125] transition-all duration-200 ${

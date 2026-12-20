@@ -506,7 +506,7 @@ export const AdminDashboardPage = () => {
         <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
 
         {/* 1. Friendly Hero Header with Clear Actions */}
-        <section className="rounded-3xl bg-gradient-to-br from-[#123F30] via-[#1B523F] to-[#205D48] text-white p-4 sm:p-6 shadow-md border border-[#205D48]/30">
+        <section className="rounded-3xl bg-gradient-to-br from-[#17482f] via-[#1F5C3D] to-[#1F5C3D] text-white p-4 sm:p-6 shadow-md border border-[#1F5C3D]/30">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#FFC94A] text-[11px] font-bold">
@@ -535,7 +535,7 @@ export const AdminDashboardPage = () => {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to="/admin/qr-scanner"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F5B82E] hover:bg-[#eab024] text-[#123F30] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F2B632] hover:bg-[#e5a825] text-[#123F30] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm transition-colors"
               >
                 <QrCode className="w-4 h-4" />
                 <span>{isMarathi ? 'QR हजेरी स्कॅन करा' : 'Scan QR Attendance'}</span>
@@ -577,13 +577,13 @@ export const AdminDashboardPage = () => {
                   <span className="font-bold text-emerald-100">
                     {activeMeal.label} · {activeMeal.timing}
                   </span>
-                  <span className="font-extrabold text-[#F5B82E]">
+                  <span className="font-extrabold text-[#F2B632]">
                     {mealServed} / {activeCustTotal} {isMarathi ? 'स्कॅन झाले' : 'scanned'} ({pct}%)
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#F5B82E] transition-all duration-300"
+                    className="h-full rounded-full bg-[#F2B632] transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

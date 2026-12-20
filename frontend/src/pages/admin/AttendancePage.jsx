@@ -16,9 +16,21 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { downloadProtectedFile } from '../../services/api';
-import { AttendanceSkeleton } from '../../components/common/StatePrimitives';
+import { AttendanceSkeleton, EmptyState } from '../../components/common/StatePrimitives';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 import { useLanguage } from '../../context/LanguageContext';
+
+const getDefaultMealIST = () => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value || 12);
+  if (hour >= 6 && hour < 11) return 'BREAKFAST';
+  if (hour >= 11 && hour < 16) return 'LUNCH';
+  return 'DINNER';
+};
 
 export const AttendancePage = () => {
   const { isMarathi } = useLanguage();
@@ -26,16 +38,19 @@ export const AttendancePage = () => {
   const [selectedDate, setSelectedDate] = useState(
     () => searchParams.get('date') || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   );
-  const [mealType, setMealType] = useState('ALL');
+  const [mealType, setMealType] = useState(() => getDefaultMealIST());
   const [search, setSearch] = useState('');
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [page, setPage] = useState(1);
 
+  // Active customers & inline manual marking state
+  const [customersList, setCustomersList] = useState([]);
+  const [markingId, setMarkingId] = useState(null);
+
   // Manual Attendance Modal
   const [manualModalOpen, setManualModalOpen] = useState(false);
-  const [customersList, setCustomersList] = useState([]);
   const [manualData, setManualData] = useState({
     customerId: '',
     mealType: 'LUNCH',
@@ -47,25 +62,36 @@ export const AttendancePage = () => {
   const fetchAttendance = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get('/attendance', {
-        params: {
-          date: selectedDate,
-          mealType: mealType !== 'ALL' ? mealType : undefined,
-          search: search || undefined,
-          page,
-          limit: 15,
-        },
-      });
-      if (res?.data) {
-        setRecords(res.data.records);
-        setPagination(res.data.pagination);
+      const [attRes, custRes] = await Promise.all([
+        api.get('/attendance', {
+          params: {
+            date: selectedDate,
+            mealType: mealType !== 'ALL' ? mealType : undefined,
+            search: search || undefined,
+            page,
+            limit: 50,
+          },
+        }),
+        customersList.length === 0
+          ? api.get('/customers', { params: { status: 'ACTIVE', limit: 100 } }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (attRes?.data) {
+        setRecords(attRes.data.records);
+        setPagination(attRes.data.pagination);
+      }
+      if (custRes?.data?.customers) {
+        setCustomersList(custRes.data.customers);
+        if (custRes.data.customers.length > 0) {
+          setManualData((prev) => ({ ...prev, customerId: prev.customerId || custRes.data.customers[0].id }));
+        }
       }
     } catch (err) {
       toast.error(isMarathi ? 'हजेरी नोंदी लोड करण्यात अडचण आली' : 'Failed to load attendance records');
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, mealType, search, page, isMarathi]);
+  }, [selectedDate, mealType, search, page, isMarathi, customersList.length]);
 
   useEffect(() => {
     fetchAttendance();
@@ -80,6 +106,79 @@ export const AttendancePage = () => {
       fetchAttendance();
     }, [fetchAttendance]),
   });
+
+  const handleQuickMarkPresent = async (customer) => {
+    const targetMeal = mealType === 'ALL' ? getDefaultMealIST() : mealType;
+    setMarkingId(customer.id);
+    try {
+      const res = await api.post('/attendance/manual', {
+        customerId: customer.id,
+        mealType: targetMeal,
+        date: selectedDate,
+        notes: isMarathi ? 'मॅन्युअल हजेरी (डॅशबोर्ड)' : 'Manual attendance mark',
+      });
+      toast.success(
+        res?.message ||
+          (isMarathi
+            ? `${customer.name} यांची हजेरी नोंदवली!`
+            : `Marked ${customer.name} present!`)
+      );
+      fetchAttendance();
+    } catch (err) {
+      toast.error(
+        err?.message ||
+          (isMarathi ? 'हजेरी नोंदवता आली नाही' : 'Failed to mark attendance')
+      );
+    } finally {
+      setMarkingId(null);
+    }
+  };
+
+  const activeMealForCard = mealType === 'ALL' ? getDefaultMealIST() : mealType;
+  const markedCustomerIds = new Set(
+    records
+      .filter((r) => mealType === 'ALL' || r.mealType === activeMealForCard)
+      .map((r) => r.customer?.id || r.customerId)
+      .filter(Boolean)
+  );
+  const expectedCount = customersList.length;
+  const scannedCount =
+    mealType === 'ALL'
+      ? records.length
+      : records.filter((r) => r.mealType === activeMealForCard).length;
+  const notMarkedCount = Math.max(0, expectedCount - scannedCount);
+  const attendancePct =
+    expectedCount > 0 ? Math.min(100, Math.round((scannedCount / expectedCount) * 100)) : 0;
+
+  const activeMealLabel =
+    activeMealForCard === 'BREAKFAST'
+      ? isMarathi
+        ? 'नाश्ता'
+        : 'Breakfast'
+      : activeMealForCard === 'LUNCH'
+      ? isMarathi
+        ? 'दुपारचे जेवण'
+        : 'Lunch'
+      : isMarathi
+      ? 'रात्रीचे जेवण'
+      : 'Dinner';
+
+  const manualCandidates = customersList
+    .filter((c) => {
+      if (!search.trim()) return true;
+      const q = search.trim().toLowerCase();
+      return (
+        c.name?.toLowerCase().includes(q) ||
+        c.customerCode?.toLowerCase().includes(q) ||
+        c.phone?.includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const aMarked = markedCustomerIds.has(a.id) ? 1 : 0;
+      const bMarked = markedCustomerIds.has(b.id) ? 1 : 0;
+      return aMarked - bMarked;
+    })
+    .slice(0, 12);
 
   // Load customers for manual entry modal
   useEffect(() => {
@@ -186,59 +285,146 @@ export const AttendancePage = () => {
         </div>
       </div>
 
-      {/* Date & Meal Filter Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Meal Segmented Tabs (Breakfast | Lunch | Dinner | All) */}
+      <div className="grid grid-cols-4 gap-1.5 p-1 bg-white border border-[#EAE3D2] rounded-2xl shadow-2xs">
+        {[
+          { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast' },
+          { id: 'LUNCH', label: isMarathi ? 'दुपार' : 'Lunch' },
+          { id: 'DINNER', label: isMarathi ? 'रात्र' : 'Dinner' },
+          { id: 'ALL', label: isMarathi ? 'सर्व' : 'All' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setMealType(tab.id);
+              setPage(1);
+            }}
+            className={`min-h-[40px] px-2 py-1.5 text-xs font-extrabold rounded-xl transition-all cursor-pointer ${
+              mealType === tab.id
+                ? 'bg-[#1F5C3D] text-white shadow-xs'
+                : 'text-[#556159] hover:text-[#25352D]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Reference Screen 4: Dark Green Attendance Progress Hero Card */}
+      <div className="rounded-3xl bg-[#1F5C3D] text-white p-5 sm:p-6 shadow-md space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-emerald-100/90">
+              {isMarathi ? `${activeMealLabel} हजेरी` : `${activeMealLabel} served`}
+            </p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight">{scannedCount}</span>
+              <span className="text-lg font-bold text-emerald-200/80">/ {expectedCount}</span>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-emerald-100 bg-white/10 px-3 py-1.5 rounded-full">
+            {isMarathi ? `${notMarkedCount} बाकी` : `${notMarkedCount} not yet marked`}
+          </span>
+        </div>
+
+        <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#F2B632] transition-all duration-300"
+            style={{ width: `${attendancePct}%` }}
+          />
+        </div>
+
+        <Link
+          to="/admin/qr-scanner"
+          className="w-full min-h-[46px] px-4 py-2.5 bg-[#F2B632] hover:bg-[#e5a825] text-[#123F30] text-sm font-black rounded-2xl shadow-xs flex items-center justify-center gap-2 transition-colors"
+        >
+          <Scan className="w-4 h-4" />
+          <span>{isMarathi ? 'QR स्कॅनर उघडा' : 'Open QR Scanner'}</span>
+        </Link>
+      </div>
+
+      {/* Date & Search Filter Bar */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-3xl border border-[#EAE3D2] shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Date Selector */}
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Calendar className="w-4 h-4 text-[#205D48] shrink-0" />
+          <Calendar className="w-4 h-4 text-[#1F5C3D] shrink-0" />
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => { setSelectedDate(e.target.value); setPage(1); }}
-            className="min-w-0 flex-1 sm:flex-none px-3 py-1.5 min-h-[40px] bg-[#F4F6F1] border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#24352D] focus:outline-none focus:border-[#205D48] font-mono"
+            className="min-w-0 flex-1 sm:flex-none px-3 py-1.5 min-h-[42px] bg-[#F6F4EE] border border-[#EAE3D2] rounded-xl text-xs font-bold text-[#25352D] focus:outline-none focus:border-[#1F5C3D] font-mono"
           />
           <button
-            onClick={() => { setSelectedDate(new Date().toISOString().split('T')[0]); setPage(1); }}
-            className="min-h-[40px] px-3 py-1.5 text-xs font-bold text-[#205D48] bg-[#FAF6ED] hover:bg-[#F4F6F1] border border-[#EAE3D2] rounded-lg transition-colors cursor-pointer"
+            type="button"
+            onClick={() => { setSelectedDate(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })); setPage(1); }}
+            className="min-h-[42px] px-3 py-1.5 text-xs font-bold text-[#1F5C3D] bg-[#FAF6ED] hover:bg-[#F6F4EE] border border-[#EAE3D2] rounded-xl transition-colors cursor-pointer"
           >
             {isMarathi ? 'आज' : 'Today'}
           </button>
         </div>
 
-        {/* Meal Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FAF6ED] border border-[#EAE3D2] rounded-xl w-full sm:w-auto justify-center">
-          {[
-            { id: 'ALL', label: isMarathi ? 'सर्व जेवणे' : 'All Meals' },
-            { id: 'BREAKFAST', label: isMarathi ? 'नाश्ता' : 'Breakfast' },
-            { id: 'LUNCH', label: isMarathi ? 'दुपार' : 'Lunch' },
-            { id: 'DINNER', label: isMarathi ? 'रात्र' : 'Dinner' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => { setMealType(tab.id); setPage(1); }}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                mealType === tab.id
-                  ? 'bg-[#205D48] text-white shadow-2xs'
-                  : 'text-[#556159] hover:text-[#24352D]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
         {/* Search */}
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-600 absolute left-3 top-2.5" />
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder={isMarathi ? 'नाव किंवा कोडने शोधा...' : 'Search by name or code...'}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500 font-medium"
+            className="w-full min-h-[42px] pl-10 pr-3 py-1.5 bg-[#F6F4EE] border border-[#EAE3D2] rounded-xl text-xs focus:outline-none focus:border-[#1F5C3D] font-medium text-[#25352D]"
           />
         </div>
       </div>
+
+      {/* Mark Manually Quick Card List (Not marked first) */}
+      {manualCandidates.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-black text-[#25352D]">
+              {isMarathi ? 'मॅन्युअल हजेरी नोंदवा' : 'Mark manually'}
+            </h2>
+            <span className="text-[11px] font-bold text-[#556159]">
+              {isMarathi ? 'प्रलंबित ग्राहक प्रथम' : 'Not marked first'}
+            </span>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-[#EAE3D2] divide-y divide-[#F3EFE6] overflow-hidden shadow-2xs">
+            {manualCandidates.map((c) => {
+              const isMarked = markedCustomerIds.has(c.id);
+              const isBusy = markingId === c.id;
+              return (
+                <div key={c.id} className="p-3.5 sm:px-5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-[#EAF4EE] text-[#1F5C3D] font-black text-sm flex items-center justify-center shrink-0">
+                      {c.name?.charAt(0)?.toUpperCase() || 'C'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-[#25352D] truncate">{c.name}</div>
+                      <div className="text-[11px] font-mono text-[#556159] truncate">{c.customerCode}</div>
+                    </div>
+                  </div>
+                  {isMarked ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{isMarathi ? 'उपस्थित' : 'Present'}</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickMarkPresent(c)}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1F5C3D] hover:bg-[#17482f] text-white text-xs font-extrabold shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {isBusy ? '...' : isMarathi ? 'उपस्थित नोंदवा' : 'Mark present'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Attendance Records Table & Mobile Cards */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
