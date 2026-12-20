@@ -593,7 +593,7 @@ export const AdminDashboardPage = () => {
         </section>
 
         {/* 2. Quick Actions Strip — Clear One-Tap Navigation */}
-        <section aria-label="Quick actions" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <section aria-label="Quick actions" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <Link
             to="/admin/qr-scanner"
             className="rounded-2xl bg-white border border-stone-200/90 hover:border-[#205D48] p-3.5 flex items-center gap-3 shadow-xs transition-all group"
@@ -602,7 +602,7 @@ export const AdminDashboardPage = () => {
               <QrCode className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] leading-snug">
                 {isMarathi ? 'हजेरी स्कॅन' : 'Scan Attendance'}
               </p>
               <p className="text-[11px] text-[#556159] truncate">
@@ -619,7 +619,7 @@ export const AdminDashboardPage = () => {
               <CreditCard className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] leading-snug">
                 {isMarathi ? 'पेमेंट तपासा' : 'Verify Payments'}
               </p>
               <p className="text-[11px] text-[#556159] truncate">
@@ -642,7 +642,7 @@ export const AdminDashboardPage = () => {
               <ShieldCheck className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] leading-snug">
                 {isMarathi ? 'ग्राहक मंजुरी' : 'Approve Users'}
               </p>
               <p className="text-[11px] text-[#556159] truncate">
@@ -665,7 +665,7 @@ export const AdminDashboardPage = () => {
               <UtensilsCrossed className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] truncate">
+              <p className="text-xs sm:text-sm font-extrabold text-[#24352D] leading-snug">
                 {isMarathi ? 'आजचा मेनू' : "Today's Menu"}
               </p>
               <p className="text-[11px] text-[#556159] truncate">
@@ -985,8 +985,10 @@ export const AdminDashboardPage = () => {
           )}
         </section>
 
-        {/* Floating "Scan QR" CTA */}
-        <FloatingScanCta to="/admin/qr-scanner" />
+        {/* Floating "Scan QR" CTA (Mobile & Tablet only; Desktop uses hero/quick-action/sidebar links) */}
+        <div className="lg:hidden">
+          <FloatingScanCta to="/admin/qr-scanner" />
+        </div>
 
         {/* Record Payment Modal */}
         {paymentModalOpen && selectedCustomer && (
