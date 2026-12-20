@@ -11,6 +11,8 @@ import {
   resetPassword,
 } from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/auth.js';
+import { upload } from '../middleware/upload.js';
+import { submitPublicRegistrationPayment } from '../controllers/payment.controller.js';
 
 const router = Router();
 
@@ -60,6 +62,7 @@ const registerLimiter = rateLimit({
 router.post('/login', login);
 router.post('/register', registerLimiter, registerCustomer);
 router.post('/register-customer', registerLimiter, registerCustomer);
+router.post('/register-payment', registerLimiter, upload.single('screenshot'), submitPublicRegistrationPayment);
 router.post('/change-password', authenticate, changePassword);
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 router.get('/verify-reset-token', verifyResetTokenLimiter, verifyResetToken);

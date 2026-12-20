@@ -106,6 +106,21 @@ export const SAFE_ADMIN_CUSTOMER_SELECT = {
       status: true,
     },
   },
+  payments: {
+    orderBy: { createdAt: 'desc' },
+    take: 5,
+    select: {
+      id: true,
+      paymentNumber: true,
+      amount: true,
+      paymentMethod: true,
+      transactionRef: true,
+      status: true,
+      verifiedById: true,
+      verifiedAt: true,
+      createdAt: true,
+    },
+  },
 };
 
 export const SAFE_STAFF_CUSTOMER_SELECT = {

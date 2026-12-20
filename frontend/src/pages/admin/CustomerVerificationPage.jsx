@@ -13,12 +13,14 @@ import {
   RefreshCw,
   Clock,
   KeyRound,
+  CreditCard,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { getStatusLabel } from '../../components/admin/DashboardSections';
+import { QuickCustomerPaymentModal } from '../../components/admin/CustomerActionModals';
 
 const formatLocalizedReason = (rawReason, isMarathi) => {
   if (!rawReason) return '';
@@ -57,6 +59,7 @@ export const CustomerVerificationPage = () => {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [actionModal, setActionModal] = useState({ open: false, type: null, reason: '' });
   const [passwordModal, setPasswordModal] = useState({ open: false, newPassword: '' });
+  const [paymentModalCustomer, setPaymentModalCustomer] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const abortRef = useRef(null);
 
@@ -486,10 +489,56 @@ export const CustomerVerificationPage = () => {
                       {isMarathi ? 'कारण:' : 'Reason:'} {localizedReason}
                     </div>
                   )}
+
+                  {(() => {
+                    const custPayments = Array.isArray(cust.payments) ? cust.payments : [];
+                    const hasVerified = custPayments.some((p) => p.status === 'VERIFIED');
+                    const hasPending = custPayments.some((p) => p.status === 'PENDING');
+                    const hasRejected = custPayments.some((p) => p.status === 'REJECTED');
+                    const latestPay = custPayments[0];
+                    return (
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/70">
+                        <span className="text-[11px] font-bold text-slate-600">
+                          {isMarathi ? 'नोंदणी पेमेंट:' : 'Payment:'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            hasVerified
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : hasPending
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : hasRejected
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-slate-100 text-slate-700 border border-slate-200'
+                          }`}
+                        >
+                          {hasVerified
+                            ? isMarathi ? 'प्रमाणित' : 'Verified'
+                            : hasPending
+                            ? isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification'
+                            : hasRejected
+                            ? isMarathi ? 'नाकारलेले' : 'Rejected'
+                            : isMarathi ? 'पेमेंट नाही' : 'No Payment'}
+                          {latestPay?.amount ? ` (₹${Number(latestPay.amount).toLocaleString('en-IN')})` : ''}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Owner Actions Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                  {isPending && !(Array.isArray(cust.payments) && cust.payments.some((p) => p.status === 'VERIFIED')) && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentModalCustomer(cust)}
+                      className="w-full min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#F2B632] hover:bg-[#e5a822] text-[#1B2B22] rounded-xl text-xs font-extrabold transition-all shadow-xs cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{isMarathi ? 'पेमेंट नोंदवा व प्रमाणित करा' : 'Record & Verify Payment'}</span>
+                    </button>
+                  )}
+
                   {!isApproved && !isSuspended && !isRejected && (
                     <button
                       type="button"
@@ -705,6 +754,14 @@ export const CustomerVerificationPage = () => {
           </div>
         </div>
       )}
+
+      <QuickCustomerPaymentModal
+        customer={paymentModalCustomer}
+        open={Boolean(paymentModalCustomer)}
+        onClose={() => setPaymentModalCustomer(null)}
+        onSaved={fetchCustomers}
+        isMarathi={isMarathi}
+      />
     </div>
   );
 };

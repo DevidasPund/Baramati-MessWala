@@ -60,6 +60,9 @@ export const RegisterPage = () => {
   const [utrRef, setUtrRef] = useState('');
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [submittingUtr, setSubmittingUtr] = useState(false);
+  const [submittedPayment, setSubmittedPayment] = useState(null);
+  const [paymentSubmitError, setPaymentSubmitError] = useState('');
+  const paymentIdempotencyRef = useRef('');
   const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
@@ -233,9 +236,11 @@ export const RegisterPage = () => {
     }
   };
 
-  const handleConfirmUpiPayment = (e) => {
+  const handleConfirmUpiPayment = async (e) => {
     e.preventDefault();
-    if (submittingUtr) return;
+    if (submittingUtr || !submittedCustomer?.id) return;
+    setPaymentSubmitError('');
+
     if (!utrRef.trim() && !screenshotFile) {
       toast.error(
         isMarathi
@@ -251,12 +256,55 @@ export const RegisterPage = () => {
         return;
       }
     }
+
+    if (!paymentIdempotencyRef.current) {
+      paymentIdempotencyRef.current = `reg-pay-${submittedCustomer.id}-${Date.now()}`;
+    }
+
     setSubmittingUtr(true);
-    setTimeout(() => {
+    try {
+      const formData = new FormData();
+      formData.append('customerId', submittedCustomer.id);
+      formData.append('amount', String(totalPayable || 0));
+      formData.append('paymentMethod', 'UPI');
+      if (utrRef.trim()) {
+        formData.append('transactionRef', utrRef.trim());
+      }
+      formData.append('idempotencyKey', paymentIdempotencyRef.current);
+      if (screenshotFile) {
+        formData.append('screenshot', screenshotFile);
+      }
+
+      const res = await api.post('/auth/register-payment', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Idempotency-Key': paymentIdempotencyRef.current,
+        },
+      });
+      const payment = res?.data?.payment || res?.payment || null;
+      if (!payment || payment.status !== 'PENDING') {
+        throw new Error(
+          isMarathi
+            ? 'पेमेंट नोंदणीची पुष्टी मिळाली नाही. कृपया पुन्हा प्रयत्न करा.'
+            : 'Payment submission could not be confirmed. Please try again.'
+        );
+      }
+      setSubmittedPayment(payment);
       setPaymentMode('AWAITING_VERIFICATION');
-      setSubmittingUtr(false);
       toast.success(t('register.awaitingVerification'));
-    }, 300);
+    } catch (err) {
+      if (err?.isColdStart || err?.isConnectionError || err?.isTimeout) {
+        checkServerHealth().catch(() => {});
+      }
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        (isMarathi ? 'पेमेंट तपशील पाठवता आले नाहीत.' : 'Failed to submit payment details.');
+      setPaymentSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setSubmittingUtr(false);
+    }
   };
 
   const upiUrl = `upi://pay?pa=baramatimesswala@upi&pn=Baramaticha%20Dabewala&am=${totalPayable || 0}&cu=INR&tn=${encodeURIComponent(
@@ -375,13 +423,31 @@ export const RegisterPage = () => {
                     </label>
                   </div>
 
+                  {paymentSubmitError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-[#B3261E] flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{paymentSubmitError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
                     disabled={submittingUtr}
                     className="w-full min-h-[48px] rounded-xl bg-[#205D48] hover:bg-[#123F30] text-white text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isMarathi ? 'पेमेंट तपशील सादर करा' : 'Submit Payment Details'}</span>
+                    <span>
+                      {submittingUtr
+                        ? isMarathi
+                          ? 'सबमिट होत आहे...'
+                          : 'Submitting...'
+                        : isMarathi
+                        ? 'पेमेंट तपशील सादर करा'
+                        : 'Submit Payment Details'}
+                    </span>
                   </button>
                 </form>
               </div>
@@ -435,6 +501,12 @@ export const RegisterPage = () => {
                       <span className="font-bold text-[#205D48]">
                         {selectedPlan.nameMarathi || selectedPlan.name} (₹{totalPayable})
                       </span>
+                    </div>
+                  )}
+                  {submittedPayment?.paymentNumber && (
+                    <div className="flex justify-between items-center py-0.5 border-b border-[#EAE3D2]">
+                      <span className="text-[#556159]">{isMarathi ? 'पेमेंट संदर्भ:' : 'Payment Ref:'}</span>
+                      <span className="font-mono font-bold text-[#205D48]">{submittedPayment.paymentNumber}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center py-0.5">

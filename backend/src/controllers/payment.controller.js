@@ -1125,3 +1125,187 @@ export const getPaymentAuditLogs = async (req, res, next) => {
     next(error);
   }
 };
+
+const sanitizePublicRegistrationPayment = (payment) => ({
+  id: payment.id,
+  paymentNumber: payment.paymentNumber,
+  customerId: payment.customerId,
+  invoiceId: payment.invoiceId || null,
+  amount: Number(payment.amount),
+  paymentMethod: payment.paymentMethod,
+  transactionRef: payment.transactionRef || null,
+  status: payment.status,
+  verifiedById: null,
+  verifiedAt: null,
+  createdAt: payment.createdAt,
+});
+
+/**
+ * Public registration payment submission endpoint (`POST /api/auth/register-payment`).
+ * Strictly creates a `PENDING` payment linked to a `PENDING_APPROVAL` customer and never
+ * accepts trusted verification fields (`status`, `verifiedById`, `verifiedAt`) from callers.
+ */
+export const submitPublicRegistrationPayment = async (req, res, next) => {
+  try {
+    const customerId = String(req.body?.customerId || '').trim();
+    const amount = req.body?.amount;
+    const paymentMethod = req.body?.paymentMethod || 'UPI';
+    const transactionRef = req.body?.transactionRef;
+
+    if (!customerId) {
+      return errorResponse(res, 'Customer ID is required.', 400, { code: 'CUSTOMER_ID_REQUIRED' });
+    }
+
+    const numericAmount = Number(amount);
+    if (!amount || !isValidAmount(amount)) {
+      return errorResponse(res, `A valid payment amount between 1 and ${MAX_PAYMENT_AMOUNT} is required.`, 400, {
+        code: 'INVALID_AMOUNT',
+      });
+    }
+
+    const normalizedMethod = normalizePaymentMethod(paymentMethod);
+    if (!normalizedMethod) {
+      return errorResponse(res, 'Unsupported payment method. Use CASH or UPI.', 400, {
+        code: 'INVALID_PAYMENT_METHOD',
+      });
+    }
+
+    const customer = await prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        subscriptions: {
+          where: { status: 'PENDING' },
+          include: { plan: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+        invoices: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    if (!customer) {
+      return errorResponse(res, 'Customer not found.', 404, { code: 'CUSTOMER_NOT_FOUND' });
+    }
+
+    if (customer.status !== 'PENDING_APPROVAL') {
+      return errorResponse(res, 'Customer is not eligible for registration payment submission.', 400, {
+        code: 'CUSTOMER_NOT_ELIGIBLE',
+      });
+    }
+
+    const pendingSub = customer.subscriptions?.[0];
+    if (!pendingSub) {
+      return errorResponse(res, 'No pending registration subscription found for this customer.', 400, {
+        code: 'NO_PENDING_SUBSCRIPTION',
+      });
+    }
+
+    const requiredAmount = Number(pendingSub.amount || pendingSub.plan?.price || 0);
+    if (requiredAmount <= 0 || numericAmount !== requiredAmount) {
+      return errorResponse(
+        res,
+        `नोंदणी शुल्क रक्कम ₹${requiredAmount} असणे आवश्यक आहे. (Payment amount must match the configured registration fee of ₹${requiredAmount}.)`,
+        400,
+        { code: 'INVALID_REGISTRATION_AMOUNT' }
+      );
+    }
+
+    const rawIdempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey;
+    const idempotencyKey = rawIdempotencyKey ? String(rawIdempotencyKey).trim() : null;
+
+    if (idempotencyKey) {
+      const existingPayment = await prisma.payment.findUnique({ where: { idempotencyKey } });
+      if (existingPayment) {
+        if (existingPayment.customerId !== customer.id) {
+          return errorResponse(res, 'Access denied. Payment belongs to another customer.', 403, {
+            code: 'PAYMENT_CUSTOMER_MISMATCH',
+          });
+        }
+        return successResponse(
+          res,
+          'Registration payment already submitted (Idempotent response).',
+          { payment: sanitizePublicRegistrationPayment(existingPayment), isIdempotent: true },
+          200
+        );
+      }
+    }
+
+    const utrCheck = validateTransactionRef(transactionRef, {
+      required: !req.file && normalizedMethod === 'UPI',
+    });
+    if (!utrCheck.valid) {
+      return errorResponse(res, utrCheck.message, 400, { code: 'INVALID_TRANSACTION_REF' });
+    }
+
+    const cleanRef = utrCheck.normalized;
+    if (cleanRef) {
+      const dupRef = await prisma.payment.findFirst({
+        where: {
+          transactionRef: { equals: cleanRef, mode: 'insensitive' },
+          status: { not: 'REJECTED' },
+        },
+      });
+      if (dupRef) {
+        return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409, {
+          code: 'DUPLICATE_TRANSACTION_REF',
+        });
+      }
+    }
+
+    let screenshotUrl = null;
+    if (req.file) {
+      screenshotUrl = await persistUpload(req.file, {
+        bucket: storageService.buckets.PAYMENT_SCREENSHOTS,
+        folder: customer.id,
+        isPrivate: true,
+      });
+    }
+
+    const targetInvoiceId = customer.invoices?.[0]?.id || null;
+    let createdPayment;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        createdPayment = await prisma.$transaction(async (tx) => {
+          const paymentNumber = await buildPaymentNumber(tx, attempt, {
+            customerId: customer.id,
+            customerCode: customer.customerCode,
+          });
+          return tx.payment.create({
+            data: {
+              paymentNumber,
+              customerId: customer.id,
+              invoiceId: targetInvoiceId,
+              amount: numericAmount,
+              paymentMethod: normalizedMethod,
+              transactionRef: cleanRef,
+              idempotencyKey,
+              screenshotUrl,
+              status: 'PENDING',
+              verifiedById: null,
+              verifiedAt: null,
+              notes: 'Public registration payment submission (Pending Admin Verification)',
+            },
+          });
+        });
+        break;
+      } catch (err) {
+        if (isPaymentNumberCollision(err) && attempt < 4) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    return successResponse(
+      res,
+      'Registration payment submitted and pending admin verification.',
+      { payment: sanitizePublicRegistrationPayment(createdPayment) },
+      201
+    );
+  } catch (error) {
+    next(error);
+  }
+};
