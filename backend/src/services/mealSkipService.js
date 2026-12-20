@@ -48,7 +48,9 @@ async function withCustomerLock(db, customerId, fn) {
     if (typeof db.$transaction === 'function') {
       return await db.$transaction(
         async (tx) => {
-          if (typeof tx.$queryRaw === 'function') {
+          if (typeof tx.$executeRaw === 'function') {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`meal_skip_${key}`}));`;
+          } else if (typeof tx.$queryRaw === 'function') {
             await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`meal_skip_${key}`}));`;
           }
           return await fn(tx);

@@ -187,7 +187,7 @@ export const CustomerDashboardPage = () => {
     ? classifySubscriptionState(subscriptionObj, getTodayISTInputValue())
     : 'NONE';
 
-  const qrTokenValue = qrPass?.token || qrPass?.staticQrToken || customer?.qrToken || '';
+  const qrTokenValue = qrPass?.signedQrToken || qrPass?.token || qrPass?.staticQrToken || customer?.qrToken || '';
   const pendingBalance = Number(data?.balance?.pendingBalance || 0);
   const displayedMenus = showTomorrowMenu ? tomorrowMenu : todayMenu;
   const eatenCount = Number(data?.monthCalendar?.eatenCount || 0);
