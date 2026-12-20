@@ -1,27 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ShieldCheck, ArrowRight, HelpCircle, PhoneCall } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { ListSkeleton, ErrorState, EmptyState } from '../../components/common/StatePrimitives';
 
 export const SubscriptionPlansPage = () => {
   const { isMarathi } = useLanguage();
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchPlans = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get('/subscriptions/plans');
+      if (res?.data?.plans) setPlans(res.data.plans);
+    } catch (err) {
+      setError(
+        err?.message ||
+          (isMarathi
+            ? 'सबस्क्रिप्शन योजना लोड करता आल्या नाहीत. कृपया पुन्हा प्रयत्न करा.'
+            : 'Unable to load subscription plans. Please try again.')
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [isMarathi]);
 
   useEffect(() => {
-    const fetchPlans = async () => {
-      try {
-        const res = await api.get('/subscriptions/plans');
-        if (res?.data?.plans) setPlans(res.data.plans);
-      } catch (err) {
-        console.error('Plans error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchPlans();
-  }, []);
+  }, [fetchPlans]);
 
   return (
     <div className="space-y-16 pb-20">
@@ -45,9 +55,20 @@ export const SubscriptionPlansPage = () => {
       {/* Plans Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {loading ? (
-          <div className="text-center py-20 text-slate-500">
-            {isMarathi ? 'योजना लोड होत आहेत...' : 'Loading plans...'}
-          </div>
+          <ListSkeleton rows={3} />
+        ) : error && plans.length === 0 ? (
+          <ErrorState
+            title={isMarathi ? 'योजना लोड होऊ शकल्या नाहीत' : 'Could not load plans'}
+            description={error}
+            onRetry={fetchPlans}
+            retrying={loading}
+          />
+        ) : plans.length === 0 ? (
+          <EmptyState
+            title={isMarathi ? 'सध्या कोणतीही योजना उपलब्ध नाही.' : 'No subscription plans available right now.'}
+            actionLabel={isMarathi ? 'पुन्हा तपासा' : 'Refresh'}
+            onAction={fetchPlans}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {plans.map((p, idx) => {

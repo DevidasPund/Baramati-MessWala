@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -14,13 +14,22 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { FloatingScanCta } from '../components/common/FloatingScanCta';
+import { ConfirmDialog } from '../components/admin/AdminUiPrimitives';
 
 export const StaffLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { t, isMarathi, toggleLang } = useLanguage();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const staff = user?.staff;
+
+  const handleLogoutConfirm = () => {
+    setLogoutConfirmOpen(false);
+    logout();
+    toast.success(t('common.logoutSuccess'));
+    navigate('/login', { replace: true });
+  };
 
   const navLinks = [
     { name: t('staff.dashboard'), path: '/staff/dashboard', icon: LayoutDashboard },
@@ -69,11 +78,7 @@ export const StaffLayout = () => {
 
             <button
               type="button"
-              onClick={() => {
-                logout();
-                toast.success(t('common.logoutSuccess'));
-                navigate('/login', { replace: true });
-              }}
+              onClick={() => setLogoutConfirmOpen(true)}
               title={t('common.logout')}
               aria-label={t('common.logout')}
               className="min-h-[44px] min-w-[44px] p-2 text-white bg-[#123F30]/60 hover:bg-[#C2352E] rounded-xl transition-colors cursor-pointer flex items-center justify-center"
@@ -148,6 +153,21 @@ export const StaffLayout = () => {
           );
         })}
       </nav>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogoutConfirm}
+        danger
+        title={isMarathi ? 'लॉगआउटची खात्री करा' : 'Confirm Logout'}
+        message={
+          isMarathi
+            ? 'तुम्हाला स्टाफ पोर्टलमधून खरोखर बाहेर पडायचे आहे का?'
+            : 'Are you sure you want to sign out of the staff portal?'
+        }
+        confirmLabel={isMarathi ? 'होय, लॉगआउट करा' : 'Yes, Logout'}
+        cancelLabel={isMarathi ? 'रद्द करा' : 'Cancel'}
+      />
     </div>
   );
 };

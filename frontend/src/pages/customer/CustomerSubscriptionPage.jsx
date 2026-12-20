@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
-import { DashboardSkeleton } from '../../components/common/StatePrimitives';
+import { DashboardSkeleton, ErrorState } from '../../components/common/StatePrimitives';
+import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
 import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
 import {
   classifySubscriptionState,
@@ -71,11 +72,19 @@ export const CustomerSubscriptionPage = () => {
   const [upcomingSubscription, setUpcomingSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   const customer = user?.customer;
 
-  const fetchSubData = useCallback(async () => {
-    setLoading(true);
+  const fetchSubData = useCallback(async (isManualRefresh = false) => {
+    if (isManualRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    setError('');
     try {
       const [custRes, plansRes] = await Promise.allSettled([
         customer?.id ? api.get(`/customers/${customer.id}`) : api.get('/customers/me/dashboard'),
@@ -95,16 +104,32 @@ export const CustomerSubscriptionPage = () => {
 
         setSubscription(validSub || upcomingSub || subsList[0] || null);
         setUpcomingSubscription(validSub && upcomingSub ? upcomingSub : null);
+      } else if (custRes.status === 'rejected') {
+        const errMsg =
+          custRes.reason?.message ||
+          (isMarathi
+            ? 'सबस्क्रिप्शन माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
+            : 'Unable to load your subscription details. Please try again.');
+        setError(errMsg);
       }
       if (plansRes.status === 'fulfilled' && plansRes.value?.data?.plans) {
         setPlans(plansRes.value.data.plans);
       }
+      if (custRes.status === 'fulfilled') {
+        setLastUpdated(new Date());
+      }
     } catch (err) {
-      console.error('Failed to load subscription info', err);
+      setError(
+        err?.message ||
+          (isMarathi
+            ? 'सबस्क्रिप्शन माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
+            : 'Unable to load your subscription details. Please try again.')
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [customer?.id]);
+  }, [customer?.id, isMarathi]);
 
   useEffect(() => {
     fetchSubData();
@@ -125,7 +150,15 @@ export const CustomerSubscriptionPage = () => {
   const daysLeft = subscription && effectiveState === 'ACTIVE' ? calculateDaysLeft(subscription.endDate) : 0;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <PullToRefresh onRefresh={() => fetchSubData(true)} refreshing={refreshing}>
+      <div className="max-w-4xl mx-auto space-y-6">
+        {lastUpdated && (
+          <LastUpdatedBar
+            lastUpdated={lastUpdated}
+            onRefresh={() => fetchSubData(true)}
+            refreshing={refreshing}
+          />
+        )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -151,6 +184,13 @@ export const CustomerSubscriptionPage = () => {
 
       {loading ? (
         <DashboardSkeleton variant="customer" />
+      ) : error && !subscription ? (
+        <ErrorState
+          title={isMarathi ? 'सबस्क्रिप्शन लोड होऊ शकले नाही' : 'Could not load subscription'}
+          description={error}
+          onRetry={() => fetchSubData(false)}
+          retrying={loading}
+        />
       ) : subscription ? (
         <div className="space-y-6">
           {/* Active Plan Card */}
@@ -393,6 +433,7 @@ export const CustomerSubscriptionPage = () => {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

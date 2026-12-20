@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Utensils, Clock, CheckCircle2, Star, Calendar, Sparkles } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { MenuSkeleton, ErrorState } from '../../components/common/StatePrimitives';
 
 export const MenuPage = () => {
   const { isMarathi } = useLanguage();
@@ -9,24 +10,33 @@ export const MenuPage = () => {
   const [todayMenu, setTodayMenu] = useState([]);
   const [weeklyMenu, setWeeklyMenu] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchMenus = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [todayRes, weeklyRes] = await Promise.all([
+        api.get('/menu/today'),
+        api.get('/menu/weekly'),
+      ]);
+      if (todayRes?.data?.menus) setTodayMenu(todayRes.data.menus);
+      if (weeklyRes?.data?.menus) setWeeklyMenu(weeklyRes.data.menus);
+    } catch (err) {
+      setError(
+        err?.message ||
+          (isMarathi
+            ? 'मेनू माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
+            : 'Unable to load menu details. Please try again.')
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [isMarathi]);
 
   useEffect(() => {
-    const fetchMenus = async () => {
-      try {
-        const [todayRes, weeklyRes] = await Promise.all([
-          api.get('/menu/today'),
-          api.get('/menu/weekly'),
-        ]);
-        if (todayRes?.data?.menus) setTodayMenu(todayRes.data.menus);
-        if (weeklyRes?.data?.menus) setWeeklyMenu(weeklyRes.data.menus);
-      } catch (err) {
-        console.error('Menu load error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchMenus();
-  }, []);
+  }, [fetchMenus]);
 
   const filteredToday = todayMenu.filter((m) => activeTab === 'ALL' || m.mealType === activeTab);
 
@@ -86,8 +96,17 @@ export const MenuPage = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 text-slate-500">
-            {isMarathi ? 'आजचा ताजा मेनू लोड होत आहे...' : "Loading today's fresh menu..."}
+          <div className="mt-8">
+            <MenuSkeleton />
+          </div>
+        ) : error && todayMenu.length === 0 && weeklyMenu.length === 0 ? (
+          <div className="mt-8">
+            <ErrorState
+              title={isMarathi ? 'मेनू लोड होऊ शकला नाही' : 'Could not load menu'}
+              description={error}
+              onRetry={fetchMenus}
+              retrying={loading}
+            />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 mt-8">

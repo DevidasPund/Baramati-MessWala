@@ -4,32 +4,49 @@ import { Scan, CalendarCheck, Search, Coffee, Utensils, Moon, ChevronRight } fro
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { HeroCard, StatTile, SurfaceCard } from '../../components/common/DesignSystem';
-import { ListSkeleton, EmptyState } from '../../components/common/StatePrimitives';
+import { ListSkeleton, EmptyState, ErrorState } from '../../components/common/StatePrimitives';
+import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 export const StaffDashboardPage = () => {
   const { isMarathi, t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
   const inFlightRef = useRef(false);
 
-  const fetchStats = useCallback(async (initial = false) => {
+  const fetchStats = useCallback(async (initial = false, isManualRefresh = false) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
+    if (isManualRefresh) {
+      setRefreshing(true);
+    } else if (initial) {
+      setLoading(true);
+    }
+    setError('');
     try {
       const res = await api.get('/staff/dashboard');
       if (res?.data) {
         setStats(res.data);
+        setLastUpdated(new Date());
       }
     } catch (err) {
-      if (initial) {
-        console.error('Staff dashboard stats error:', err);
+      const msg =
+        err?.message ||
+        (isMarathi
+          ? 'स्टाफ डॅशबोर्ड माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
+          : 'Unable to load staff dashboard statistics. Please try again.');
+      if (initial || isManualRefresh) {
+        setError(msg);
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
       inFlightRef.current = false;
     }
-  }, []);
+  }, [isMarathi]);
 
   useEffect(() => {
     fetchStats(true);
@@ -46,7 +63,8 @@ export const StaffDashboardPage = () => {
   });
 
   return (
-    <div className="space-y-5">
+    <PullToRefresh onRefresh={() => fetchStats(false, true)} refreshing={refreshing}>
+      <div className="space-y-5">
       {/* Forest-Green Counter Hero */}
       <HeroCard className="space-y-4">
         <div>
@@ -87,6 +105,14 @@ export const StaffDashboardPage = () => {
         </div>
       </HeroCard>
 
+      {lastUpdated && (
+        <LastUpdatedBar
+          lastUpdated={lastUpdated}
+          onRefresh={() => fetchStats(false, true)}
+          refreshing={refreshing}
+        />
+      )}
+
       {/* 2x2 Mobile / 4-col Desktop KPI Counters */}
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 animate-pulse motion-reduce:animate-none">
@@ -97,6 +123,13 @@ export const StaffDashboardPage = () => {
             </div>
           ))}
         </div>
+      ) : error && !stats ? (
+        <ErrorState
+          title={isMarathi ? 'डॅशबोर्ड लोड होऊ शकला नाही' : 'Could not load dashboard'}
+          description={error}
+          onRetry={() => fetchStats(true)}
+          retrying={loading}
+        />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <StatTile
@@ -172,6 +205,7 @@ export const StaffDashboardPage = () => {
           </div>
         )}
       </SurfaceCard>
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };
