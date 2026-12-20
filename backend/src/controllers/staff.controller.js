@@ -27,12 +27,13 @@ export const createStaff = async (req, res, next) => {
   try {
     const { name, phone, email, password, designation, permissions, role = 'STAFF' } = req.body;
 
-    if (!name || !phone || !email || !password) {
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+
+    if (!cleanName || !cleanPhone || !cleanEmail || typeof password !== 'string' || !password.trim()) {
       return errorResponse(res, 'Name, phone, email, and password are required', 400);
     }
-
-    const cleanEmail = email.toLowerCase().trim();
-    const cleanPhone = phone.trim();
 
     const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingUser) {
@@ -68,7 +69,7 @@ export const createStaff = async (req, res, next) => {
         data: {
           userId: user.id,
           staffCode,
-          name,
+          name: cleanName,
           phone: cleanPhone,
           email: cleanEmail,
           designation: designation || 'Staff Member',
@@ -93,6 +94,10 @@ export const updateStaff = async (req, res, next) => {
     const { id } = req.params;
     const { name, phone, designation, permissions, isActive } = req.body;
 
+    if (isActive !== undefined && typeof isActive !== 'boolean') {
+      return errorResponse(res, 'isActive must be a boolean', 400);
+    }
+
     const existing = await prisma.staff.findUnique({ where: { id }, include: { user: true } });
     if (!existing) {
       return errorResponse(res, 'Staff member not found', 404);
@@ -102,10 +107,10 @@ export const updateStaff = async (req, res, next) => {
       const updatedStaff = await tx.staff.update({
         where: { id },
         data: {
-          ...(name && { name }),
-          ...(phone && { phone }),
-          ...(designation && { designation }),
-          ...(permissions && { permissions }),
+          ...(typeof name === 'string' && name.trim() && { name: name.trim() }),
+          ...(typeof phone === 'string' && phone.trim() && { phone: phone.trim() }),
+          ...(typeof designation === 'string' && designation.trim() && { designation: designation.trim() }),
+          ...(Array.isArray(permissions) && { permissions }),
           ...(isActive !== undefined && { isActive }),
         },
       });

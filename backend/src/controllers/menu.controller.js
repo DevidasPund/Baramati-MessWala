@@ -98,7 +98,28 @@ export const saveMenu = async (req, res, next) => {
       return errorResponse(res, 'Date, meal type, title, and items are required.', 400);
     }
 
-    const parsedItems = Array.isArray(items) ? items : items.split(',').map((s) => s.trim()).filter(Boolean);
+    const cleanDate = String(date).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      return errorResponse(res, 'Invalid date format. Expected YYYY-MM-DD.', 400);
+    }
+
+    const cleanMealType = String(mealType).trim().toUpperCase();
+    if (!['BREAKFAST', 'LUNCH', 'DINNER'].includes(cleanMealType)) {
+      return errorResponse(res, 'Invalid meal type. Allowed values: BREAKFAST, LUNCH, DINNER.', 400);
+    }
+
+    const cleanTitle = String(title).trim();
+    if (!cleanTitle) {
+      return errorResponse(res, 'Menu title cannot be empty.', 400);
+    }
+
+    const parsedItems = (Array.isArray(items) ? items : String(items).split(','))
+      .map((s) => String(s).trim())
+      .filter(Boolean);
+    if (parsedItems.length === 0) {
+      return errorResponse(res, 'At least one menu item is required.', 400);
+    }
+
     let imageUrl;
     if (req.file) {
       imageUrl = await persistUpload(req.file, {
@@ -111,12 +132,12 @@ export const saveMenu = async (req, res, next) => {
     const menu = await prisma.foodMenu.upsert({
       where: {
         unique_date_meal_menu: {
-          date,
-          mealType,
+          date: cleanDate,
+          mealType: cleanMealType,
         },
       },
       update: {
-        title,
+        title: cleanTitle,
         items: parsedItems,
         description: description || null,
         isSpecial: Boolean(isSpecial === 'true' || isSpecial === true),

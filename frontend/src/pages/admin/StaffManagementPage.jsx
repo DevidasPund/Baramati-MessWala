@@ -3,6 +3,7 @@ import { ShieldCheck, Plus, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { ListSkeleton, ErrorState } from '../../components/common/StatePrimitives';
 
 const STAFF_FETCH_TIMEOUT_MS = 10000;
 
@@ -188,23 +189,17 @@ export const StaffManagementPage = () => {
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="p-5 space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-14 bg-slate-100 rounded-2xl animate-pulse" />
-            ))}
+          <div className="p-5">
+            <ListSkeleton rows={3} />
           </div>
         ) : fetchError ? (
-          <div className="text-center py-14 px-4 space-y-3">
-            <AlertCircle className="w-9 h-9 text-rose-500 mx-auto" />
-            <p className="text-sm font-bold text-slate-800">{fetchError}</p>
-            <button
-              type="button"
-              onClick={fetchStaff}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] bg-[#205D48] hover:bg-[#123F30] text-white text-xs font-bold rounded-xl cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>
-            </button>
+          <div className="p-4">
+            <ErrorState
+              title={isMarathi ? 'कर्मचारी यादी लोड होऊ शकली नाही' : 'Could not load staff members'}
+              description={fetchError}
+              onRetry={fetchStaff}
+              retrying={loading}
+            />
           </div>
         ) : staff.length > 0 ? (
           <>

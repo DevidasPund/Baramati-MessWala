@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
+import { ListSkeleton, EmptyState } from '../../components/common/StatePrimitives';
 import { getLocalizedPlanName } from '../../components/admin/DashboardSections';
 
 export const SubscriptionsPage = () => {
@@ -161,38 +162,53 @@ export const SubscriptionsPage = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+      <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Filter className="w-4 h-4 text-slate-600 shrink-0" />
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setExpiringSoon(false); }}
-            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+            className="min-h-[40px] px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">सर्व सबस्क्रिप्शन्स (All)</option>
-            <option value="ACTIVE">सक्रिय (Active)</option>
-            <option value="EXPIRED">समाप्त झालेले (Expired)</option>
-            <option value="PAUSED">स्थगित / रजेवर (Paused)</option>
+            <option value="ALL">{isMarathi ? 'सर्व सबस्क्रिप्शन्स (All)' : 'All Subscriptions'}</option>
+            <option value="ACTIVE">{isMarathi ? 'सक्रिय (Active)' : 'Active'}</option>
+            <option value="EXPIRED">{isMarathi ? 'समाप्त झालेले (Expired)' : 'Expired'}</option>
+            <option value="PAUSED">{isMarathi ? 'स्थगित / रजेवर (Paused)' : 'Paused'}</option>
           </select>
+          {(statusFilter !== 'ALL' || expiringSoon) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('ALL');
+                setExpiringSoon(false);
+              }}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+            >
+              {isMarathi ? 'फिल्टर साफ करा' : 'Clear Filters'}
+            </button>
+          )}
         </div>
 
         <button
+          type="button"
           onClick={() => setExpiringSoon(!expiringSoon)}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
             expiringSoon
               ? 'bg-rose-500 text-white shadow-xs'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
-          <span>≤ ७ दिवसांत संपणारे प्लॅन्स (Alert)</span>
+          <span>{isMarathi ? '≤ ७ दिवसांत संपणारे प्लॅन्स (Alert)' : 'Expiring in ≤ 7 Days'}</span>
         </button>
       </div>
 
       {/* Subscriptions Table */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
-          <div className="text-center py-20 text-xs text-slate-500 font-medium">सबस्क्रिप्शन लोड होत आहेत...</div>
+          <div className="p-4">
+            <ListSkeleton rows={4} />
+          </div>
         ) : subscriptions.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -277,9 +293,34 @@ export const SubscriptionsPage = () => {
             </table>
           </div>
         ) : (
-          <div className="text-center py-16 space-y-2">
-            <CalendarCheck className="w-8 h-8 text-slate-500 mx-auto" />
-            <p className="text-xs font-semibold text-slate-500">कोणतेही सबस्क्रिप्शन आढळले नाही.</p>
+          <div className="p-4">
+            <EmptyState
+              icon={CalendarCheck}
+              title={
+                statusFilter !== 'ALL' || expiringSoon
+                  ? isMarathi
+                    ? 'निवडलेल्या फिल्टरसाठी कोणतेही सबस्क्रिप्शन आढळले नाही.'
+                    : 'No subscriptions match the selected filter.'
+                  : isMarathi
+                  ? 'कोणतेही सबस्क्रिप्शन आढळले नाही.'
+                  : 'No subscriptions found.'
+              }
+              actionLabel={
+                statusFilter !== 'ALL' || expiringSoon
+                  ? isMarathi
+                    ? 'फिल्टर साफ करा'
+                    : 'Clear Filters'
+                  : undefined
+              }
+              onAction={
+                statusFilter !== 'ALL' || expiringSoon
+                  ? () => {
+                      setStatusFilter('ALL');
+                      setExpiringSoon(false);
+                    }
+                  : undefined
+              }
+            />
           </div>
         )}
       </div>

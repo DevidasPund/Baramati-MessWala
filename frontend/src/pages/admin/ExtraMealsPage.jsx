@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDateDDMMYYYY } from '../../utils/date';
+import { ListSkeleton, ErrorState } from '../../components/common/StatePrimitives';
 import { getStatusLabel } from '../../components/admin/DashboardSections';
 
 export const ExtraMealsPage = () => {
@@ -162,15 +163,17 @@ export const ExtraMealsPage = () => {
       {activeTab === 'skips' ? (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
           {loading ? (
-            <div className="p-4 space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-20 bg-slate-100 rounded-2xl animate-pulse" />
-              ))}
+            <div className="p-4">
+              <ListSkeleton rows={3} />
             </div>
           ) : fetchError ? (
-            <div className="text-center py-14 px-4 space-y-3">
-              <AlertCircle className="w-9 h-9 text-rose-500 mx-auto" />
-              <p className="text-sm font-bold text-slate-800">{fetchError}</p>
+            <div className="p-4">
+              <ErrorState
+                title={isMarathi ? 'माहिती लोड होऊ शकली नाही' : 'Could not load meal skips'}
+                description={fetchError}
+                onRetry={fetchExtraMeals}
+                retrying={loading}
+              />
             </div>
           ) : skipRequests.length > 0 ? (
             <div className="overflow-x-auto">

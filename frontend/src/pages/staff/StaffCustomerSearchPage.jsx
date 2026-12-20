@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Search, AlertCircle, RefreshCw } from 'lucide-react';
+import { Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { CustomersSkeleton, EmptyState, ErrorState } from '../../components/common/StatePrimitives';
 
 const STAFF_PAGE_LIMIT = 20;
 
@@ -93,8 +94,8 @@ export const StaffCustomerSearchPage = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <div className="relative flex-1">
+      <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-3" />
           <input
             type="text"
@@ -109,13 +110,13 @@ export const StaffCustomerSearchPage = () => {
               setPage(1);
             }}
             aria-label={isMarathi ? 'ग्राहक शोधा' : 'Search customer directory'}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-blue-600 shadow-2xs"
+            className="w-full pl-10 pr-4 py-2.5 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-[#205D48] shadow-2xs"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
+          className="min-h-[44px] px-5 py-2.5 bg-[#205D48] hover:bg-[#123F30] text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer shrink-0"
         >
           {loading ? (isMarathi ? 'शोधत आहे...' : 'Searching...') : (isMarathi ? 'शोधा' : 'Search')}
         </button>
@@ -124,22 +125,14 @@ export const StaffCustomerSearchPage = () => {
       {/* Results */}
       <div className="space-y-3">
         {loading ? (
-          <div className="p-8 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
-            {isMarathi ? 'ग्राहक यादी लोड होत आहे...' : 'Loading customer directory...'}
-          </div>
+          <CustomersSkeleton />
         ) : fetchError ? (
-          <div className="p-8 text-center space-y-3 bg-white rounded-2xl border border-rose-200">
-            <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
-            <p className="text-xs font-bold text-slate-800">{fetchError}</p>
-            <button
-              type="button"
-              onClick={() => fetchStaffCustomers(debouncedQuery, page)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>
-            </button>
-          </div>
+          <ErrorState
+            title={isMarathi ? 'ग्राहक यादी लोड होऊ शकली नाही' : 'Could not load customers'}
+            description={fetchError}
+            onRetry={() => fetchStaffCustomers(debouncedQuery, page)}
+            retrying={loading}
+          />
         ) : results.length > 0 ? (
           results.map((c) => {
             const activeSub = c.subscriptions?.[0];
@@ -189,13 +182,28 @@ export const StaffCustomerSearchPage = () => {
             );
           })
         ) : (
-          <div className="p-10 text-center text-xs text-slate-700 bg-white rounded-2xl border border-slate-200">
-            {debouncedQuery
-              ? (isMarathi
-                ? `"${debouncedQuery}" साठी कोणताही ग्राहक आढळला नाही.`
-                : `No matching customers found for "${debouncedQuery}".`)
-              : (isMarathi ? 'यादीत कोणताही ग्राहक आढळला नाही.' : 'No customers found in directory.')}
-          </div>
+          <EmptyState
+            icon={Search}
+            title={
+              debouncedQuery
+                ? isMarathi
+                  ? `"${debouncedQuery}" साठी कोणताही ग्राहक आढळला नाही.`
+                  : `No matching customers found for "${debouncedQuery}".`
+                : isMarathi
+                ? 'यादीत कोणताही ग्राहक आढळला नाही.'
+                : 'No customers found in directory.'
+            }
+            actionLabel={debouncedQuery ? (isMarathi ? 'शोध साफ करा' : 'Clear Search') : undefined}
+            onAction={
+              debouncedQuery
+                ? () => {
+                    setQuery('');
+                    setDebouncedQuery('');
+                    setPage(1);
+                  }
+                : undefined
+            }
+          />
         )}
       </div>
 
