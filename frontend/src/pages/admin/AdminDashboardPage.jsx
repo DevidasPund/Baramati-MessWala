@@ -432,6 +432,14 @@ export const AdminDashboardPage = () => {
     }
   };
 
+  const chartData = useMemo(() => {
+    const raw = stats?.charts?.dailyAttendanceTrend || [];
+    return raw.map((d) => ({
+      name: isMarathi ? d.marathiDay || d.day : d.day,
+      meals: Number(d.total || 0),
+    }));
+  }, [stats, isMarathi]);
+
   if (loading && !stats) {
     return (
       <div className="space-y-4">
@@ -539,14 +547,6 @@ export const AdminDashboardPage = () => {
       to: '/admin/menu',
     },
   ];
-
-  const chartData = useMemo(() => {
-    const raw = stats?.charts?.dailyAttendanceTrend || [];
-    return raw.map((d) => ({
-      name: isMarathi ? d.marathiDay || d.day : d.day,
-      meals: Number(d.total || 0),
-    }));
-  }, [stats, isMarathi]);
 
   const filterTabs = [
     { id: 'ALL', label: t('admin.customers.filterAll') },
