@@ -5,6 +5,7 @@ import { whatsappService } from '../integrations/whatsapp.js';
 import { storageService } from '../integrations/storage.js';
 import { persistUpload } from '../utils/persistUpload.js';
 import { getTodayIST } from '../utils/timezone.js';
+import { findActiveCustomersForBroadcast } from '../services/activeCustomerService.js';
 
 // Get Menu for Today (Public & Dashboard)
 export const getTodayMenu = async (req, res, next) => {
@@ -188,10 +189,7 @@ export const broadcastMenu = async (req, res, next) => {
       return errorResponse(res, 'Menu not found', 404);
     }
 
-    const activeCustomers = await prisma.customer.findMany({
-      where: { status: 'ACTIVE' },
-      select: { id: true, name: true, phone: true },
-    });
+    const activeCustomers = await findActiveCustomersForBroadcast(prisma, menu.date);
 
     // Send async broadcast
     for (const c of activeCustomers) {

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/db.js';
+import { countActiveCustomers } from './activeCustomerService.js';
 
 export const DEFAULT_PAGE = 1;
 export const DEFAULT_LIMIT = 20;
@@ -520,7 +521,7 @@ export const queryAdminCustomers = async (query = {}, prismaClient = prisma, now
     prismaClient.customer.count({ where }),
     customersPromise,
     prismaClient.customer.count(),
-    prismaClient.customer.count({ where: { status: { in: ['ACTIVE', 'APPROVED'] } } }),
+    countActiveCustomers(prismaClient),
     prismaClient.customer.count({ where: { status: 'PENDING_APPROVAL' } }),
     prismaClient.customer.count({ where: { status: { in: ['INACTIVE', 'SUSPENDED', 'REJECTED'] } } }),
     prismaClient.subscription.count({

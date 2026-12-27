@@ -5,6 +5,10 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
 import { performDatabaseBackup } from '../utils/backupService.js';
 import { logAudit } from '../middleware/auditLogger.js';
+import {
+  countActiveCustomers,
+  buildActiveSubscriptionForActiveCustomerWhere,
+} from '../services/activeCustomerService.js';
 
 export const getDashboardStats = async (req, res, next) => {
   try {
@@ -46,6 +50,7 @@ export const getDashboardStats = async (req, res, next) => {
       monthlyVerifiedPayments,
       todayVerifiedPayments,
       todayDabbasGroup,
+      activeCustomersCount,
     ] = await Promise.all([
       // 1. Customer Counts grouped by status
       prisma.customer.groupBy({
@@ -95,6 +100,9 @@ export const getDashboardStats = async (req, res, next) => {
         where: { date: todayStr },
         _count: { id: true },
       }),
+
+      // 7. Consistent active customer count (ACTIVE/APPROVED + valid non-expired ACTIVE subscription)
+      countActiveCustomers(prisma, todayStr),
     ]);
 
     const [
@@ -241,7 +249,7 @@ export const getDashboardStats = async (req, res, next) => {
     ]);
 
     // Process Customer Counts in-memory
-    let activeCustomers = 0;
+    let activeStatusCustomers = 0;
     let inactiveCustomers = 0;
     let pausedCustomers = 0;
     let pendingApprovalCustomers = 0;
@@ -249,13 +257,14 @@ export const getDashboardStats = async (req, res, next) => {
     let totalCustomers = 0;
     for (const c of customerCounts) {
       totalCustomers += c._count.id;
-      if (c.status === 'ACTIVE') activeCustomers = c._count.id;
+      if (c.status === 'ACTIVE') activeStatusCustomers = c._count.id;
       if (c.status === 'APPROVED') approvedCustomers = c._count.id;
       if (c.status === 'PENDING_APPROVAL') pendingApprovalCustomers = c._count.id;
       if (c.status === 'INACTIVE') inactiveCustomers = c._count.id;
       if (c.status === 'PAUSED') pausedCustomers = c._count.id;
     }
-    const totalApprovedCustomers = activeCustomers + approvedCustomers;
+    const activeCustomers = activeCustomersCount;
+    const totalApprovedCustomers = activeStatusCustomers + approvedCustomers;
 
     // Process Today's Dabbas in-memory
     let dabbaPrepared = 0;
@@ -573,24 +582,23 @@ export const getDailyRationPlanner = async (req, res, next) => {
     const startOfDay = getStartOfDayIST(dateStr);
     const endOfDay = getEndOfDayIST(dateStr);
 
-    // 1. Find all active subscriptions overlapping targetDate
+    // 1. Find all active subscriptions overlapping targetDate for eligible customers
     const subscriptions = await prisma.subscription.findMany({
-      where: {
-        status: 'ACTIVE',
-        startDate: { lte: endOfDay },
-        endDate: { gte: startOfDay },
-      },
+      where: buildActiveSubscriptionForActiveCustomerWhere(dateStr),
       include: { plan: true },
     });
 
-    let activeLunch = 0;
-    let activeDinner = 0;
+    const lunchCustomers = new Set();
+    const dinnerCustomers = new Set();
 
     subscriptions.forEach((sub) => {
       const meals = sub.plan?.includedMeals || ['LUNCH', 'DINNER'];
-      if (meals.includes('LUNCH')) activeLunch++;
-      if (meals.includes('DINNER')) activeDinner++;
+      if (meals.includes('LUNCH')) lunchCustomers.add(sub.customerId);
+      if (meals.includes('DINNER')) dinnerCustomers.add(sub.customerId);
     });
+
+    const activeLunch = lunchCustomers.size;
+    const activeDinner = dinnerCustomers.size;
 
     // 2. Count approved skips for Lunch & Dinner
     const skipsLunch = await prisma.mealRequest.count({
