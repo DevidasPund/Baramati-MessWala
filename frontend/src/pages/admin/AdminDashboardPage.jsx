@@ -164,8 +164,25 @@ export const AdminDashboardPage = () => {
     [isMarathi]
   );
 
+  const sseRefreshTimerRef = useRef(null);
+
+  const scheduleSseRefresh = useCallback(() => {
+    if (sseRefreshTimerRef.current) {
+      clearTimeout(sseRefreshTimerRef.current);
+    }
+    sseRefreshTimerRef.current = setTimeout(() => {
+      sseRefreshTimerRef.current = null;
+      loadDashboardData(false);
+    }, 1500);
+  }, [loadDashboardData]);
+
   useEffect(() => {
     loadDashboardData(false);
+    return () => {
+      if (sseRefreshTimerRef.current) {
+        clearTimeout(sseRefreshTimerRef.current);
+      }
+    };
   }, [loadDashboardData]);
 
   const { isLive } = useAttendanceRealtime({
@@ -178,14 +195,14 @@ export const AdminDashboardPage = () => {
           return next;
         });
       }
-      loadDashboardData(false);
-    }, [loadDashboardData]),
+      scheduleSseRefresh();
+    }, [scheduleSseRefresh]),
     onPaymentEvent: useCallback(() => {
-      loadDashboardData(false);
-    }, [loadDashboardData]),
+      scheduleSseRefresh();
+    }, [scheduleSseRefresh]),
     onReconnect: useCallback(() => {
-      loadDashboardData(false);
-    }, [loadDashboardData]),
+      scheduleSseRefresh();
+    }, [scheduleSseRefresh]),
   });
 
   const kpis = stats?.kpis || {};

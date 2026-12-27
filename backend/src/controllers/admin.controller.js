@@ -51,6 +51,25 @@ export const getDashboardStats = async (req, res, next) => {
       todayVerifiedPayments,
       todayDabbasGroup,
       activeCustomersCount,
+      last6MonthsPayments,
+      last6MonthsInvoices,
+      unpaidInvoices,
+      expiringSubscriptions,
+      plansWithSubs,
+      recentAttendance,
+      recentPayments,
+      recentCustomers,
+      pendingExtraMeals,
+      pendingComplaints,
+      outstandingInvoicesList,
+      newCustomersThisMonthCount,
+      todayExtraMealsCount,
+      monthlyExtraMealsCount,
+      pendingPaymentVerificationsCount,
+      expiredSubscriptionsCount,
+      pendingSkipRequestsCount,
+      openComplaintsCount,
+      last6MonthsCustomers,
     ] = await Promise.all([
       // 1. Customer Counts grouped by status
       prisma.customer.groupBy({
@@ -103,16 +122,8 @@ export const getDashboardStats = async (req, res, next) => {
 
       // 7. Consistent active customer count (ACTIVE/APPROVED + valid non-expired ACTIVE subscription)
       countActiveCustomers(prisma, todayStr),
-    ]);
 
-    const [
-      last6MonthsPayments,
-      last6MonthsInvoices,
-      unpaidInvoices,
-      expiringSubscriptions,
-      plansWithSubs,
-    ] = await Promise.all([
-      // 7. Last 6 months payments batch
+      // 8. Last 6 months payments batch
       prisma.payment.findMany({
         where: {
           status: 'VERIFIED',
@@ -153,25 +164,8 @@ export const getDashboardStats = async (req, res, next) => {
           },
         },
       }),
-    ]);
 
-    const [
-      recentAttendance,
-      recentPayments,
-      recentCustomers,
-      pendingExtraMeals,
-      pendingComplaints,
-      outstandingInvoicesList,
-      newCustomersThisMonthCount,
-      todayExtraMealsCount,
-      monthlyExtraMealsCount,
-      pendingPaymentVerificationsCount,
-      expiredSubscriptionsCount,
-      pendingSkipRequestsCount,
-      openComplaintsCount,
-      last6MonthsCustomers,
-    ] = await Promise.all([
-      // 9. Recent activities (5 of each)
+      // 12. Recent activities (5 of each)
       prisma.attendance.findMany({
         take: 5,
         orderBy: { scanTime: 'desc' },

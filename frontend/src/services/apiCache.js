@@ -9,18 +9,20 @@ const STATIC_TTL_RULES = [
   { prefix: '/subscriptions/plans', ttlMs: 60_000 },
   { prefix: '/menu', ttlMs: 60_000 },
   { prefix: '/settings/public', ttlMs: 60_000 },
+  { prefix: '/customers/qr-pass', ttlMs: 25_000 },
+  { prefix: '/admin/ration-planner', ttlMs: 20_000 },
 ];
 
 const MUTATION_INVALIDATION_RULES = [
-  { match: '/menu', prefixes: ['/menu'] },
+  { match: '/menu', prefixes: ['/menu', '/admin/ration-planner'] },
   { match: '/subscriptions/plans', prefixes: ['/subscriptions/plans'] },
   { match: '/settings', prefixes: ['/settings/public', '/settings'] },
   { match: '/payments', prefixes: ['/payments', '/invoices', '/admin/dashboard-stats', '/reports'] },
   { match: '/invoices', prefixes: ['/invoices', '/payments', '/admin/dashboard-stats', '/reports'] },
-  { match: '/subscriptions', prefixes: ['/subscriptions', '/admin/dashboard-stats', '/customers'] },
-  { match: '/customers', prefixes: ['/customers', '/admin/dashboard-stats', '/payments'] },
-  { match: '/attendance', prefixes: ['/attendance', '/admin/dashboard-stats', '/reports'] },
-  { match: '/extra-meals', prefixes: ['/extra-meals', '/admin/dashboard-stats', '/reports'] },
+  { match: '/subscriptions', prefixes: ['/subscriptions', '/admin/dashboard-stats', '/customers', '/customers/qr-pass', '/admin/ration-planner'] },
+  { match: '/customers', prefixes: ['/customers', '/admin/dashboard-stats', '/payments', '/customers/qr-pass', '/admin/ration-planner'] },
+  { match: '/attendance', prefixes: ['/attendance', '/admin/dashboard-stats', '/reports', '/admin/ration-planner'] },
+  { match: '/extra-meals', prefixes: ['/extra-meals', '/admin/dashboard-stats', '/reports', '/admin/ration-planner'] },
 ];
 
 const ttlCache = new Map();
