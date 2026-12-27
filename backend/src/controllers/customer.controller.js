@@ -301,10 +301,18 @@ export const createCustomer = async (req, res, next) => {
 
         if (depositNum > 0) {
           const yr = new Date().getFullYear();
+          const hasPlanPayment = Boolean(
+            subscription &&
+              initialPaymentMethod &&
+              ['CASH', 'UPI'].includes(initialPaymentMethod) &&
+              (initialPaymentAmount === undefined ||
+                initialPaymentAmount === '' ||
+                Number(initialPaymentAmount) > 0)
+          );
           const depositPaymentNumber = await generateNextPaymentNumber(tx, {
             customerCode: customer.customerCode,
             year: yr,
-            retryOffset: hasPaid && rawCollected > 0 ? 1 : 0,
+            retryOffset: hasPlanPayment ? 1 : 0,
           });
           await tx.payment.create({
             data: {

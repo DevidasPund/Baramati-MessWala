@@ -13,8 +13,11 @@ const __dirname = path.dirname(__filename);
 // Explicitly bind isolated staging PostgreSQL BEFORE importing Prisma/app
 dotenv.config({ path: path.resolve(__dirname, '../.env.staging'), override: true });
 const dbUrl = process.env.DATABASE_URL || '';
-if (!dbUrl.includes('127.0.0.1:5433') || dbUrl.includes('supabase.co')) {
-  console.error('SAFETY ABORT: paymentAndCustomerFlows must run strictly against 127.0.0.1:5433');
+if (
+  (!dbUrl.includes('127.0.0.1:5432/messmate_staging') && !dbUrl.includes('127.0.0.1:5433')) ||
+  dbUrl.includes('supabase.co')
+) {
+  console.error('SAFETY ABORT: paymentAndCustomerFlows must run strictly against local staging PostgreSQL (messmate_staging)');
   process.exit(1);
 }
 
