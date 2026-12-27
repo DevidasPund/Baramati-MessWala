@@ -62,14 +62,14 @@ export const CustomerBillsPage = () => {
     setLoading(true);
     try {
       const cfg = forceRefresh ? { forceRefresh: true } : {};
-      const [invRes, payRes, summaryRes] = await Promise.all([
+      const [invRes, payRes, dashRes] = await Promise.all([
         api.get('/invoices', cfg),
         api.get('/payments', cfg),
-        api.get('/customer/payments', cfg).catch(() => null),
+        api.get('/customer/dashboard', cfg).catch(() => null),
       ]);
       if (invRes?.data?.invoices) setInvoices(invRes.data.invoices);
       if (payRes?.data?.payments) setPayments(payRes.data.payments);
-      if (summaryRes?.data?.summary) setPaymentSummary(summaryRes.data.summary);
+      if (dashRes?.data?.balance) setPaymentSummary(dashRes.data.balance);
     } catch {
       toast.error(isMarathi ? 'बिल व पेमेंट माहिती लोड करण्यात अडचण आली' : 'Failed to load bills and payment details');
     } finally {
@@ -380,9 +380,10 @@ export const CustomerBillsPage = () => {
 
       {/* Summary KPI Cards */}
       {(() => {
-        const totalSubAmount = Number(paymentSummary?.totalSubscriptionAmount || 0);
+        const invoicesTotal = invoices.reduce((acc, inv) => acc + Number(inv.totalAmount || 0), 0);
+        const totalSubAmount = Number(paymentSummary?.totalSubscriptionAmount || 0) || invoicesTotal;
         const totalPaidVerified = Number(
-          paymentSummary?.totalPaidVerified ??
+          paymentSummary?.totalPaid ??
             payments.filter((p) => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0)
         );
         const pendingVerificationCount = payments.filter((p) => p.status === 'PENDING').length;
