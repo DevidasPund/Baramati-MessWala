@@ -128,9 +128,35 @@ describe('Customer & Payment Financial Accuracy Suite (Scenarios A–J)', () => 
     custB = createB.data.data;
 
     const loginA = await reqJson('POST', '/api/auth/login', { emailOrPhone: custAPhone, password: '4321' });
-    custAToken = loginA.data?.data?.token;
+    const tempTokenA = loginA.data?.data?.token;
+    assert.ok(tempTokenA, 'Customer A initial login token required');
+    assert.equal(loginA.data?.data?.user?.mustChangePassword, true);
+    const chgA = await reqJson(
+      'POST',
+      '/api/auth/change-password',
+      { currentPassword: '4321', newPassword: 'StrongPass@123', confirmPassword: 'StrongPass@123' },
+      tempTokenA
+    );
+    assert.equal(chgA.status, 200);
+    const reloginA = await reqJson('POST', '/api/auth/login', { emailOrPhone: custAPhone, password: 'StrongPass@123' });
+    custAToken = reloginA.data?.data?.token;
+    assert.equal(reloginA.data?.data?.user?.mustChangePassword, false);
+
     const loginB = await reqJson('POST', '/api/auth/login', { emailOrPhone: custBPhone, password: '4321' });
-    custBToken = loginB.data?.data?.token;
+    const tempTokenB = loginB.data?.data?.token;
+    assert.ok(tempTokenB, 'Customer B initial login token required');
+    assert.equal(loginB.data?.data?.user?.mustChangePassword, true);
+    const chgB = await reqJson(
+      'POST',
+      '/api/auth/change-password',
+      { currentPassword: '4321', newPassword: 'StrongPass@123', confirmPassword: 'StrongPass@123' },
+      tempTokenB
+    );
+    assert.equal(chgB.status, 200);
+    const reloginB = await reqJson('POST', '/api/auth/login', { emailOrPhone: custBPhone, password: 'StrongPass@123' });
+    custBToken = reloginB.data?.data?.token;
+    assert.equal(reloginB.data?.data?.user?.mustChangePassword, false);
+
     assert.ok(custAToken && custBToken);
   });
 
@@ -306,5 +332,69 @@ describe('Customer & Payment Financial Accuracy Suite (Scenarios A–J)', () => 
     assert.equal(afterProfile.data.data.customer.status, 'INACTIVE');
     assert.ok(afterProfile.data.data.customer.payments.length >= 2);
     assert.ok(afterProfile.data.data.customer.invoices.length >= 2);
+  });
+
+  test('Scenario K: createCustomer with security deposit and no initial planId succeeds (retryOffset regression)', async () => {
+    const depPhone1 = `93${Math.floor(10000000 + Math.random() * 89999999)}`;
+    const depPhone2 = `94${Math.floor(10000000 + Math.random() * 89999999)}`;
+    let createdDep1 = null;
+    let createdDep2 = null;
+
+    try {
+      // 1. Security deposit WITHOUT planId (previously threw ReferenceError: hasPaid is not defined)
+      const resNoPlan = await reqJson(
+        'POST',
+        '/api/customers',
+        {
+          name: `Deposit NoPlan ${uniqueTag}`,
+          phone: depPhone1,
+          initialPin: '4321',
+          advanceDeposit: 500,
+        },
+        adminToken
+      );
+      assert.equal(resNoPlan.status, 201);
+      createdDep1 = resNoPlan.data.data.customer;
+      const depPayments1 = await prisma.payment.findMany({ where: { customerId: createdDep1.id } });
+      assert.equal(depPayments1.length, 1);
+      assert.equal(Number(depPayments1[0].amount), 500);
+      assert.ok(depPayments1[0].paymentNumber.endsWith('-000001'));
+
+      // 2. Security deposit WITH planId + initialPaymentMethod: 'CASH' (retryOffset: 1 avoids collision)
+      const resWithPlan = await reqJson(
+        'POST',
+        '/api/customers',
+        {
+          name: `Deposit WithPlan ${uniqueTag}`,
+          phone: depPhone2,
+          planId: planRecord.id,
+          initialPaymentMethod: 'CASH',
+          initialPin: '4321',
+          advanceDeposit: 500,
+        },
+        adminToken
+      );
+      assert.equal(resWithPlan.status, 201);
+      createdDep2 = resWithPlan.data.data.customer;
+      const depPayments2 = await prisma.payment.findMany({
+        where: { customerId: createdDep2.id },
+        orderBy: { paymentNumber: 'asc' },
+      });
+      assert.equal(depPayments2.length, 2);
+      assert.notEqual(depPayments2[0].paymentNumber, depPayments2[1].paymentNumber);
+      const seq1 = Number(depPayments2[0].paymentNumber.split('-').pop());
+      const seq2 = Number(depPayments2[1].paymentNumber.split('-').pop());
+      assert.ok(seq2 > seq1, `Expected deposit payment seq (${seq2}) > plan payment seq (${seq1})`);
+    } finally {
+      for (const cObj of [createdDep1, createdDep2]) {
+        if (!cObj?.id) continue;
+        await prisma.payment.deleteMany({ where: { customerId: cObj.id } });
+        await prisma.invoiceItem.deleteMany({ where: { invoice: { customerId: cObj.id } } });
+        await prisma.invoice.deleteMany({ where: { customerId: cObj.id } });
+        await prisma.subscription.deleteMany({ where: { customerId: cObj.id } });
+        await prisma.customer.delete({ where: { id: cObj.id } }).catch(() => {});
+        if (cObj.userId) await prisma.user.delete({ where: { id: cObj.userId } }).catch(() => {});
+      }
+    }
   });
 });
