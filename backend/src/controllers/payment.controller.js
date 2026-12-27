@@ -10,6 +10,7 @@ import {
 } from '../middleware/auditLogger.js';
 import { whatsappService } from '../integrations/whatsapp.js';
 import { getStartOfDayIST, getEndOfDayIST, getTodayIST, getMonthBoundsIST } from '../utils/timezone.js';
+import { publishRealtimeEvent } from '../utils/realtimeHub.js';
 import { generatePaymentReceiptPDF } from '../utils/pdfInvoice.js';
 import { storageService } from '../integrations/storage.js';
 import { uploadDir } from '../middleware/upload.js';
@@ -410,6 +411,17 @@ export const createPayment = async (req, res, next) => {
       }).catch((err) => console.error('Payment notification err:', err));
     }
 
+    publishRealtimeEvent('PAYMENT_RECORDED', {
+      action: initialStatus === 'VERIFIED' ? 'PAYMENT_CREATED_VERIFIED' : 'PAYMENT_SUBMITTED',
+      paymentId: result.id,
+      paymentNumber: result.paymentNumber,
+      customerId: customer.id,
+      customerName: customer.name,
+      amount: numericAmount,
+      status: result.status,
+      invoiceId: invoice ? invoice.id : null,
+    });
+
     return successResponse(
       res,
       isAdmin
@@ -518,6 +530,18 @@ export const verifyPayment = async (req, res, next) => {
         },
       }).catch((err) => console.error('Payment notification err:', err));
     }
+
+    publishRealtimeEvent('PAYMENT_RECORDED', {
+      action: status === 'VERIFIED' ? 'PAYMENT_VERIFIED' : 'PAYMENT_REJECTED',
+      paymentId: result.id,
+      paymentNumber: payment.paymentNumber,
+      customerId: payment.customerId,
+      customerName: payment.customer?.name || null,
+      amount: Number(result.amount),
+      status: result.status,
+      invoiceId: result.invoiceId || null,
+      reason: notes ? String(notes).trim() : null,
+    });
 
     return successResponse(res, `Payment marked as ${status}.`, { payment: result });
   } catch (error) {

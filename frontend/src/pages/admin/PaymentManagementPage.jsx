@@ -26,6 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { buildWhatsAppUrl } from '../../utils/phone';
 import { PaymentsSkeleton, ErrorState } from '../../components/common/StatePrimitives';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 import {
   formatCurrencyIN,
   formatDateIST,
@@ -156,6 +157,35 @@ export const PaymentManagementPage = () => {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const { isLive } = useAttendanceRealtime({
+    enabled: true,
+    onPaymentEvent: useCallback((evt) => {
+      fetchData(true);
+      if (evt?.action === 'PAYMENT_SUBMITTED') {
+        toast(
+          isMarathi
+            ? `नवीन UPI पेमेंट पडताळणीसाठी आले: ₹${Number(evt.amount || 0).toLocaleString('en-IN')}`
+            : `New UPI payment awaiting verification: ₹${Number(evt.amount || 0).toLocaleString('en-IN')}`,
+          { icon: '💳' }
+        );
+      }
+    }, [fetchData, isMarathi]),
+    onReconnect: useCallback(() => {
+      fetchData(true);
+    }, [fetchData]),
+  });
+
+  // Polling fallback if SSE is unavailable
+  useEffect(() => {
+    if (isLive) return undefined;
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchData(true);
+      }
+    }, 30000);
+    return () => clearInterval(id);
+  }, [isLive, fetchData]);
 
   // Derived collections
   const pendingVerificationPayments = useMemo(

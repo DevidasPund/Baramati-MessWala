@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Receipt,
   CreditCard,
@@ -21,18 +21,20 @@ import api, {
 } from '../../services/api';
 import { PaymentsSkeleton, EmptyState } from '../../components/common/StatePrimitives';
 import { validateUtrFrontend } from '../../utils/utrValidator';
-import { formatDateDDMMYYYY } from '../../utils/date';
+import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
 import {
   validateScreenshotFile,
   isValidUpiIntentPayload,
   isLikelyMobileUpiDevice,
 } from '../../utils/upi';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 export const CustomerBillsPage = () => {
   const { isMarathi } = useLanguage();
   const [invoices, setInvoices] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [paymentSummary, setPaymentSummary] = useState(null);
   const [paymentFilter, setPaymentFilter] = useState('ALL'); // ALL | VERIFIED | PENDING | REJECTED
   const [loading, setLoading] = useState(true);
 
@@ -44,6 +46,8 @@ export const CustomerBillsPage = () => {
   const [upiError, setUpiError] = useState('');
   const [upiLaunchNotice, setUpiLaunchNotice] = useState('');
   const [transactionRef, setTransactionRef] = useState('');
+  const [amountPaid, setAmountPaid] = useState('');
+  const [paymentDate, setPaymentDate] = useState(() => getTodayISTInputValue());
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [screenshotError, setScreenshotError] = useState('');
   const [submittingPayment, setSubmittingPayment] = useState(false);
@@ -54,25 +58,28 @@ export const CustomerBillsPage = () => {
   const [proofModal, setProofModal] = useState({ open: false, url: null, loading: false, paymentNumber: '' });
   const proofRevokeRef = useRef(null);
 
-  const fetchBillingData = async () => {
+  const fetchBillingData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     try {
-      const [invRes, payRes] = await Promise.all([
-        api.get('/invoices'),
-        api.get('/payments'),
+      const cfg = forceRefresh ? { forceRefresh: true } : {};
+      const [invRes, payRes, summaryRes] = await Promise.all([
+        api.get('/invoices', cfg),
+        api.get('/payments', cfg),
+        api.get('/customer/payments', cfg).catch(() => null),
       ]);
       if (invRes?.data?.invoices) setInvoices(invRes.data.invoices);
       if (payRes?.data?.payments) setPayments(payRes.data.payments);
+      if (summaryRes?.data?.summary) setPaymentSummary(summaryRes.data.summary);
     } catch {
       toast.error(isMarathi ? 'बिल व पेमेंट माहिती लोड करण्यात अडचण आली' : 'Failed to load bills and payment details');
     } finally {
       setLoading(false);
     }
-  };
+  }, [isMarathi]);
 
   useEffect(() => {
-    fetchBillingData();
-    const onFocus = () => fetchBillingData();
+    fetchBillingData(false);
+    const onFocus = () => fetchBillingData(false);
     window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('focus', onFocus);
@@ -81,7 +88,41 @@ export const CustomerBillsPage = () => {
         proofRevokeRef.current = null;
       }
     };
-  }, []);
+  }, [fetchBillingData]);
+
+  const { isLive } = useAttendanceRealtime({
+    enabled: true,
+    onPaymentEvent: useCallback((evt) => {
+      fetchBillingData(true);
+      if (evt?.action === 'PAYMENT_VERIFIED') {
+        toast.success(
+          isMarathi
+            ? `तुमचे ₹${Number(evt.amount || 0).toLocaleString('en-IN')} चे पेमेंट मंजूर झाले!`
+            : `Your payment of ₹${Number(evt.amount || 0).toLocaleString('en-IN')} has been verified!`
+        );
+      } else if (evt?.action === 'PAYMENT_REJECTED') {
+        toast.error(
+          isMarathi
+            ? `तुमचे पेमेंट नाकारले गेले${evt.reason ? `: ${evt.reason}` : ''}`
+            : `Your payment was rejected${evt.reason ? `: ${evt.reason}` : ''}`
+        );
+      }
+    }, [fetchBillingData, isMarathi]),
+    onReconnect: useCallback(() => {
+      fetchBillingData(true);
+    }, [fetchBillingData]),
+  });
+
+  // Polling fallback when SSE is unavailable
+  useEffect(() => {
+    if (isLive) return undefined;
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchBillingData(true);
+      }
+    }, 30000);
+    return () => clearInterval(id);
+  }, [isLive, fetchBillingData]);
 
   const openPayModal = async (inv) => {
     const remaining = Number(inv?.balanceDue || 0);
@@ -98,6 +139,8 @@ export const CustomerBillsPage = () => {
     setUpiError('');
     setUpiLaunchNotice('');
     setTransactionRef('');
+    setAmountPaid(String(remaining));
+    setPaymentDate(getTodayISTInputValue());
     setScreenshotFile(null);
     setScreenshotError('');
     setPaymentConfirmationStep(null);
@@ -119,6 +162,7 @@ export const CustomerBillsPage = () => {
         return;
       }
       setUpiIntent(intent);
+      setAmountPaid(String(intent.amount));
     } catch (err) {
       setUpiError(err.message || (isMarathi ? 'UPI पेमेंट लिंक तयार करता आली नाही.' : 'Could not generate UPI payment link.'));
     } finally {
@@ -222,13 +266,27 @@ export const CustomerBillsPage = () => {
       }
     }
 
+    const parsedAmount = Number(amountPaid);
+    const maxDue = Number(selectedInvoice?.balanceDue ?? upiIntent.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > maxDue) {
+      toast.error(
+        isMarathi
+          ? `कृपया ₹1 ते ₹${maxDue.toLocaleString('en-IN')} दरम्यान वैध रक्कम प्रविष्ट करा.`
+          : `Please enter a valid amount between ₹1 and ₹${maxDue.toLocaleString('en-IN')}.`
+      );
+      return;
+    }
+
     setSubmittingPayment(true);
     try {
       const formData = new FormData();
       formData.append('invoiceId', selectedInvoice?.id || upiIntent.invoiceId || '');
-      formData.append('amount', String(upiIntent.amount));
+      formData.append('amount', String(parsedAmount));
       formData.append('paymentMethod', 'UPI');
       formData.append('transactionRef', utrValidation.normalized);
+      if (paymentDate) {
+        formData.append('notes', `Customer Payment Date: ${paymentDate}`);
+      }
       if (idempotencyKey) {
         formData.append('idempotencyKey', idempotencyKey);
       }
@@ -250,7 +308,7 @@ export const CustomerBillsPage = () => {
             : 'Payment submitted successfully! Pending admin approval.')
       );
       setPayModalOpen(false);
-      fetchBillingData();
+      fetchBillingData(true);
     } catch (err) {
       toast.error(err.message || (isMarathi ? 'पेमेंट सादर करण्यात त्रुटी आली' : 'Failed to submit payment'));
     } finally {
@@ -321,43 +379,81 @@ export const CustomerBillsPage = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 min-w-0 max-w-full">
-        <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
-            {isMarathi ? 'एकूण बाकी रक्कम' : 'Total Balance Due'}
-          </span>
-          <div className={`text-lg sm:text-2xl font-extrabold mt-0.5 sm:mt-1 break-words ${totalOutstanding > 0 ? 'text-[#B8322C]' : 'text-[#1A6B48]'}`}>
-            ₹{totalOutstanding.toLocaleString('en-IN')}
-          </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
-            {totalOutstanding > 0
-              ? isMarathi ? 'कृपया लवकरात लवकर भरा' : 'Please pay at the earliest'
-              : isMarathi ? 'सर्व बिले पूर्ण भरली' : 'All bills fully paid'}
-          </div>
-        </div>
+      {(() => {
+        const totalSubAmount = Number(paymentSummary?.totalSubscriptionAmount || 0);
+        const totalPaidVerified = Number(
+          paymentSummary?.totalPaidVerified ??
+            payments.filter((p) => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0)
+        );
+        const pendingVerificationCount = payments.filter((p) => p.status === 'PENDING').length;
+        const rejectedCount = payments.filter((p) => p.status === 'REJECTED').length;
+        const nextDueInvoice = invoices
+          .filter((i) => i.status !== 'PAID' && Number(i.balanceDue) > 0 && i.dueDate)
+          .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))[0];
+        const overallStatusLabel =
+          pendingVerificationCount > 0
+            ? isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification'
+            : totalOutstanding > 0
+            ? isMarathi ? 'थकबाकी बाकी' : 'Payment Due'
+            : rejectedCount > 0 && totalPaidVerified === 0
+            ? isMarathi ? 'नाकारलेले' : 'Rejected'
+            : isMarathi ? '✓ पूर्ण भरले' : '✓ Verified & Paid';
 
-        <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
-            {isMarathi ? 'एकूण बिले' : 'Total Bills'}
-          </span>
-          <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1">{invoices.length}</div>
-          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
-            {isMarathi ? 'मासिक स्टेटमेंट्स' : 'Monthly statements'}
-          </div>
-        </div>
+        return (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 min-w-0 max-w-full">
+            <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+                {isMarathi ? 'एकूण प्लॅन रक्कम' : 'Subscription Amount'}
+              </span>
+              <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 sm:mt-1 break-words">
+                ₹{totalSubAmount.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
+                {isMarathi ? `एकूण ${invoices.length} बिले` : `${invoices.length} invoices`}
+              </div>
+            </div>
 
-        <div className="min-w-0 max-w-full col-span-2 md:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#1A6B48] block break-words">
-            {isMarathi ? 'एकूण भरलेली रक्कम' : 'Total Paid'}
-          </span>
-          <div className="text-lg sm:text-2xl font-extrabold text-[#1A6B48] mt-0.5 sm:mt-1 break-words">
-            ₹{payments.filter((p) => p.status === 'VERIFIED').reduce((acc, p) => acc + Number(p.amount), 0).toLocaleString('en-IN')}
+            <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#1A6B48] block break-words">
+                {isMarathi ? 'एकूण भरलेली रक्कम' : 'Total Paid'}
+              </span>
+              <div className="text-lg sm:text-2xl font-extrabold text-[#1A6B48] mt-0.5 sm:mt-1 break-words">
+                ₹{totalPaidVerified.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
+                {isMarathi ? 'मंजूर व्यवहार' : 'Verified payments'}
+              </div>
+            </div>
+
+            <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+                {isMarathi ? 'शिल्लक बाकी रक्कम' : 'Outstanding Balance'}
+              </span>
+              <div className={`text-lg sm:text-2xl font-extrabold mt-0.5 sm:mt-1 break-words ${totalOutstanding > 0 ? 'text-[#B8322C]' : 'text-[#1A6B48]'}`}>
+                ₹{totalOutstanding.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
+                {nextDueInvoice?.dueDate
+                  ? `${isMarathi ? 'देय तारीख:' : 'Due:'} ${formatDateDDMMYYYY(nextDueInvoice.dueDate)}`
+                  : isMarathi ? 'थकबाकी नाही' : 'No due date'}
+              </div>
+            </div>
+
+            <div className="min-w-0 max-w-full bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block break-words">
+                {isMarathi ? 'पेमेंट स्थिती' : 'Payment Status'}
+              </span>
+              <div className="text-sm sm:text-base font-extrabold text-[#123F30] mt-1 break-words">
+                {overallStatusLabel}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5 flex items-center gap-1.5">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                <span>{isLive ? (isMarathi ? 'थेट सिंक चालू' : 'Live sync active') : (isMarathi ? 'ऑटो अपडेट' : 'Auto refresh')}</span>
+              </div>
+            </div>
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5">
-            {isMarathi ? 'यशस्वी जमा व्यवहार' : 'Verified transactions'}
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* 1. Invoices Table */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -917,13 +1013,35 @@ export const CustomerBillsPage = () => {
 
                 {/* Manual Verification Submission Form */}
                 <form onSubmit={handleSubmitPayment} className="space-y-3.5 text-xs pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
-                    <span className="font-bold text-slate-700">
-                      {isMarathi ? 'नोंदवली जाणारी रक्कम (Verified Balance):' : 'Amount to Record (Verified Balance):'}
-                    </span>
-                    <span className="font-mono font-black text-sm text-[#123F30]">
-                      ₹{Number(upiIntent.amount).toLocaleString('en-IN')}
-                    </span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        {isMarathi ? 'भरलेली रक्कम (₹) *' : 'Amount Paid (₹) *'}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1"
+                        max={Number(selectedInvoice?.balanceDue ?? upiIntent.amount)}
+                        required
+                        value={amountPaid}
+                        onChange={(e) => setAmountPaid(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#205D48] font-mono text-xs min-h-[44px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        {isMarathi ? 'पेमेंट तारीख *' : 'Payment Date *'}
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={paymentDate}
+                        max={getTodayISTInputValue()}
+                        onChange={(e) => setPaymentDate(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#205D48] text-xs min-h-[44px]"
+                      />
+                    </div>
                   </div>
 
                   <div>
