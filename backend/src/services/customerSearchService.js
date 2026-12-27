@@ -1,6 +1,17 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/db.js';
 import { countActiveCustomers } from './activeCustomerService.js';
+import { getTodayIST } from '../utils/timezone.js';
+
+const getCurrentMonthBoundsStringsIST = (now = new Date()) => {
+  const todayStr = getTodayIST(now);
+  const [y, m] = todayStr.split('-');
+  const lastDay = new Date(Number(y), Number(m), 0).getDate();
+  return {
+    startOfMonthStr: `${y}-${m}-01`,
+    endOfMonthStr: `${y}-${m}-${String(lastDay).padStart(2, '0')}`,
+  };
+};
 
 export const DEFAULT_PAGE = 1;
 export const DEFAULT_LIMIT = 20;
@@ -529,14 +540,61 @@ export const queryAdminCustomers = async (query = {}, prismaClient = prisma, now
     }),
   ]);
 
+  const pageIdsList = rawCustomers.map((c) => c.id);
+  const { startOfMonthStr, endOfMonthStr } = getCurrentMonthBoundsStringsIST(now);
+
+  const [monthlyAttendanceGroups, paymentStatusGroups] = pageIdsList.length
+    ? await Promise.all([
+        prismaClient.attendance.groupBy({
+          by: ['customerId'],
+          where: {
+            customerId: { in: pageIdsList },
+            date: { gte: startOfMonthStr, lte: endOfMonthStr },
+          },
+          _count: { id: true },
+        }),
+        prismaClient.payment.groupBy({
+          by: ['customerId', 'status'],
+          where: {
+            customerId: { in: pageIdsList },
+            status: { in: ['VERIFIED', 'PENDING'] },
+          },
+          _sum: { amount: true },
+        }),
+      ])
+    : [[], []];
+
+  const tiffinsByCustomer = new Map(
+    monthlyAttendanceGroups.map((g) => [g.customerId, Number(g._count?.id || 0)])
+  );
+  const verifiedPaidByCustomer = new Map();
+  const pendingVerifyByCustomer = new Map();
+  for (const g of paymentStatusGroups) {
+    const amt = Number(g._sum?.amount || 0);
+    if (g.status === 'VERIFIED') verifiedPaidByCustomer.set(g.customerId, amt);
+    if (g.status === 'PENDING') pendingVerifyByCustomer.set(g.customerId, amt);
+  }
+
   const customers = rawCustomers.map((c) => {
     const pendingBalance = (c.invoices || []).reduce(
       (sum, inv) => sum + Number(inv.balanceDue || 0),
       0
     );
+    const hasOverdue = (c.invoices || []).some(
+      (inv) =>
+        Number(inv.balanceDue || 0) > 0 &&
+        (inv.status === 'OVERDUE' || (inv.dueDate && new Date(inv.dueDate) < now))
+    );
+    const paymentStatus =
+      pendingBalance <= 0 ? 'PAID' : hasOverdue ? 'OVERDUE' : 'PENDING';
+
     return {
       ...c,
       pendingBalance,
+      monthlyTiffinsUsed: tiffinsByCustomer.get(c.id) || 0,
+      verifiedPaidAmount: verifiedPaidByCustomer.get(c.id) || 0,
+      pendingVerificationAmount: pendingVerifyByCustomer.get(c.id) || 0,
+      paymentStatus,
     };
   });
 

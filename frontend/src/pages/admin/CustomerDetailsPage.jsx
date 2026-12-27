@@ -368,6 +368,81 @@ export const CustomerDetailsPage = () => {
             </div>
           </div>
 
+          {/* Monthly Tiffin Summary & Payment Summary */}
+          {(() => {
+            const tiffinSummary = customer.monthlyTiffinSummary || {};
+            const paySummary = customer.paymentSummary || {};
+            const hasAllowance = tiffinSummary.monthlyAllowance !== null && tiffinSummary.monthlyAllowance !== undefined;
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Monthly Tiffin Summary */}
+                <div className="p-4 rounded-2xl bg-[#F0F6F2]/70 border border-[#CCE6D8] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-extrabold text-[#123F30] flex items-center gap-1.5">
+                      <Utensils className="w-3.5 h-3.5 text-[#205D48]" />
+                      <span>{isMarathi ? 'मासिक डबा / जेवण सारांश' : 'Monthly Tiffin Summary'}</span>
+                    </h3>
+                    {tiffinSummary.attendancePercentage !== null && tiffinSummary.attendancePercentage !== undefined && (
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#CCE6D8] text-[10px] font-extrabold text-[#205D48]">
+                        {tiffinSummary.attendancePercentage}% {isMarathi ? 'हजेरी' : 'Used'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-white rounded-xl p-2 border border-[#CCE6D8]/70">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'वापरलेले डबे' : 'Consumed This Month'}</span>
+                      <span className="font-black text-sm text-[#123F30] font-mono">{Number(tiffinSummary.consumedThisMonth || 0)}</span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#CCE6D8]/70">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'मासिक मर्यादा / शिल्लक' : 'Allowance / Remaining'}</span>
+                      <span className="font-black text-sm text-[#205D48] font-mono">
+                        {hasAllowance
+                          ? `${tiffinSummary.monthlyAllowance} / ${tiffinSummary.remainingTiffins}`
+                          : isMarathi ? 'अमर्यादित' : 'No limit'}
+                      </span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#CCE6D8]/70">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'दुपारचे जेवण' : 'Lunch Count'}</span>
+                      <span className="font-bold text-[#123F30] font-mono">{Number(tiffinSummary.lunchCount || 0)}</span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#CCE6D8]/70">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'रात्रीचे जेवण' : 'Dinner Count'}</span>
+                      <span className="font-bold text-[#123F30] font-mono">{Number(tiffinSummary.dinnerCount || 0)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Summary */}
+                <div className="p-4 rounded-2xl bg-[#FAF6ED]/80 border border-[#EAE3D2] space-y-2.5">
+                  <h3 className="text-xs font-extrabold text-[#123F30] flex items-center gap-1.5">
+                    <IndianRupee className="w-3.5 h-3.5 text-[#205D48]" />
+                    <span>{isMarathi ? 'पेमेंट सारांश' : 'Payment Summary'}</span>
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-white rounded-xl p-2 border border-[#EAE3D2]">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'एकूण सबस्क्रिप्शन' : 'Total Subscription'}</span>
+                      <span className="font-black text-sm text-[#123F30] font-mono">{formatCurrencyIN(paySummary.totalSubscriptionAmount || 0)}</span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#EAE3D2]">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'प्रमाणित जमा' : 'Verified Paid'}</span>
+                      <span className="font-black text-sm text-[#205D48] font-mono">{formatCurrencyIN(paySummary.totalVerifiedPayments || 0)}</span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#EAE3D2]">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'शिल्लक देय' : 'Remaining Due'}</span>
+                      <span className={`font-black text-sm font-mono ${Number(paySummary.remainingAmountDue ?? totalPendingBalance) > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
+                        {formatCurrencyIN(paySummary.remainingAmountDue ?? totalPendingBalance)}
+                      </span>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-[#EAE3D2]">
+                      <span className="text-[10px] text-stone-500 block">{isMarathi ? 'पडताळणी प्रलंबित' : 'Pending Verification'}</span>
+                      <span className="font-bold text-amber-800 font-mono">{formatCurrencyIN(paySummary.pendingVerificationAmount || 0)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Personal Info Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="flex items-center gap-2.5 p-3 bg-[#FAF6ED]/70 rounded-xl border border-[#EAE3D2]">

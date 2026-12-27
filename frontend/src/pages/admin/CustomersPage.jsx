@@ -528,7 +528,7 @@ export const CustomersPage = () => {
 
                     <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white border border-[#EAE3D2] text-xs">
                       <div>
-                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Plan'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'मासिक प्लॅन' : 'Monthly Plan'}</div>
                         <div className="font-extrabold text-[#123F30] truncate">{sub?.plan?.name ? getLocalizedPlanName(sub.plan.name, isMarathi) : (isMarathi ? 'प्लॅन नाही' : 'No plan')}</div>
                         {sub?.endDate && (
                           <div className="text-[10px] text-stone-500">
@@ -537,9 +537,21 @@ export const CustomersPage = () => {
                         )}
                       </div>
                       <div className="text-right">
-                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'बाकी रक्कम' : 'Balance Due'}</div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'शिल्लक बाकी' : 'Remaining Balance'}</div>
                         <div className={`font-black font-mono text-sm ${due > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
                           {formatCurrencyIN(due)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'वापरलेले डबे (महिना)' : 'Tiffins Used'}</div>
+                        <div className="font-extrabold text-[#123F30] font-mono">
+                          {Number(c.monthlyTiffinsUsed || 0)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] text-stone-600 font-bold">{isMarathi ? 'जमा रक्कम' : 'Amount Paid'}</div>
+                        <div className="font-extrabold text-[#205D48] font-mono">
+                          {formatCurrencyIN(c.verifiedPaidAmount || 0)}
                         </div>
                       </div>
                     </div>
@@ -643,21 +655,34 @@ export const CustomersPage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#FAF6ED] text-stone-600 font-extrabold border-b border-[#EAE3D2]">
                   <tr>
-                    <th className="py-3 px-4">{isMarathi ? 'ग्राहक प्रोफाइल' : 'Customer Profile'}</th>
-                    <th className="py-3 px-4">{isMarathi ? 'ग्राहक ID' : 'Customer ID'}</th>
-                    <th className="py-3 px-4">{isMarathi ? 'मोबाईल नंबर' : 'Mobile'}</th>
-                    <th className="py-3 px-4">{isMarathi ? 'सबस्क्रिप्शन प्लॅन' : 'Subscription Plan'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'ग्राहक' : 'Customer'}</th>
+                    <th className="py-3 px-4">{isMarathi ? 'मासिक प्लॅन' : 'Monthly Plan'}</th>
+                    <th className="py-3 px-4 text-right">{isMarathi ? 'वापरलेले डबे' : 'Tiffins Used'}</th>
+                    <th className="py-3 px-4 text-right">{isMarathi ? 'जमा रक्कम' : 'Amount Paid'}</th>
+                    <th className="py-3 px-4 text-right">{isMarathi ? 'शिल्लक बाकी' : 'Remaining Balance'}</th>
                     <th className="py-3 px-4">{isMarathi ? 'स्थिती' : 'Status'}</th>
-                    <th className="py-3 px-4">{isMarathi ? 'सामील तारीख' : 'Joining Date'}</th>
-                    <th className="py-3 px-4">{isMarathi ? 'बाकी रक्कम' : 'Pending Balance'}</th>
                     <th className="py-3 px-4 text-right">{isMarathi ? 'कृती' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F5EFE6] text-[#123F30]">
                   {customers.map((c) => {
                     const sub = c.subscriptions?.[0];
-                    const subStatus = sub?.status || c.status;
                     const due = Number(c.pendingBalance || 0);
+                    const paid = Number(c.verifiedPaidAmount || 0);
+                    const tiffinsUsed = Number(c.monthlyTiffinsUsed || 0);
+                    const payStatus = c.paymentStatus || (due > 0 ? 'PENDING' : 'PAID');
+                    const payBadgeClass =
+                      payStatus === 'PAID'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : payStatus === 'OVERDUE'
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200';
+                    const payBadgeLabel =
+                      payStatus === 'PAID'
+                        ? (isMarathi ? 'पूर्ण (Paid)' : 'Paid')
+                        : payStatus === 'OVERDUE'
+                        ? (isMarathi ? 'मुदतबाह्य (Overdue)' : 'Overdue')
+                        : (isMarathi ? 'प्रलंबित (Pending)' : 'Pending');
                     return (
                       <tr key={c.id} className="hover:bg-[#FAF6ED]/50 transition-colors">
                         <td className="py-3.5 px-4">
@@ -675,14 +700,12 @@ export const CustomersPage = () => {
                             )}
                             <div>
                               <div className="font-extrabold group-hover:text-[#205D48]">{c.name}</div>
-                              {c.deliveryRoute && (
-                                <div className="text-[10px] text-stone-600 font-medium">{c.deliveryRoute}</div>
-                              )}
+                              <div className="text-[10px] font-mono text-stone-600">
+                                {c.customerCode} • {c.phone}
+                              </div>
                             </div>
                           </Link>
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-[#205D48]">{c.customerCode}</td>
-                        <td className="py-3.5 px-4 font-mono text-stone-700">{c.phone}</td>
                         <td className="py-3.5 px-4">
                           {sub ? (
                             <div>
@@ -695,25 +718,26 @@ export const CustomersPage = () => {
                             <span className="text-stone-600 italic">{isMarathi ? 'प्लॅन नाही' : 'No plan'}</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4">
-                          <div className="flex flex-col gap-1 items-start">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getStatusBadgeStyle(c.status)}`}>
-                              {getStatusLabel(c.status, isMarathi)}
-                            </span>
-                            {sub && sub.status !== c.status && (
-                              <span className="text-[10px] font-semibold text-stone-500">
-                                {isMarathi ? 'प्लॅन:' : 'Sub:'} {getStatusLabel(subStatus, isMarathi)}
-                              </span>
-                            )}
-                          </div>
+                        <td className="py-3.5 px-4 text-right font-mono font-extrabold text-[#123F30]">
+                          {tiffinsUsed}
                         </td>
-                        <td className="py-3.5 px-4 text-stone-500 font-medium">
-                          {formatDateIST(c.joiningDate || c.createdAt, isMarathi)}
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-[#205D48]">
+                          {formatCurrencyIN(paid)}
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 text-right">
                           <span className={`font-black font-mono ${due > 0 ? 'text-[#9A3412]' : 'text-[#205D48]'}`}>
                             {formatCurrencyIN(due)}
                           </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-col gap-1 items-start">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${payBadgeClass}`}>
+                              {payBadgeLabel}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeStyle(c.status)}`}>
+                              {getStatusLabel(c.status, isMarathi)}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center justify-end gap-1 relative">

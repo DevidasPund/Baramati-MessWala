@@ -46,52 +46,144 @@ export const getCustomers = async (req, res, next) => {
 export const getCustomerById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const todayStr = getTodayIST();
+    const [curY, curM] = todayStr.split('-');
+    const lastDay = new Date(Number(curY), Number(curM), 0).getDate();
+    const startOfMonthStr = `${curY}-${curM}-01`;
+    const endOfMonthStr = `${curY}-${curM}-${String(lastDay).padStart(2, '0')}`;
 
-    const customer = await prisma.customer.findUnique({
-      where: { id },
-      include: {
-        user: { select: { id: true, email: true, role: true, isActive: true, lastLogin: true } },
-        subscriptions: {
-          include: { plan: true },
-          orderBy: { createdAt: 'desc' },
+    const [customer, monthMealGroups, paymentStatusGroups] = await Promise.all([
+      prisma.customer.findUnique({
+        where: { id },
+        include: {
+          user: { select: { id: true, email: true, role: true, isActive: true, lastLogin: true } },
+          subscriptions: {
+            include: { plan: true },
+            orderBy: { createdAt: 'desc' },
+          },
+          attendance: {
+            take: 50,
+            orderBy: { scanTime: 'desc' },
+          },
+          invoices: {
+            orderBy: { createdAt: 'desc' },
+            include: { items: true, payments: true },
+          },
+          payments: {
+            orderBy: { createdAt: 'desc' },
+            include: { invoice: { select: { invoiceNumber: true, totalAmount: true, balanceDue: true } } },
+          },
+          extraMeals: {
+            orderBy: { createdAt: 'desc' },
+          },
+          mealRequests: {
+            take: 30,
+            orderBy: { createdAt: 'desc' },
+          },
+          notifications: {
+            take: 25,
+            orderBy: { createdAt: 'desc' },
+          },
+          complaints: {
+            orderBy: { createdAt: 'desc' },
+          },
+          feedback: {
+            orderBy: { createdAt: 'desc' },
+          },
         },
-        attendance: {
-          take: 50,
-          orderBy: { scanTime: 'desc' },
+      }),
+      prisma.attendance.groupBy({
+        by: ['mealType'],
+        where: {
+          customerId: id,
+          date: { gte: startOfMonthStr, lte: endOfMonthStr },
         },
-        invoices: {
-          orderBy: { createdAt: 'desc' },
-          include: { items: true, payments: true },
+        _count: { id: true },
+      }),
+      prisma.payment.groupBy({
+        by: ['status'],
+        where: {
+          customerId: id,
+          status: { in: ['VERIFIED', 'PENDING'] },
         },
-        payments: {
-          orderBy: { createdAt: 'desc' },
-          include: { invoice: { select: { invoiceNumber: true, totalAmount: true, balanceDue: true } } },
-        },
-        extraMeals: {
-          orderBy: { createdAt: 'desc' },
-        },
-        mealRequests: {
-          take: 30,
-          orderBy: { createdAt: 'desc' },
-        },
-        notifications: {
-          take: 25,
-          orderBy: { createdAt: 'desc' },
-        },
-        complaints: {
-          orderBy: { createdAt: 'desc' },
-        },
-        feedback: {
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
+        _sum: { amount: true },
+      }),
+    ]);
 
     if (!customer) {
       return errorResponse(res, 'Customer not found.', 404);
     }
 
-    return successResponse(res, 'Customer details fetched', { customer });
+    let lunchCount = 0;
+    let dinnerCount = 0;
+    let breakfastCount = 0;
+    for (const g of monthMealGroups) {
+      const cnt = Number(g._count?.id || 0);
+      if (g.mealType === 'LUNCH') lunchCount = cnt;
+      if (g.mealType === 'DINNER') dinnerCount = cnt;
+      if (g.mealType === 'BREAKFAST') breakfastCount = cnt;
+    }
+    const consumedThisMonth = lunchCount + dinnerCount + breakfastCount;
+
+    const activeSub =
+      customer.subscriptions?.find((s) => s.status === 'ACTIVE') ||
+      customer.subscriptions?.[0] ||
+      null;
+    const plan = activeSub?.plan || null;
+    const hasDefinedLimit = Boolean(
+      plan &&
+        plan.planType !== 'UNLIMITED' &&
+        Number(plan.durationDays || 0) > 0 &&
+        Array.isArray(plan.includedMeals) &&
+        plan.includedMeals.length > 0
+    );
+    const monthlyAllowance = hasDefinedLimit
+      ? Number(plan.durationDays) * plan.includedMeals.length
+      : null;
+    const remainingTiffins =
+      monthlyAllowance !== null ? Math.max(0, monthlyAllowance - consumedThisMonth) : null;
+    const attendancePercentage =
+      monthlyAllowance !== null && monthlyAllowance > 0
+        ? Math.min(100, Math.round((consumedThisMonth / monthlyAllowance) * 100))
+        : null;
+
+    let totalVerifiedPayments = 0;
+    let pendingVerificationAmount = 0;
+    for (const p of paymentStatusGroups) {
+      if (p.status === 'VERIFIED') totalVerifiedPayments = Number(p._sum?.amount || 0);
+      if (p.status === 'PENDING') pendingVerificationAmount = Number(p._sum?.amount || 0);
+    }
+    const remainingAmountDue = (customer.invoices || []).reduce(
+      (sum, inv) => sum + (inv.status !== 'PAID' ? Number(inv.balanceDue || 0) : 0),
+      0
+    );
+    const totalSubscriptionAmount = (customer.subscriptions || []).reduce(
+      (sum, s) => sum + Number(s.amount || 0),
+      0
+    );
+
+    return successResponse(res, 'Customer details fetched', {
+      customer: {
+        ...customer,
+        monthlyTiffinSummary: {
+          monthStart: startOfMonthStr,
+          monthEnd: endOfMonthStr,
+          monthlyAllowance,
+          consumedThisMonth,
+          remainingTiffins,
+          lunchCount,
+          dinnerCount,
+          breakfastCount,
+          attendancePercentage,
+        },
+        paymentSummary: {
+          totalSubscriptionAmount,
+          totalVerifiedPayments,
+          remainingAmountDue,
+          pendingVerificationAmount,
+        },
+      },
+    });
   } catch (error) {
     next(error);
   }

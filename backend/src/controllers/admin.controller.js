@@ -70,6 +70,7 @@ export const getDashboardStats = async (req, res, next) => {
       pendingSkipRequestsCount,
       openComplaintsCount,
       last6MonthsCustomers,
+      customersWithDuesGroups,
     ] = await Promise.all([
       // 1. Customer Counts grouped by status
       prisma.customer.groupBy({
@@ -239,6 +240,14 @@ export const getDashboardStats = async (req, res, next) => {
       prisma.customer.findMany({
         where: { createdAt: { gte: sixMonthsAgo } },
         select: { createdAt: true },
+      }),
+      // 19. Exact count of distinct customers with outstanding dues
+      prisma.invoice.groupBy({
+        by: ['customerId'],
+        where: {
+          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceDue: { gt: 0 },
+        },
       }),
     ]);
 
@@ -455,7 +464,7 @@ export const getDashboardStats = async (req, res, next) => {
         todayDinner,
         monthlyRevenue,
         todayRevenue,
-        pendingCustomersCount: outstandingInvoicesList?.length || 0,
+        pendingCustomersCount: customersWithDuesGroups?.length || 0,
         newCustomersThisMonth: newCustomersThisMonthCount || 0,
         activeSubscriptions,
         expiringSubscriptions,

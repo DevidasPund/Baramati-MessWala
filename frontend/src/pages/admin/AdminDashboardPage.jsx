@@ -663,6 +663,48 @@ export const AdminDashboardPage = () => {
           </div>
         </section>
 
+        {/* 3b. Compact Monthly Tiffins & Dues Summary */}
+        <section
+          aria-label="Monthly tiffins and outstanding dues"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+        >
+          <Link
+            to="/admin/attendance"
+            className="rounded-2xl bg-white border border-stone-200/80 px-4 py-3 shadow-xs flex items-center justify-between gap-2 hover:border-[#1F5C3D]/50 transition-colors"
+          >
+            <span className="text-xs font-semibold text-stone-600">
+              {isMarathi ? 'या महिन्यातील एकूण डबे' : 'Tiffins Consumed (This Month)'}
+            </span>
+            <span className="text-lg font-extrabold text-[#1F5C3D] font-mono">
+              {Number(kpis.currentMonthAttendance || 0)}
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/customers?paymentStatus=UNPAID"
+            className="rounded-2xl bg-white border border-stone-200/80 px-4 py-3 shadow-xs flex items-center justify-between gap-2 hover:border-[#1F5C3D]/50 transition-colors"
+          >
+            <span className="text-xs font-semibold text-stone-600">
+              {isMarathi ? 'एकूण ग्राहक थकबाकी' : 'Total Outstanding Balance'}
+            </span>
+            <span className="text-lg font-extrabold text-stone-900 font-mono">
+              {formatCurrencyIN(totalPendingAmount)}
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/customers?paymentStatus=UNPAID"
+            className="rounded-2xl bg-white border border-stone-200/80 px-4 py-3 shadow-xs flex items-center justify-between gap-2 hover:border-[#1F5C3D]/50 transition-colors"
+          >
+            <span className="text-xs font-semibold text-stone-600">
+              {isMarathi ? 'थकबाकी असलेले ग्राहक' : 'Customers with Pending Dues'}
+            </span>
+            <span className="text-lg font-extrabold text-stone-900 font-mono">
+              {Number(kpis.pendingCustomersCount || 0)}
+            </span>
+          </Link>
+        </section>
+
         {/* 4. Main Overview: 7-Day Meals Chart + Monthly Collection Summary */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <section className="lg:col-span-2 rounded-2xl bg-white border border-stone-200/80 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
