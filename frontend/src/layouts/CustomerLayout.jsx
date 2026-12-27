@@ -71,12 +71,14 @@ export const CustomerLayout = () => {
     { label: t('customer.nav.profile'), path: '/customer/profile', icon: User },
   ];
 
+  const isDashboardPage = location.pathname === '/customer/dashboard';
   const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
   return (
-    <div className="min-h-screen bg-[#F6F4EE] text-[#25352D] flex flex-col pb-24 md:pb-8 overflow-x-hidden">
-      {/* Compact Branded Header */}
-      <header className="bg-[#1F5C3D] text-white sticky top-0 z-40 shadow-sm border-b border-[#17482f]">
+    <div className={`min-h-screen ${isDashboardPage ? 'bg-[#F3F4F6]' : 'bg-[#F6F4EE]'} text-[#25352D] flex flex-col pb-24 md:pb-8 overflow-x-hidden`}>
+      {/* Compact Branded Header (omitted on /customer/dashboard which renders its own blue account header) */}
+      {!isDashboardPage && (
+        <header className="bg-[#1F5C3D] text-white sticky top-0 z-40 shadow-sm border-b border-[#17482f]">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link to="/customer/dashboard" className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center shadow-xs shrink-0">
@@ -161,10 +163,11 @@ export const CustomerLayout = () => {
             })}
           </nav>
         </div>
-      </header>
+        </header>
+      )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 px-3 py-4 sm:px-6 sm:py-6">
+      <main className={isDashboardPage ? 'flex-1 w-full min-w-0' : 'flex-1 max-w-5xl mx-auto w-full min-w-0 px-3 py-4 sm:px-6 sm:py-6'}>
         <Outlet />
       </main>
 

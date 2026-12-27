@@ -958,7 +958,7 @@ export const getCustomerDashboard = async (req, res, next) => {
     const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getUTCDate()).padStart(2, '0')}`;
 
     // Parallel fetch
-    const [customer, activeSubsList, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData, allCustomerPayments] = await Promise.all([
+    const [customer, allTimeMealsCount, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData, allCustomerPayments] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         include: {
@@ -969,10 +969,8 @@ export const getCustomerDashboard = async (req, res, next) => {
           },
         },
       }),
-      prisma.subscription.findMany({
-        where: { customerId, status: 'ACTIVE' },
-        include: { plan: true },
-        orderBy: { createdAt: 'desc' },
+      prisma.attendance.count({
+        where: { customerId },
       }),
       prisma.attendance.findMany({
         where: {
@@ -999,6 +997,7 @@ export const getCustomerDashboard = async (req, res, next) => {
       }),
     ]);
 
+    const activeSubsList = customer?.subscriptions || [];
     const activeSub = selectCurrentValidSubscription(activeSubsList, todayStr);
     const upcomingSub = selectUpcomingSubscription(activeSubsList, todayStr);
 
@@ -1196,6 +1195,8 @@ export const getCustomerDashboard = async (req, res, next) => {
         year: targetYear,
         eatenCount,
         totalMeals: totalMonthMeals,
+        allTimeMealsCount,
+        perMealRate: Number(config.defaultPerMealRate || 0),
         todayDayNumber,
         days: calendarDays,
       },
