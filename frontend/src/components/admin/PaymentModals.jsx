@@ -37,6 +37,7 @@ export const RecordPaymentModal = ({
   onClose,
   customers,
   invoices,
+  payments = [],
   prefill,
   onSaved,
   isMarathi,
@@ -50,6 +51,7 @@ export const RecordPaymentModal = ({
     new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   );
   const [remarks, setRemarks] = useState('');
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const idempotencyRef = useRef('');
 
@@ -62,6 +64,7 @@ export const RecordPaymentModal = ({
       setPaymentMethod(prefill?.paymentMethod || 'CASH');
       setTransactionRef('');
       setRemarks(prefill?.remarks || '');
+      setFormError('');
     }
   }, [open, prefill]);
 
@@ -83,6 +86,20 @@ export const RecordPaymentModal = ({
     [unpaidCustomerInvoices]
   );
 
+  const customerFinancials = useMemo(() => {
+    if (!customerId) return null;
+    const custInvoices = invoices.filter((inv) => inv.customerId === customerId);
+    const totalInvoiced = custInvoices.reduce((s, inv) => s + Number(inv.totalAmount || 0), 0);
+    const custPayments = payments.filter((p) => p.customerId === customerId);
+    const verifiedPaid = custPayments
+      .filter((p) => p.status === 'VERIFIED')
+      .reduce((s, p) => s + Number(p.amount || 0), 0);
+    const pendingVerification = custPayments
+      .filter((p) => p.status === 'PENDING')
+      .reduce((s, p) => s + Number(p.amount || 0), 0);
+    return { totalInvoiced, verifiedPaid, remainingBalance: customerOutstanding, pendingVerification };
+  }, [customerId, invoices, payments, customerOutstanding]);
+
   if (!open) return null;
 
   const handleCustomerChange = (newCid) => {
@@ -102,10 +119,31 @@ export const RecordPaymentModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
+    setFormError('');
     const numericAmt = Number(amount);
     if (!customerId || !Number.isFinite(numericAmt) || numericAmt <= 0) {
-      toast.error(isMarathi ? 'कृपया ग्राहक आणि वैध रक्कम भरा.' : 'Select customer and valid amount.');
+      const msg = isMarathi ? 'कृपया ग्राहक आणि वैध रक्कम भरा.' : 'Select customer and valid amount.';
+      setFormError(msg);
+      toast.error(msg);
       return;
+    }
+
+    const cleanRef = transactionRef.trim();
+    if (cleanRef) {
+      const duplicate = payments.some(
+        (p) =>
+          p.status !== 'REJECTED' &&
+          p.transactionRef &&
+          p.transactionRef.trim().toLowerCase() === cleanRef.toLowerCase()
+      );
+      if (duplicate) {
+        const msg = isMarathi
+          ? 'हा UTR / संदर्भ क्रमांक आधीच नोंदवला आहे.'
+          : 'This UTR / reference number has already been recorded.';
+        setFormError(msg);
+        toast.error(msg);
+        return;
+      }
     }
 
     setSaving(true);
@@ -174,16 +212,29 @@ export const RecordPaymentModal = ({
             </select>
           </div>
 
-          {selectedCustomer && (
-            <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-[#F0F6F2] border border-[#CCE6D8]">
+          {selectedCustomer && customerFinancials && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-[#F0F6F2] border border-[#CCE6D8]">
               <div>
-                <div className="text-[10px] font-bold text-[#205D48]">{isMarathi ? 'ग्राहक ID' : 'Customer ID'}</div>
-                <div className="font-mono font-black text-[#123F30]">{selectedCustomer.customerCode}</div>
+                <div className="text-[10px] font-bold text-stone-600">{isMarathi ? 'एकूण बिल' : 'Total Invoiced'}</div>
+                <div className="font-mono font-extrabold text-[#123F30]">{formatCurrencyIN(customerFinancials.totalInvoiced)}</div>
               </div>
-              <div className="text-right">
-                <div className="text-[10px] font-bold text-[#9A3412]">{isMarathi ? 'बाकी रक्कम' : 'Outstanding'}</div>
-                <div className="font-black text-[#9A3412] text-sm">{formatCurrencyIN(customerOutstanding)}</div>
+              <div>
+                <div className="text-[10px] font-bold text-[#1F5C3D]">{isMarathi ? 'प्रमाणित जमा' : 'Verified Paid'}</div>
+                <div className="font-mono font-extrabold text-[#1F5C3D]">{formatCurrencyIN(customerFinancials.verifiedPaid)}</div>
               </div>
+              <div>
+                <div className="text-[10px] font-bold text-[#9A3412]">{isMarathi ? 'शिल्लक बाकी' : 'Remaining'}</div>
+                <div className="font-mono font-black text-[#9A3412]">{formatCurrencyIN(customerFinancials.remainingBalance)}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold text-amber-800">{isMarathi ? 'प्रलंबित UPI' : 'Pending Verify'}</div>
+                <div className="font-mono font-bold text-amber-800">{formatCurrencyIN(customerFinancials.pendingVerification)}</div>
+              </div>
+            </div>
+          )}
+          {formError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+              {formError}
             </div>
           )}
 
