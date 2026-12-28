@@ -16,6 +16,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
 import {
   DashboardSkeleton,
@@ -74,6 +75,7 @@ const getPaymentStatusBadge = (status) => {
 export const CustomerDashboardPage = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { isMarathi } = useLanguage();
   const istNow = useMemo(() => getISTNowInfo(), []);
   const todayStr = useMemo(() => getTodayISTInputValue(), []);
 

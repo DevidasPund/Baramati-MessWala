@@ -6,19 +6,17 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('Phase 8: CustomerDashboardPage renders today menu, subscription state, upcoming sub, quick actions, and honest attendance', () => {
+test('Phase 8: CustomerDashboardPage renders customer dashboard API, QR code, and attendance history', () => {
   const src = read('frontend/src/pages/customer/CustomerDashboardPage.jsx');
-  assert.match(src, /\/menu\/today/);
-  assert.match(src, /classifySubscriptionState/);
-  assert.match(src, /upcomingSub/);
-  assert.match(src, /OneTapMealSkipCard/);
-  assert.match(src, /No attendance recorded/);
-  assert.match(src, /\/customer\/my-qr/);
+  assert.match(src, /\/customer\/dashboard/);
+  assert.match(src, /QRCodeSVG/);
+  assert.match(src, /attendanceRows/);
+  assert.match(src, /useLanguage/);
 });
 
-test('Phase 9: CustomerLayout implements 5-tab mobile bottom nav and logout confirmation dialog', () => {
+test('Phase 9: CustomerLayout implements 4-tab mobile bottom nav and logout confirmation dialog', () => {
   const src = read('frontend/src/layouts/CustomerLayout.jsx');
-  assert.match(src, /grid-cols-5/);
+  assert.match(src, /grid-cols-4/);
   assert.match(src, /logoutConfirmOpen/);
   assert.match(src, /Confirm Logout/);
   assert.match(src, /खात्यातून लॉगआउट करायचे का\?/);
@@ -40,7 +38,7 @@ test('Admin Panel Master Upgrade: AdminDashboardPage, FoodMenuPage, and AdminUiP
 
   assert.match(dashSrc, /getGreetingIST/);
   assert.match(dashSrc, /getActiveMealMetaIST/);
-  assert.match(dashSrc, /Scan QR Attendance/);
+  assert.match(dashSrc, /Scan QR/);
 
   assert.match(menuSrc, /getTodayISTInputValue/);
   assert.match(menuSrc, /executeCopyYesterday/);

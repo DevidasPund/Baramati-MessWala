@@ -71,7 +71,7 @@ export const StaffAttendancePage = () => {
           </h2>
           <p className="text-xs text-slate-500">
             {isMarathi
-              ? `${new Date().toLocaleDateString('mr-IN')} साठी रिअल-टाइम स्कॅन नोंदी`
+              ? `${new Date().toLocaleDateString(isMarathi ? 'mr-IN' : 'en-IN')} साठी रिअल-टाइम स्कॅन नोंदी`
               : `Real-time scan logs for ${new Date().toLocaleDateString('en-IN')}`}
           </p>
         </div>

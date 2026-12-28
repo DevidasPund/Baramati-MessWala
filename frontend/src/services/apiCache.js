@@ -15,7 +15,7 @@ const STATIC_TTL_RULES = [
   { prefix: '/customer/dashboard', ttlMs: 15_000 },
   { prefix: '/reports', ttlMs: 20_000 },
   { prefix: '/invoices', ttlMs: 15_000 },
-  { prefix: '/payments', ttlMs: 10_000 },
+  { prefix: '/payments', ttlMs: 10_000, exact: true },
   { prefix: '/customers', ttlMs: 15_000 },
 ];
 
@@ -60,6 +60,12 @@ export function resolveStaticCacheTtl(url, config = {}) {
   }
   const normalized = normalizeCacheUrl(url);
   for (const rule of STATIC_TTL_RULES) {
+    if (rule.exact) {
+      if (normalized === rule.prefix || normalized.startsWith(`${rule.prefix}?`)) {
+        return rule.ttlMs;
+      }
+      continue;
+    }
     if (normalized === rule.prefix || normalized.startsWith(`${rule.prefix}/`) || normalized.startsWith(`${rule.prefix}?`)) {
       return rule.ttlMs;
     }

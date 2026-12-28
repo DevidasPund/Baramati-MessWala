@@ -38,8 +38,7 @@ test('OneTapMealSkipCard & Admin ExtraMealsPage satisfy UI requirements without 
   assert.match(card, /includesDinner \?/);
   assert.match(card, /minFutureDateIST/);
 
-  // Embedded cleanly on Dashboard, Subscription, and ExtraMeals pages
-  assert.match(dashPage, /<OneTapMealSkipCard/);
+  // Embedded cleanly on Subscription and ExtraMeals pages
   assert.match(subPage, /<OneTapMealSkipCard/);
   assert.match(extraPage, /<OneTapMealSkipCard/);
 

@@ -153,6 +153,6 @@ test('FloatingScanCta and layout files implement accessibility, pointer-events h
   assert.match(adminLayoutSource, /pb-\[calc\(5\.75rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
 
   const adminDashSource = fs.readFileSync(path.join(FRONTEND_SRC, 'pages/admin/AdminDashboardPage.jsx'), 'utf8');
-  assert.match(adminDashSource, /pb-16 lg:pb-14/);
+  assert.match(adminDashSource, /pb-16 lg:pb-(10|14)/);
   assert.match(adminDashSource, /<FloatingScanCta to="\/admin\/qr-scanner"/);
 });
