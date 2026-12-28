@@ -11,6 +11,12 @@ const STATIC_TTL_RULES = [
   { prefix: '/settings/public', ttlMs: 60_000 },
   { prefix: '/customers/qr-pass', ttlMs: 25_000 },
   { prefix: '/admin/ration-planner', ttlMs: 20_000 },
+  { prefix: '/admin/dashboard-stats', ttlMs: 15_000 },
+  { prefix: '/customer/dashboard', ttlMs: 15_000 },
+  { prefix: '/reports', ttlMs: 20_000 },
+  { prefix: '/invoices', ttlMs: 15_000 },
+  { prefix: '/payments', ttlMs: 10_000 },
+  { prefix: '/customers', ttlMs: 15_000 },
 ];
 
 const MUTATION_INVALIDATION_RULES = [

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
+import zlib from 'zlib';
 import rateLimit from 'express-rate-limit';
 import prisma from './config/db.js';
 import { firestoreDb, isFirebaseInitialized } from './config/firebase.js';
@@ -104,6 +105,32 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+// Lightweight gzip compression for JSON/text responses >= 1 KB (skips SSE & binary)
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers['accept-encoding'] || '';
+  if (!acceptEncoding.includes('gzip') || req.path.includes('/events')) {
+    return next();
+  }
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const contentType = res.getHeader('Content-Type') || '';
+    if (String(contentType).includes('text/event-stream')) {
+      return origJson(body);
+    }
+    const raw = JSON.stringify(body);
+    if (!raw || raw.length < 1024) {
+      return origJson(body);
+    }
+    const gz = zlib.gzipSync(Buffer.from(raw, 'utf8'));
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.removeHeader('Content-Length');
+    return res.send(gz);
+  };
+  return next();
+});
+
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
@@ -186,7 +213,7 @@ app.use('/uploads', (req, res, next) => {
   return next();
 });
 const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'deny' }));
+app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'deny', maxAge: '1d' }));
 
 // Production Health Check with Live Database Connectivity Test
 app.get('/api/health', async (req, res) => {

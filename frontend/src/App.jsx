@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import toast, { Toaster, useToasterStore } from 'react-hot-toast';
 import { initNativeMobileBridge } from './utils/nativeApp';
+import { checkServerHealth } from './services/api';
 
 // Layouts & Guards (Eager for instant shell paint)
 import { Navbar } from './components/public/Navbar';
@@ -128,7 +129,17 @@ function App() {
     };
 
     window.addEventListener('messmate:access-denied', handleAccessDenied);
-    return () => window.removeEventListener('messmate:access-denied', handleAccessDenied);
+
+    // Non-blocking backend warmup + idle LoginPage prefetch for instant response
+    checkServerHealth({ timeoutMs: 12000 }).catch(() => {});
+    const prefetchTimer = window.setTimeout(() => {
+      import('./pages/public/LoginPage').catch(() => {});
+    }, 1200);
+
+    return () => {
+      window.removeEventListener('messmate:access-denied', handleAccessDenied);
+      window.clearTimeout(prefetchTimer);
+    };
   }, []);
 
   return (
