@@ -36,7 +36,7 @@ export const calculatePayPerMealBalance = ({
   verifiedPayments = [],
   approvedExtraMeals = [],
   attendanceCount = 0,
-  perMealRate = 70,
+  perMealRate = 60,
 } = {}) => {
   const verifiedPaise = (verifiedPayments || [])
     .filter((p) => !p.status || p.status === 'VERIFIED')
@@ -69,7 +69,7 @@ export const calculatePayPerMealBalance = ({
  */
 export const calculateCustomerBalance = async (customerId, month, year, tx = prisma) => {
   const config = await getBusinessConfig();
-  const perMealRatePaise = toPaise(config.defaultPerMealRate || 70);
+  const perMealRatePaise = toPaise(config.defaultPerMealRate || 60);
 
   const startOfMonth = new Date(Date.UTC(year, month - 1, 1));
   const endOfMonth = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));

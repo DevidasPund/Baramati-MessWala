@@ -667,8 +667,8 @@ test('Cases 18-19: Extension skips produce 0 billing credit while legacy rebate 
   });
 
   const balanceWithLegacy = await calculateCustomerBalance('cust-1', 12, 2026, db);
-  assert.equal(balanceWithLegacy.breakdown.skipCredits, 70); // Only legacy skip credited (not the extension skip!)
-  assert.equal(balanceWithLegacy.pendingBalance, 930);
+  assert.equal(balanceWithLegacy.breakdown.skipCredits, 60); // Only legacy skip credited (not the extension skip!)
+  assert.equal(balanceWithLegacy.pendingBalance, 940);
 
   // Verify customer overview reports server-derived usage accurately
   const overview = await getCustomerMealSkipOverview({

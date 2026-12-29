@@ -739,7 +739,7 @@ export const getMyDashboardStats = async (req, res, next) => {
 
     const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
     const dailyRecords = [];
-    const mealPricePerMeal = currentSub?.plan?.price ? Math.round(Number(currentSub.plan.price) / (daysInMonth * (currentSub.plan.mealsPerDay || 2))) : 70;
+    const mealPricePerMeal = currentSub?.plan?.price ? Math.round(Number(currentSub.plan.price) / (daysInMonth * (currentSub.plan.mealsPerDay || 2))) : 60;
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dayStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -1292,7 +1292,7 @@ export const getCustomerDashboard = async (req, res, next) => {
           verifiedPayments: verifiedPaymentsList,
           approvedExtraMeals: allApprovedExtras,
           attendanceCount: allTimeMealsCount,
-          perMealRate: config.defaultPerMealRate || 70,
+          perMealRate: config.defaultPerMealRate || 60,
         });
 
         return {

@@ -19,7 +19,7 @@ export const getBusinessConfig = async () => {
       dinnerStartTime: settings?.dinnerStartTime || '19:30',
       extraLunchPrice: Number(process.env.EXTRA_LUNCH_PRICE || settings?.extraLunchPrice || 80.00),
       extraDinnerPrice: Number(process.env.EXTRA_DINNER_PRICE || settings?.extraDinnerPrice || 80.00),
-      defaultPerMealRate: Number(process.env.DEFAULT_PER_MEAL_RATE || 70.00),
+      defaultPerMealRate: Number(process.env.DEFAULT_PER_MEAL_RATE || 60.00),
     };
   } catch (err) {
     console.error('Error fetching business settings, using defaults:', err.message);
@@ -33,7 +33,7 @@ export const getBusinessConfig = async () => {
       dinnerStartTime: '19:30',
       extraLunchPrice: 80.00,
       extraDinnerPrice: 80.00,
-      defaultPerMealRate: 70.00,
+      defaultPerMealRate: 60.00,
     };
   }
 };
