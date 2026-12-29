@@ -25,19 +25,19 @@ import {
 } from '../../components/common/StatePrimitives';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
-const MARATHI_MONTHS = [
-  { value: 1, label: 'जानेवारी' },
-  { value: 2, label: 'फेब्रुवारी' },
-  { value: 3, label: 'मार्च' },
-  { value: 4, label: 'एप्रिल' },
-  { value: 5, label: 'मे' },
-  { value: 6, label: 'जून' },
-  { value: 7, label: 'जुलै' },
-  { value: 8, label: 'ऑगस्ट' },
-  { value: 9, label: 'सप्टेंबर' },
-  { value: 10, label: 'ऑक्टोबर' },
-  { value: 11, label: 'नोव्हेंबर' },
-  { value: 12, label: 'डिसेंबर' },
+const MONTH_OPTIONS = [
+  { value: 1, mr: 'जानेवारी', en: 'January' },
+  { value: 2, mr: 'फेब्रुवारी', en: 'February' },
+  { value: 3, mr: 'मार्च', en: 'March' },
+  { value: 4, mr: 'एप्रिल', en: 'April' },
+  { value: 5, mr: 'मे', en: 'May' },
+  { value: 6, mr: 'जून', en: 'June' },
+  { value: 7, mr: 'जुलै', en: 'July' },
+  { value: 8, mr: 'ऑगस्ट', en: 'August' },
+  { value: 9, mr: 'सप्टेंबर', en: 'September' },
+  { value: 10, mr: 'ऑक्टोबर', en: 'October' },
+  { value: 11, mr: 'नोव्हेंबर', en: 'November' },
+  { value: 12, mr: 'डिसेंबर', en: 'December' },
 ];
 
 const getISTNowInfo = () => {
@@ -59,14 +59,14 @@ const getISTNowInfo = () => {
 const formatINR = (amount) =>
   `₹${Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-const getPaymentStatusBadge = (status) => {
+const getPaymentStatusBadge = (status, isMarathi = true) => {
   switch (status) {
     case 'VERIFIED':
-      return { label: 'मंजूर (Verified)', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      return { label: isMarathi ? 'मंजूर' : 'Verified', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     case 'PENDING':
-      return { label: 'प्रलंबित (Pending)', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+      return { label: isMarathi ? 'प्रलंबित' : 'Pending', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'REJECTED':
-      return { label: 'नाकारले (Rejected)', cls: 'bg-red-50 text-red-700 border-red-200' };
+      return { label: isMarathi ? 'नाकारले' : 'Rejected', cls: 'bg-red-50 text-red-700 border-red-200' };
     default:
       return { label: status || '—', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
   }
@@ -96,6 +96,8 @@ export const CustomerDashboardPage = () => {
   const requestInFlightRef = useRef(false);
   const hasDataRef = useRef(false);
   const lastFetchedAtRef = useRef(0);
+  const isMarathiRef = useRef(isMarathi);
+  isMarathiRef.current = isMarathi;
 
   const yearOptions = useMemo(() => {
     const startYear = Math.min(2024, istNow.year - 2);
@@ -131,7 +133,11 @@ export const CustomerDashboardPage = () => {
         hasDataRef.current = Boolean(payload);
         lastFetchedAtRef.current = Date.now();
       } catch {
-        setError('माहिती लोड करताना अडचण आली. कृपया पुन्हा प्रयत्न करा.');
+        setError(
+          isMarathiRef.current
+            ? 'माहिती लोड करताना अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+            : 'Unable to load dashboard details. Please try again.'
+        );
       } finally {
         setLoading(false);
         requestInFlightRef.current = false;
@@ -166,6 +172,15 @@ export const CustomerDashboardPage = () => {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [fetchDashboard, selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    if (!qrModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setQrModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [qrModalOpen]);
 
   useEffect(() => {
     if (activeTab === 'advance' && !paymentsLoaded) {
@@ -496,7 +511,7 @@ export const CustomerDashboardPage = () => {
                 />
               ) : (
                 <div className="w-[156px] h-[156px] flex items-center justify-center bg-slate-50 text-xs text-slate-500 rounded-lg">
-                  QR उपलब्ध नाही
+                  {isMarathi ? 'QR उपलब्ध नाही' : 'QR unavailable'}
                 </div>
               )}
             </div>
@@ -504,7 +519,7 @@ export const CustomerDashboardPage = () => {
             <div className="flex-1 text-center sm:text-left space-y-2.5">
               <div>
                 <div className="text-base font-bold text-slate-900">
-                  {customer.name || 'ग्राहक'}
+                  {customer.name || (isMarathi ? 'ग्राहक' : 'Customer')}
                 </div>
                 <div className="text-xs font-semibold text-slate-600">
                   Customer ID: <span className="font-mono text-slate-800">{customer.customerCode || '—'}</span>
@@ -512,7 +527,9 @@ export const CustomerDashboardPage = () => {
               </div>
 
               <p className="text-xs sm:text-sm text-slate-700 font-medium">
-                हजेरी लावण्यासाठी हा QR कोड स्टाफला दाखवा.
+                {isMarathi
+                  ? 'हजेरी लावण्यासाठी हा QR कोड स्टाफला दाखवा.'
+                  : 'Show this QR code to mess staff to mark attendance.'}
               </p>
 
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
@@ -520,7 +537,7 @@ export const CustomerDashboardPage = () => {
                   type="button"
                   onClick={handleDownloadQr}
                   disabled={!qrValue}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F5C3D] hover:bg-[#16452D] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F5C3D] hover:bg-[#16452D] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   <span>{isMarathi ? 'QR कोड डाउनलोड करा' : 'Download QR Code'}</span>
@@ -530,10 +547,10 @@ export const CustomerDashboardPage = () => {
                   type="button"
                   onClick={() => setQrModalOpen(true)}
                   disabled={!qrValue}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition-colors cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition-colors cursor-pointer"
                 >
                   <Maximize2 className="w-4 h-4 shrink-0" />
-                  <span>QR कोड मोठा करा</span>
+                  <span>{isMarathi ? 'QR कोड मोठा करा' : 'Enlarge QR Code'}</span>
                 </button>
               </div>
             </div>
@@ -541,32 +558,32 @@ export const CustomerDashboardPage = () => {
         </section>
 
         {/* 4. Attendance & Advance History Tabs */}
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="flex border-b border-slate-200 bg-slate-50">
+        <section className="bg-white rounded-2xl shadow-sm border border-[#EAE3D2] overflow-hidden">
+          <div className="flex border-b border-[#EAE3D2] bg-[#FAF6ED]/60">
             <button
               type="button"
               onClick={() => setActiveTab('attendance')}
-              className={`flex-1 py-3 px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[44px] py-3 px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition-colors cursor-pointer ${
                 activeTab === 'attendance'
-                  ? 'border-blue-700 text-blue-700 bg-white'
+                  ? 'border-[#1F5C3D] text-[#1F5C3D] bg-white'
                   : 'border-transparent text-slate-600 hover:text-slate-900'
               }`}
             >
               <CalendarDays className="w-4 h-4 shrink-0" />
-              <span>दैनिक हजेरी</span>
+              <span>{isMarathi ? 'दैनिक हजेरी' : 'Daily Attendance'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('advance')}
-              className={`flex-1 py-3 px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[44px] py-3 px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition-colors cursor-pointer ${
                 activeTab === 'advance'
-                  ? 'border-blue-700 text-blue-700 bg-white'
+                  ? 'border-[#1F5C3D] text-[#1F5C3D] bg-white'
                   : 'border-transparent text-slate-600 hover:text-slate-900'
               }`}
             >
               <Wallet className="w-4 h-4 shrink-0" />
-              <span>💰 Advance History</span>
+              <span>{isMarathi ? 'जमा / ॲडव्हान्स इतिहास' : 'Advance History'}</span>
             </button>
           </div>
 
@@ -575,27 +592,27 @@ export const CustomerDashboardPage = () => {
               {/* 5. Month & Year Filter */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                  हजेरी तपशील
+                  {isMarathi ? 'हजेरी तपशील' : 'Attendance Details'}
                 </h3>
                 <div className="flex items-center gap-2">
                   <select
-                    aria-label="महिना निवडा"
+                    aria-label={isMarathi ? 'महिना निवडा' : 'Select month'}
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="px-3 py-1.5 min-h-[38px] rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1F5C3D]"
                   >
-                    {MARATHI_MONTHS.map((m) => (
+                    {MONTH_OPTIONS.map((m) => (
                       <option key={m.value} value={m.value}>
-                        {m.label}
+                        {isMarathi ? m.mr : m.en}
                       </option>
                     ))}
                   </select>
 
                   <select
-                    aria-label="वर्ष निवडा"
+                    aria-label={isMarathi ? 'वर्ष निवडा' : 'Select year'}
                     value={selectedYear}
                     onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="px-3 py-1.5 min-h-[38px] rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1F5C3D]"
                   >
                     {yearOptions.map((y) => (
                       <option key={y} value={y}>
@@ -710,35 +727,35 @@ export const CustomerDashboardPage = () => {
             <div className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                  जमा / Advance इतिहास
+                  {isMarathi ? 'जमा / ॲडव्हान्स इतिहास' : 'Deposit & Advance History'}
                 </h3>
                 <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-emerald-800">
-                  एकूण जमा (Verified): {formatINR(totalVerifiedAdvance)}
+                  {isMarathi ? 'एकूण जमा (मंजूर):' : 'Total Verified:'} {formatINR(totalVerifiedAdvance)}
                 </div>
               </div>
 
               {loadingPayments ? (
                 <div className="py-8 text-center text-sm text-slate-500">
-                  पेमेंट माहिती लोड होत आहे...
+                  {isMarathi ? 'पेमेंट माहिती लोड होत आहे...' : 'Loading payment history...'}
                 </div>
               ) : payments.length === 0 ? (
                 <div className="py-8 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
-                  अद्याप कोणतीही पेमेंट नोंद उपलब्ध नाही.
+                  {isMarathi ? 'अद्याप कोणतीही पेमेंट नोंद उपलब्ध नाही.' : 'No payment records found yet.'}
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                        <th className="py-2.5 px-3 font-bold">तारीख</th>
-                        <th className="py-2.5 px-3 font-bold">तपशील</th>
-                        <th className="py-2.5 px-3 font-bold text-right">रक्कम (₹)</th>
-                        <th className="py-2.5 px-3 font-bold text-center">स्थिती</th>
+                        <th className="py-2.5 px-3 font-bold">{isMarathi ? 'तारीख' : 'Date'}</th>
+                        <th className="py-2.5 px-3 font-bold">{isMarathi ? 'तपशील' : 'Details'}</th>
+                        <th className="py-2.5 px-3 font-bold text-right">{isMarathi ? 'रक्कम (₹)' : 'Amount (₹)'}</th>
+                        <th className="py-2.5 px-3 font-bold text-center">{isMarathi ? 'स्थिती' : 'Status'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {payments.map((p) => {
-                        const badge = getPaymentStatusBadge(p.status);
+                        const badge = getPaymentStatusBadge(p.status, isMarathi);
                         const descParts = [
                           p.paymentNumber,
                           p.paymentMethod,
@@ -750,7 +767,7 @@ export const CustomerDashboardPage = () => {
                               {formatDateDDMMYYYY(p.createdAt)}
                             </td>
                             <td className="py-2.5 px-3 text-slate-700">
-                              {descParts.join(' • ') || 'मेस पेमेंट'}
+                              {descParts.join(' • ') || (isMarathi ? 'मेस पेमेंट' : 'Mess Payment')}
                             </td>
                             <td className="py-2.5 px-3 text-right font-bold text-slate-900">
                               {formatINR(p.amount)}
@@ -769,7 +786,7 @@ export const CustomerDashboardPage = () => {
                     <tfoot>
                       <tr className="bg-emerald-50 border-t-2 border-emerald-200 font-bold text-emerald-950">
                         <td className="py-2.5 px-3" colSpan={2}>
-                          एकूण मंजूर Advance / जमा
+                          {isMarathi ? 'एकूण मंजूर ॲडव्हान्स / जमा' : 'Total Verified Advance / Paid'}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           {formatINR(totalVerifiedAdvance)}
@@ -791,16 +808,22 @@ export const CustomerDashboardPage = () => {
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="मोठा हजेरी QR कोड"
+          aria-label={isMarathi ? 'मोठा हजेरी QR कोड' : 'Enlarged Attendance QR Code'}
+          onClick={() => setQrModalOpen(false)}
         >
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 text-center space-y-4">
+          <div
+            className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between">
-              <h4 className="text-base font-bold text-slate-900">माझा हजेरी QR कोड</h4>
+              <h4 className="text-base font-bold text-slate-900">
+                {isMarathi ? 'माझा हजेरी QR कोड' : 'My Attendance QR Code'}
+              </h4>
               <button
                 type="button"
                 onClick={() => setQrModalOpen(false)}
                 className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                aria-label="बंद करा"
+                aria-label={isMarathi ? 'बंद करा' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -812,22 +835,24 @@ export const CustomerDashboardPage = () => {
 
             <div>
               <div className="text-base font-bold text-slate-900">
-                {customer.name || 'ग्राहक'}
+                {customer.name || (isMarathi ? 'ग्राहक' : 'Customer')}
               </div>
               <div className="text-xs font-mono text-slate-600">
                 {customer.customerCode || ''}
               </div>
               <p className="text-xs text-slate-600 mt-1">
-                हजेरी लावण्यासाठी हा QR कोड स्टाफला दाखवा.
+                {isMarathi
+                  ? 'हजेरी लावण्यासाठी हा QR कोड स्टाफला दाखवा.'
+                  : 'Show this QR code to mess staff to mark attendance.'}
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => setQrModalOpen(false)}
-              className="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
+              className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#1F5C3D] hover:bg-[#16452D] text-white text-sm font-semibold cursor-pointer"
             >
-              बंद करा
+              {isMarathi ? 'बंद करा' : 'Close'}
             </button>
           </div>
         </div>
