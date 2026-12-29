@@ -12,6 +12,7 @@ import {
   Smartphone,
   ShieldCheck,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
@@ -37,6 +38,13 @@ export const CustomerBillsPage = () => {
   const [paymentSummary, setPaymentSummary] = useState(null);
   const [paymentFilter, setPaymentFilter] = useState('ALL'); // ALL | VERIFIED | PENDING | REJECTED
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const isMarathiRef = useRef(isMarathi);
+  isMarathiRef.current = isMarathi;
+  const inFlightRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const sseRefreshTimerRef = useRef(null);
 
   // Pay Modal & Verified UPI Intent State
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -58,8 +66,14 @@ export const CustomerBillsPage = () => {
   const [proofModal, setProofModal] = useState({ open: false, url: null, loading: false, paymentNumber: '' });
   const proofRevokeRef = useRef(null);
 
-  const fetchBillingData = useCallback(async (forceRefresh = false) => {
-    setLoading(true);
+  const fetchBillingData = useCallback(async (forceRefresh = false, { silent = false } = {}) => {
+    if (inFlightRef.current && silent) return;
+    inFlightRef.current = true;
+    if (!silent) {
+      setLoading(true);
+    } else {
+      setSyncing(true);
+    }
     try {
       const cfg = forceRefresh ? { forceRefresh: true } : {};
       const [invRes, payRes, dashRes] = await Promise.all([
@@ -70,19 +84,49 @@ export const CustomerBillsPage = () => {
       if (invRes?.data?.invoices) setInvoices(invRes.data.invoices);
       if (payRes?.data?.payments) setPayments(payRes.data.payments);
       if (dashRes?.data?.balance) setPaymentSummary(dashRes.data.balance);
+      lastFetchedAtRef.current = Date.now();
+      setLastSyncedAt(new Date());
     } catch {
-      toast.error(isMarathi ? 'बिल व पेमेंट माहिती लोड करण्यात अडचण आली' : 'Failed to load bills and payment details');
+      if (!silent) {
+        toast.error(
+          isMarathiRef.current
+            ? 'बिल व पेमेंट माहिती लोड करण्यात अडचण आली'
+            : 'Failed to load bills and payment details'
+        );
+      }
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
+      setSyncing(false);
     }
-  }, [isMarathi]);
+  }, []);
+
+  const scheduleRealtimeSync = useCallback(() => {
+    if (sseRefreshTimerRef.current) {
+      clearTimeout(sseRefreshTimerRef.current);
+    }
+    sseRefreshTimerRef.current = setTimeout(() => {
+      sseRefreshTimerRef.current = null;
+      fetchBillingData(true, { silent: true });
+    }, 600);
+  }, [fetchBillingData]);
 
   useEffect(() => {
     fetchBillingData(false);
-    const onFocus = () => fetchBillingData(false);
-    window.addEventListener('focus', onFocus);
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastFetchedAtRef.current > 15000) {
+        fetchBillingData(true, { silent: true });
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
     return () => {
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      if (sseRefreshTimerRef.current) {
+        clearTimeout(sseRefreshTimerRef.current);
+      }
       if (proofRevokeRef.current) {
         proofRevokeRef.current();
         proofRevokeRef.current = null;
@@ -90,27 +134,27 @@ export const CustomerBillsPage = () => {
     };
   }, [fetchBillingData]);
 
-  const { isLive } = useAttendanceRealtime({
+  const { realtimeStatus, isLive } = useAttendanceRealtime({
     enabled: true,
     onPaymentEvent: useCallback((evt) => {
-      fetchBillingData(true);
+      scheduleRealtimeSync();
       if (evt?.action === 'PAYMENT_VERIFIED') {
         toast.success(
-          isMarathi
+          isMarathiRef.current
             ? `तुमचे ₹${Number(evt.amount || 0).toLocaleString('en-IN')} चे पेमेंट मंजूर झाले!`
             : `Your payment of ₹${Number(evt.amount || 0).toLocaleString('en-IN')} has been verified!`
         );
       } else if (evt?.action === 'PAYMENT_REJECTED') {
         toast.error(
-          isMarathi
+          isMarathiRef.current
             ? `तुमचे पेमेंट नाकारले गेले${evt.reason ? `: ${evt.reason}` : ''}`
             : `Your payment was rejected${evt.reason ? `: ${evt.reason}` : ''}`
         );
       }
-    }, [fetchBillingData, isMarathi]),
+    }, [scheduleRealtimeSync]),
     onReconnect: useCallback(() => {
-      fetchBillingData(true);
-    }, [fetchBillingData]),
+      scheduleRealtimeSync();
+    }, [scheduleRealtimeSync]),
   });
 
   // Polling fallback when SSE is unavailable
@@ -118,7 +162,7 @@ export const CustomerBillsPage = () => {
     if (isLive) return undefined;
     const id = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        fetchBillingData(true);
+        fetchBillingData(true, { silent: true });
       }
     }, 30000);
     return () => clearInterval(id);
@@ -308,7 +352,7 @@ export const CustomerBillsPage = () => {
             : 'Payment submitted successfully! Pending admin approval.')
       );
       setPayModalOpen(false);
-      fetchBillingData(true);
+      fetchBillingData(true, { silent: true });
     } catch (err) {
       toast.error(err.message || (isMarathi ? 'पेमेंट सादर करण्यात त्रुटी आली' : 'Failed to submit payment'));
     } finally {
@@ -349,33 +393,89 @@ export const CustomerBillsPage = () => {
     <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            {isMarathi ? 'माझे मासिक बिल व UPI पेमेंट' : 'My Monthly Bills & UPI Payments'}
-          </h2>
-          <p className="text-xs text-slate-600 font-medium">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              {isMarathi ? 'माझे मासिक बिल व UPI पेमेंट' : 'My Monthly Bills & UPI Payments'}
+            </h2>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                realtimeStatus === 'live'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : realtimeStatus === 'reconnecting'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-stone-100 text-stone-700 border-stone-200'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  realtimeStatus === 'live'
+                    ? 'bg-emerald-600 animate-pulse'
+                    : realtimeStatus === 'reconnecting'
+                    ? 'bg-amber-500 animate-pulse'
+                    : 'bg-stone-400'
+                }`}
+              />
+              <span>
+                {realtimeStatus === 'live'
+                  ? isMarathi
+                    ? 'लाइव्ह'
+                    : 'Live'
+                  : realtimeStatus === 'reconnecting'
+                  ? isMarathi
+                    ? 'जोडत आहे...'
+                    : 'Reconnecting'
+                  : isMarathi
+                  ? 'ऑटो अपडेट'
+                  : 'Auto Sync'}
+              </span>
+            </span>
+            {lastSyncedAt && (
+              <span className="text-[11px] font-semibold text-slate-500">
+                {lastSyncedAt.toLocaleTimeString(isMarathi ? 'mr-IN' : 'en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-600 font-medium mt-0.5">
             {isMarathi
               ? 'मासिक स्टेटमेंट पाहा, अधिकृत UPI द्वारे पैसे भरा आणि मंजुरीनंतर PDF पावती डाउनलोड करा'
               : 'View monthly statements, pay via official UPI, and download PDF receipts after approval'}
           </p>
         </div>
 
-        {totalOutstanding > 0 && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              const unpaid = invoices.find((i) => i.status !== 'PAID' && Number(i.balanceDue) > 0);
-              if (unpaid) openPayModal(unpaid);
-            }}
-            className="min-h-[44px] px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
+            onClick={() => fetchBillingData(true, { silent: true })}
+            aria-label={isMarathi ? 'रिफ्रेश करा' : 'Refresh'}
+            title={isMarathi ? 'रिफ्रेश करा' : 'Refresh'}
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#205D48] flex items-center justify-center cursor-pointer"
           >
-            <CreditCard className="w-4 h-4 text-[#FFC94A]" />
-            <span>
-              {isMarathi
-                ? `थकबाकी भरा — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`
-                : `Pay Due — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`}
-            </span>
+            <RefreshCw className={`w-4 h-4 ${loading || syncing ? 'animate-spin' : ''}`} />
           </button>
-        )}
+
+          {totalOutstanding > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const unpaid = invoices.find((i) => i.status !== 'PAID' && Number(i.balanceDue) > 0);
+                if (unpaid) openPayModal(unpaid);
+              }}
+              className="min-h-[44px] px-4 py-2 bg-[#205D48] hover:bg-[#123F30] text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4 text-[#FFC94A]" />
+              <span>
+                {isMarathi
+                  ? `थकबाकी भरा — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`
+                  : `Pay Due — Pay Now (₹${totalOutstanding.toLocaleString('en-IN')})`}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Summary KPI Cards */}
