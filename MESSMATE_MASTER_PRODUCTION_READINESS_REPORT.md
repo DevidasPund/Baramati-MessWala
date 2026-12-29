@@ -1,133 +1,164 @@
-# MessMate (Baramati Messwala) – Master Production Readiness Report
+# MessMate (Baramati MessWala) — Master Production Readiness Report
 
-**Project:** Baramati Messwala — MessMate  
-**Branch:** `upgrade-v2`  
+**Repository:** `DevidasPund/Baramati-MessWala`  
+**Branch:** `upgrade-v2` (HEAD `a252403`)  
 **Production Frontend:** `https://baramati-messwala-1.onrender.com`  
 **Production Backend:** `https://baramati-messwala.onrender.com`  
-**Database:** Supabase PostgreSQL + Prisma ORM  
-**Audit Date:** 2026-12-29 (IST)  
+**Database:** Supabase PostgreSQL (`prisma/schema.prisma`)  
 
 ---
 
-### 1. Overall Project Status
-- **Status:** **BLOCKED (Code & Staging Ready; Production Deployment & Live Login Verification Blocked by Render Infrastructure & Pending Approvals)**
-- All local code, security, payment, QR/PWA, and test suites pass (`339/339` backend + `63/63` frontend + `0`-warning production build), but live production acceptance criteria cannot be marked `PASS` until Render's `hibernate-rate-limited` (`429`) backend issue, Render `VITE_API_URL` redeploy, and production UTR migration are approved and executed.
+## Executive Summary
+
+Local code quality, unit/integration suites (`63/63` frontend, `339/339` backend on isolated staging), and the Vite production bundle (`0` localhost/staging/`//` matches in `frontend/dist/assets/*.js`) are verified and ready.
+
+Production release remains **BLOCKED** until four explicit owner-approved actions are completed:
+1. Upgrading the Render backend from Free Tier to always-on Starter (`0.5c-512mb`, `$7/month`) so hibernation (`hibernate-rate-limited` 429) stops.
+2. Setting `VITE_API_URL=https://baramati-messwala.onrender.com` on Render frontend and redeploying both services from the pushed `upgrade-v2` commit.
+3. Running the additive UTR partial unique index migration (`20261229_unique_active_utr_partial_index/migration.sql`) on production Supabase after a fresh backup.
+4. Providing authorized production test credentials to verify live Customer, Admin, and Staff flows after deployment.
 
 ---
 
-### 2. Features Verified
-- **Customer Portal (`PASS` in staging / `BLOCKED` on live Render login):** Registration, Login, Pay-Per-Meal (`₹3,500 − ₹280 = ₹3,220`) & Monthly Subscription separation, QR pass, Attendance calendar, Bills/UPI Pay Now, Meal Skip, Extra Meals, Notifications.
-- **Staff Portal (`PASS` in staging):** Counter attendance terminal, QR scanning, customer search, strict RBAC denial on admin routes.
-- **Admin & SUPER_ADMIN Portal (`PASS` in staging):** Dashboard KPIs, Customer Management (Monthly Tiffins & Balance), Payment Management (4 KPI cards, Live SSE pill, Details modal, Verify/Reject), Reports & CSV/Excel/PDF exports, Food Menu, Staff Management, Settings + Admin Change Password, App Installation QR Code (`https://baramati-messwala-1.onrender.com`).
+## 1. Render Backend Stability — `BLOCKED` (Live Plan) / `PASS` (Warm Endpoint & CORS)
 
----
+- **Warm Health Probe:** `GET https://baramati-messwala.onrender.com/api/health` returned `HTTP/1.1 200 OK`, `database.status: "connected"`, `latencyMs: "149ms"`, `ratelimit-remaining: 991`, and `access-control-allow-origin: https://baramati-messwala-1.onrender.com`.
+- **CORS Preflight Probe:** `OPTIONS https://baramati-messwala.onrender.com/api/auth/login` with `Origin: https://baramati-messwala-1.onrender.com` returned `HTTP/1.1 204 No Content`, `access-control-allow-origin: https://baramati-messwala-1.onrender.com`, `access-control-allow-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS`.
+- **Cold-Start / Hibernation Issue:** Under Render's Free Tier, sleeping instances return `HTTP 429 Too Many Requests` with `x-render-routing: hibernate-rate-limited`, `Server: cloudflare`, and **no `Access-Control-Allow-Origin` header**. Browsers interpret this missing CORS header as a network/connection failure rather than a 429, causing the Marathi/English connection error on login.
 
-### 3. Bugs Found
-1. **Production Login Error (`BLOCKED` — Infrastructure):** Render backend (`https://baramati-messwala.onrender.com`) returns `HTTP 429 Too Many Requests` (`x-render-routing: hibernate-rate-limited`, `Server: cloudflare`) during hibernation/wakeup bursts without `Access-Control-Allow-Origin` headers, causing browser CORS failures and `"सर्व्हरशी संपर्क होऊ शकला नाही..."` on `/login`.
-2. **Live Frontend Config (`BLOCKED` — Render Env/Redeploy):** Live deployed bundle on `https://baramati-messwala-1.onrender.com` has `VITE_API_URL="//baramati-messwala.onrender.com/api"` (missing `https:`) and serves an older build with a `404` on `/images/baramati-logo.png` (already removed in local `upgrade-v2`).
-3. **Production DB UTR Index (`BLOCKED` — Awaiting Approval):** `unique_active_payment_transaction_ref` is applied on staging (`.staging_pgdata`), not yet applied on production Supabase (`0` duplicate rows confirmed in preflight).
+## 2. Render Plan Requirement — `BLOCKED` (Owner Billing Approval Required)
 
----
+- `render.yaml` declares `name: messmate-backend`, `plan: starter`, `rootDir: backend`, `startCommand: node src/server.js`, `healthCheckPath: /api/health`, and `FRONTEND_URL`/`CORS_ALLOWED_ORIGINS: https://baramati-messwala-1.onrender.com`.
+- However, the live `messmate-backend` service is still running on Render's Free Tier (`hibernate-rate-limited` observed).
+- **Verified Render Pricing:** Entry-level always-on compute tier (`0.5c-512mb`, formerly Starter: `0.5` CPU, `512 MB` RAM, billed by the second) is **$7/month** (`$0/mo` Hobby workspace; `$25/mo` Pro workspace if applicable).
 
-### 4. Bugs Fixed (Earlier & Verified in Current Tree)
-- **Pay-Per-Meal vs Monthly Balance (`FIXED`):** Option 1 classification (`billingCalculator.js`, `customer.controller.js`, `customerSearchService.js`, `CustomerDashboardPage.jsx`).
-- **`CustomerDashboardPage.jsx` Mount Crash (`FIXED`):** Added `const plan = data?.plan || {};` (`d971cef`).
-- **Protocol-Relative `VITE_API_URL` Guard (`FIXED`):** Normalized `//...` → `https://...` in `frontend/src/services/api.js`.
-- **QR App Install & PWA (`FIXED`):** Added `PwaInstallBanner.jsx`, `AppInstallQrCard.jsx`, and `getOfficialAppUrl()` (`https://baramati-messwala-1.onrender.com`, rejecting `localhost`/staging).
-- **Admin Password Change UI (`FIXED`):** Added Change Admin Password form in `SettingsPage.jsx`.
+## 3. Frontend Environment Configuration — `FIXED` (Local Build) / `BLOCKED` (Live Redeploy)
 
----
+- **Local `frontend/dist/` Scan:** `Select-String` across `frontend/dist/assets/*.js` for `localhost:|127\.0\.0\.1|messmate_staging|//baramati-messwala\.onrender\.com` returned **0 matches**.
+- **Live Frontend:** `https://baramati-messwala-1.onrender.com` still serves an older bundle (`Es="//baramati-messwala.onrender.com/api"`).
+- **Required Render Frontend Env Var:** Set `VITE_API_URL=https://baramati-messwala.onrender.com` (no trailing `/api` or protocol-relative `//`) and trigger a fresh static site build/deploy after pushing `upgrade-v2`.
 
-### 5. Security Findings
-- **Authentication & Passwords (`PASS`):** Bcrypt hashing, `mustChangePassword`, rate-limited login, expiring reset tokens, zero plaintext PINs.
-- **RBAC & Data Isolation (`PASS`):** `authenticate`, `authorize`, `verifyCustomerOwnership`, `quickEntry` router guard, cross-customer `403` isolation, signed storage URLs, magic-byte upload checks.
-- **CORS (`PASS` in code & warm Render; `BLOCKED` on Render `429` edge):** Strict origin allowlist (`https://baramati-messwala-1.onrender.com`), rejects unauthorized origins (`403`).
-- **Dependencies:** `axios` patched; `react-router-dom` `6.x` & `zod` `3.x` preserved (major upgrade skipped); `xlsx` has no upstream fix.
-- **Secrets:** `0` secrets exposed in Git; `.env*` & `.staging_pgdata/` gitignored.
+## 4. Supabase Migration & Backup Review — `PASS` (Preflight & SQL) / `BLOCKED` (Production Apply)
 
----
+- **Migration File:** `backend/prisma/migrations/20261229_unique_active_utr_partial_index/migration.sql` (7 lines):
+  ```sql
+  -- Enforce database-level duplicate UTR protection for non-rejected payments
+  -- Case-insensitive and whitespace-trimmed, allowing rejected UTRs to be resubmitted if needed.
+  CREATE UNIQUE INDEX IF NOT EXISTS "unique_active_payment_transaction_ref"
+  ON "Payment" (LOWER(BTRIM("transactionRef")))
+  WHERE "transactionRef" IS NOT NULL
+    AND BTRIM("transactionRef") <> ''
+    AND "status" <> 'REJECTED';
+  ```
+- **Line-by-Line Safety Review:**
+  - `CREATE UNIQUE INDEX IF NOT EXISTS "unique_active_payment_transaction_ref"`: Additive, idempotent index creation; does not drop, alter, or delete any table or row.
+  - `ON "Payment" (LOWER(BTRIM("transactionRef")))`: Enforces case-insensitive, whitespace-trimmed uniqueness on UTR/transaction references.
+  - `WHERE "transactionRef" IS NOT NULL AND BTRIM("transactionRef") <> '' AND "status" <> 'REJECTED'`: Excludes null/blank references (e.g., cash payments) and `REJECTED` payments so a customer can resubmit a corrected payment with a previously rejected UTR if needed.
+- **Production Read-Only Preflight (Verified):** `SELECT 1` succeeded (`supabase_ok = 1`); **0** duplicate normalized non-rejected `transactionRef` rows exist in `"Payment"`; index `unique_active_payment_transaction_ref` does not yet exist on production.
+- **Existing Backups in `backups/`:**
+  - `prod_supabase_pre_baseline_20261220_092340.dump` (`494827` bytes, `20-12-2026 9:24:46 AM`)
+  - `prod_supabase_pre_customer_cleanup_20261216_224944.dump` (`543028` bytes)
+  - `prod_supabase_20261216_213750.dump` (`542996` bytes)
+- **Rollback SQL:** `DROP INDEX IF EXISTS "unique_active_payment_transaction_ref";`
 
-### 6. Database Findings
-- **Production Supabase Connectivity (`PASS`):** Read-only `SELECT 1` succeeded (`supabase_ok = 1`).
-- **Production UTR Preflight (`PASS`):** `0` duplicate non-rejected `transactionRef` rows in `"Payment"`.
-- **Staging DB (`PASS`):** `.staging_pgdata` (`127.0.0.1:5433/messmate_staging`) passed all DB-backed tests with `unique_active_payment_transaction_ref` applied.
+## 5. Customer Login Status — `BLOCKED` (Live Production) / `PASS` (Staging)
 
----
+- Live production customer login on `https://baramati-messwala-1.onrender.com` is `BLOCKED` because authorized production customer test credentials were not provided and the live frontend/backend have not yet been redeployed with the latest `upgrade-v2` changes.
+- Do not invent credentials or create fake production accounts. Verify after deployment using an authorized test customer account (normal login, tab auto-switch, balance & QR pass display, EN/MR toggle).
 
-### 7. Frontend Test Results
-- **`node --test frontend/tests/*.test.mjs`:** **`PASS`** — **63 / 63 passed**, `0` failed, `0` skipped.
+## 6. Admin Login Status — `BLOCKED` (Live Production) / `PASS` (Staging)
 
----
+- Live production admin/staff login on `https://baramati-messwala-1.onrender.com` is `BLOCKED` awaiting authorized production admin/staff credentials and Render redeploy.
+- Post-deploy live test plan: sign in as Admin (`admin@baramatimesswala.com` or authorized test admin), confirm dashboard KPIs, Customer Management, Payment Management, Attendance QR Scanner, Daily Menu, and EN/MR language toggle.
 
-### 8. Backend Test Results
-- **`backend/tests/*.test.js` (`.staging_pgdata` `127.0.0.1:5433`):** **`PASS`** — **329 / 329** (from `backend/`) + **10 / 10** (3 source-path tests from repo root) = **339 / 339 passed**, `0` failed, `0` skipped.
+## 7. Payment Workflow Status — `PASS` (Staging) / `BLOCKED` (Live Production)
 
----
+- Full UPI QR manual payment lifecycle, pending verification state, duplicate UTR rejection, rejection handling, SSE live updates, polling fallback, and balance updates passed on staging.
+- Live production payment verification is `BLOCKED` to avoid creating fake financial records in production Supabase.
 
-### 9. Production Build Result
-- **`npm run build` (`frontend/`):** **`PASS`** — `vite build` exited `0` in `13.98s` (`2404` modules, `0` warnings).
+## 8. PWA Status — `PASS` (Local Build) / `BLOCKED` (Live Redeploy)
 
----
+- PWA manifest (`Baramati Messwala` / `MessMate`, standalone mode, 192x192 & 512x512 icons), service worker registration, `AppInstallQrCard`, and single `PwaInstallBanner` passed local frontend tests and Vite production build.
+- Live verification on `https://baramati-messwala-1.onrender.com` requires deploying the updated `upgrade-v2` build.
 
-### 10. Mobile and PWA Test Results
-- **Manifest, SW, Icons (`192x192`, `512x512`, maskable), Offline Fallback, Desktop/Mobile Emulator (`1440×900` & `390×844`):** **`PASS`** (`0` console errors, `0` horizontal overflow on staging).
-- **Physical Mobile Device Install (Android Chrome / iPhone Safari hardware camera scan):** **`NOT TESTED`** (requires live HTTPS redeploy + real phone hardware).
-- **Native Android APK:** **`NOT IMPLEMENTED / BLOCKED`** (Capacitor `frontend/android/` configured, no compiled/signed `.apk` artifact).
+## 9. Mobile Verification Status — `NOT TESTED` (Physical Devices)
 
----
+- **Physical Mobile Devices:** Android Chrome PWA install, iPhone Safari "Add to Home Screen", and hardware camera QR scanning against the live HTTPS URL are `NOT TESTED` locally.
+- **PWA vs Native APK:** Capacitor project files exist under `frontend/android/`, but no signed `.apk` has been built; distribution is currently via HTTPS PWA + `AppInstallQrCard`.
 
-### 11. Render Configuration Still Required (`BLOCKED`)
-1. **Backend (`messmate-backend`):** Upgrade/switch off hibernating Free Tier to **Starter** (per `render.yaml`) or resolve `x-render-routing: hibernate-rate-limited` (`429`).
-2. **Frontend (`baramati-messwala-1`):** Set `VITE_API_URL=https://baramati-messwala.onrender.com` and redeploy from `upgrade-v2`.
+## 10. Frontend Test Results — `PASS`
 
----
+- Command: `node --test frontend/tests/*.test.mjs`
+- Result: **63 / 63 passed** (`0` failed, `0` skipped).
 
-### 12. Supabase Configuration Still Required (`BLOCKED`)
-- Apply `backend/prisma/migrations/20261229_unique_active_utr_partial_index/migration.sql` (`CREATE UNIQUE INDEX IF NOT EXISTS "unique_active_payment_transaction_ref" ...`) after your explicit approval.
-- Provision `SUPABASE_SERVICE_ROLE_KEY` on Render for private cloud proof storage (currently falls back to local `uploads/`).
+## 11. Backend Test Results — `PASS`
 
----
+- Target: Isolated local PostgreSQL staging (`.staging_pgdata` on `127.0.0.1:5433`, now stopped cleanly).
+- Results: **329 / 329 passed** (`backend/tests/*.test.js` from `backend/`) + **10 / 10 passed** (`phase5PaymentDateBounds.test.js`, `phase6NumberingStandardization.test.js`, `phase7UpiPayNow.test.js` from repo root) = **339 / 339 passed** (`0` failed, `0` skipped).
 
-### 13. WhatsApp Configuration Still Required (`BLOCKED`)
-- Currently `WHATSAPP_ENABLED="false"` (`MOCKED` delivery).
-- To enable live messages: set `WHATSAPP_ENABLED="true"`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, and `WHATSAPP_API_VERSION="v21.0"` on Render.
+## 12. Production Build Result — `PASS`
 
----
+- Command: `npm run build` in `frontend/`
+- Result: **Passed** in `13.98s`, `2404` modules transformed, `0` warnings.
 
-### 14. Payment Integration Status
-- **Manual UPI Intent + UTR + Screenshot + Admin Verification + PDF Receipt:** **`PASS`** (staging verified). No automated bank/gateway webhook (Razorpay/Cashfree) is integrated by design.
+## 13. Security Findings — `PASS` (Code & Bundle) / `BLOCKED` (Live Auth)
 
----
+- No `.env`, secrets, tokens, passwords, or database credentials appear in tracked changes or `frontend/dist/assets/*.js`.
+- Production Supabase was only queried read-only (`SELECT 1` and duplicate UTR check = `0` duplicates).
+- `krikbuzz-live/` remains completely untouched and untracked.
 
-### 15. Exact Files Modified / Staged
-- **Working Tree:**
-  - `D  rccomponentsadminAppInstallQrCard.jsx` (staged deletion preserved)
-  - `?? krikbuzz-live/` (untouched, excluded)
-  - Added report: `MESSMATE_MASTER_PRODUCTION_READINESS_REPORT.md`
-- **No additional code edits were needed in this phase** (all safe code fixes from earlier phases are already in `upgrade-v2` HEAD `a252403`).
+## 14. Git Changes — `PASS` (Clean Scope, Uncommitted Awaiting Approval)
 
----
+Current `git status --short` on branch `upgrade-v2`:
+- ` M MESSMATE_MASTER_PRODUCTION_READINESS_REPORT.md` (this updated report)
+- `?? krikbuzz-live/` (untracked external folder — **must remain untouched and excluded from all Git operations**)
 
-### 16. Exact Git Status
-```text
-D  rccomponentsadminAppInstallQrCard.jsx
-?? MESSMATE_MASTER_PRODUCTION_READINESS_REPORT.md
-?? krikbuzz-live/
-```
+## 15. Remaining Blockers
 
----
+1. **Render Backend Free-Tier Hibernation (`BLOCKED`):** Upgrade `messmate-backend` to Starter (`0.5c-512mb`, `$7/month`).
+2. **Git Commit/Push & Render Redeploy (`BLOCKED`):** Awaiting owner approval to commit `MESSMATE_MASTER_PRODUCTION_READINESS_REPORT.md` (excluding `krikbuzz-live/`), push `upgrade-v2`, set `VITE_API_URL=https://baramati-messwala.onrender.com`, and deploy.
+3. **Production Supabase Migration (`BLOCKED`):** Take a fresh `pg_dump -Fc` backup and apply `20261229_unique_active_utr_partial_index/migration.sql` via `npx prisma migrate deploy` (or direct SQL + `prisma migrate resolve --applied 20261229_unique_active_utr_partial_index` if baselined).
+4. **Live Authenticated & Physical Mobile Checks (`BLOCKED` / `NOT TESTED`):** Verify Customer/Admin/Staff logins with authorized test credentials and test PWA QR install on Android Chrome + iOS Safari after deploy.
 
-### 17. Remaining Risks
-1. Render Free-Tier hibernation `429` (`hibernate-rate-limited`) blocking live `/login`.
-2. Production `baramati-messwala-1.onrender.com` running stale build with `//` `VITE_API_URL` until redeployed.
-3. Unapplied `unique_active_payment_transaction_ref` index on production Supabase.
-4. Mocked WhatsApp & Email (`EMAIL_API_KEY` not set) and unbuilt Android APK.
+## 16. Exact Deployment Instructions (Execute Only After Owner Approval)
 
----
+1. **Stage & Commit Approved Files (never `git add .`):**
+   ```powershell
+   git add -- MESSMATE_MASTER_PRODUCTION_READINESS_REPORT.md
+   git commit -m "Update MessMate production readiness report"
+   git push origin upgrade-v2
+   ```
+2. **Fresh Production Backup & Migration (Supabase):**
+   - Run `pg_dump -Fc` to `backups/prod_supabase_pre_utr_<timestamp>.dump` and verify with `pg_restore --list`.
+   - Apply `backend/prisma/migrations/20261229_unique_active_utr_partial_index/migration.sql` (via `npx prisma migrate deploy` against production `DIRECT_URL` or `psql` + `npx prisma migrate resolve --applied 20261229_unique_active_utr_partial_index`).
+3. **Render Configuration & Redeploy:**
+   - Upgrade `messmate-backend` plan from Free to Starter (`0.5c-512mb`, `$7/month`).
+   - Confirm `messmate-backend` env vars (`CORS_ALLOWED_ORIGINS=https://baramati-messwala-1.onrender.com`, `FRONTEND_URL=https://baramati-messwala-1.onrender.com`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`).
+   - On Render frontend (`baramati-messwala-1`), set `VITE_API_URL=https://baramati-messwala.onrender.com` and trigger **Manual Deploy -> Clear build cache & deploy**.
+4. **Post-Deploy Smoke Verification:**
+   - `GET https://baramati-messwala.onrender.com/api/health` -> `200 OK`
+   - Test Customer, Admin, and Staff logins in browser + Android Chrome / iOS Safari QR PWA install.
 
-### 18. Final Production Deployment Checklist
-- [ ] Approve committing `D  rccomponentsadminAppInstallQrCard.jsx` + report and pushing `upgrade-v2` to `origin`.
-- [ ] Approve & apply `20261229_unique_active_utr_partial_index/migration.sql` on production Supabase.
-- [ ] Upgrade/restart Render `messmate-backend` (Starter plan) to eliminate `hibernate-rate-limited` (`429`).
-- [ ] Set `VITE_API_URL=https://baramati-messwala.onrender.com` on Render `baramati-messwala-1` and redeploy frontend.
-- [ ] Verify live production Customer + Admin login, QR scan, and PWA install on real Android & iPhone devices.
+## 17. Rollback Instructions
+
+- **Database Index Rollback (instant, non-destructive):**
+  ```sql
+  DROP INDEX IF EXISTS "unique_active_payment_transaction_ref";
+  ```
+- **Application Rollback:** Use Render's **Rollback to previous deploy** on `messmate-backend` and `baramati-messwala-1`, or revert the Git commit on `upgrade-v2` and redeploy.
+- **Full Database Restore (emergency only):** Restore from the pre-migration `backups/*.dump` file using `pg_restore`.
+
+## 18. Final Client Delivery Acceptance Status — `BLOCKED` (Ready for Approved Release Execution)
+
+| Area | Status | Notes |
+|---|---|---|
+| Frontend Unit & UI Tests (`63/63`) | `PASS` | Local verified |
+| Backend Staging Tests (`339/339`) | `PASS` | Local `.staging_pgdata` (`5433`) verified |
+| Vite Production Build & Bundle Scan | `PASS` | `2404` modules, `0` localhost/staging/`//` leaks |
+| Supabase UTR Preflight & Backups | `PASS` | `0` duplicate UTRs; backups in `backups/` |
+| Render Backend Warm Health & CORS | `PASS` | `200 OK`, `149ms`, exact origin allowed |
+| Render Starter Plan (`$7/mo`) | `BLOCKED` | Needs owner billing upgrade from Free Tier |
+| Live Frontend `VITE_API_URL` & Deploy | `BLOCKED` | Needs commit/push + Render redeploy |
+| Production UTR Index Migration | `BLOCKED` | Needs fresh backup + owner approval |
+| Live Customer / Admin / Staff Login | `BLOCKED` | Needs deploy + authorized test credentials |
+| Physical Android / iPhone QR PWA Test | `NOT TESTED` | Test on real phones after live deploy |
