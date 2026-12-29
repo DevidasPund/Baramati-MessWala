@@ -110,7 +110,7 @@ export const CustomerDashboardPage = () => {
   }, [istNow.year]);
 
   const fetchDashboard = useCallback(
-    async ({ month = selectedMonth, year = selectedYear, force = false } = {}) => {
+    async ({ month = selectedMonth, year = selectedYear, force = false, bypassCache = false } = {}) => {
       if (requestInFlightRef.current && !force) return;
       requestInFlightRef.current = true;
 
@@ -120,8 +120,9 @@ export const CustomerDashboardPage = () => {
       setError(null);
 
       try {
+        const dashConfig = bypassCache ? { forceRefresh: true } : {};
         const [dashRes, qrRes] = await Promise.all([
-          api.get(`/customer/dashboard?month=${month}&year=${year}`),
+          api.get(`/customer/dashboard?month=${month}&year=${year}`, dashConfig),
           api.get('/customers/qr-pass').catch(() => null),
         ]);
 
@@ -146,14 +147,21 @@ export const CustomerDashboardPage = () => {
     [selectedMonth, selectedYear]
   );
 
-  const fetchAdvancePayments = useCallback(async () => {
+  const fetchAdvancePayments = useCallback(async (forceRefresh = false) => {
     setLoadingPayments(true);
     try {
-      const res = await api.get('/payments', { params: { page: 1, limit: 100 } });
+      const res = await api.get('/payments', {
+        params: { page: 1, limit: 100 },
+        ...(forceRefresh ? { forceRefresh: true } : {}),
+      });
       setPayments(res?.data?.payments || []);
       setPaymentsLoaded(true);
     } catch {
-      toast.error('पेमेंट इतिहास लोड करता आला नाही.');
+      toast.error(
+        isMarathiRef.current
+          ? 'पेमेंट इतिहास लोड करता आला नाही.'
+          : 'Unable to load payment history.'
+      );
     } finally {
       setLoadingPayments(false);
     }
@@ -191,15 +199,15 @@ export const CustomerDashboardPage = () => {
   useAttendanceRealtime({
     enabled: true,
     onAttendanceEvent: useCallback(() => {
-      fetchDashboard({ month: selectedMonth, year: selectedYear });
+      fetchDashboard({ month: selectedMonth, year: selectedYear, force: true, bypassCache: true });
     }, [fetchDashboard, selectedMonth, selectedYear]),
     onPaymentEvent: useCallback(() => {
-      fetchDashboard({ month: selectedMonth, year: selectedYear });
-      if (paymentsLoaded) fetchAdvancePayments();
+      fetchDashboard({ month: selectedMonth, year: selectedYear, force: true, bypassCache: true });
+      if (paymentsLoaded) fetchAdvancePayments(true);
     }, [fetchDashboard, selectedMonth, selectedYear, paymentsLoaded, fetchAdvancePayments]),
     onReconnect: useCallback(() => {
       if (Date.now() - lastFetchedAtRef.current > 10000) {
-        fetchDashboard({ month: selectedMonth, year: selectedYear });
+        fetchDashboard({ month: selectedMonth, year: selectedYear, bypassCache: true });
       }
     }, [fetchDashboard, selectedMonth, selectedYear]),
   });
@@ -426,7 +434,18 @@ export const CustomerDashboardPage = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                <div className="bg-emerald-50 rounded-lg p-2.5 border border-emerald-200">
+                  <div className="text-emerald-800 font-semibold">
+                    {isMarathi ? 'उपलब्ध टिफिन रक्कम' : 'Remaining Tiffin Amount'}
+                  </div>
+                  <div className="font-extrabold text-emerald-950 text-sm mt-0.5">{formatINR(availableBalance)}</div>
+                  <div className="text-[11px] text-emerald-700 font-medium">
+                    {isMarathi
+                      ? `${totalMealsAllTime} टिफिन × ₹${balance.payPerMeal?.perMealRate ?? 60} वजा`
+                      : `${totalMealsAllTime} tiffins × ₹${balance.payPerMeal?.perMealRate ?? 60} deducted`}
+                  </div>
+                </div>
                 <div className="bg-white rounded-lg p-2.5 border border-[#EAE3D2]">
                   <div className="text-slate-500 font-semibold">{isMarathi ? 'सुरू दिनांक' : 'Start Date'}</div>
                   <div className="font-bold text-slate-900 mt-0.5">{plan.startDate ? formatDateDDMMYYYY(plan.startDate) : '—'}</div>
@@ -453,10 +472,15 @@ export const CustomerDashboardPage = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 sm:p-3.5">
                 <div className="text-xs font-semibold text-emerald-800">
-                  {isMarathi ? 'उपलब्ध शिल्लक' : 'Available Balance'}
+                  {isMarathi ? 'उपलब्ध टिफिन रक्कम' : 'Remaining Tiffin Amount'}
                 </div>
                 <div className="text-xl sm:text-2xl font-extrabold text-emerald-950 mt-1">
                   {formatINR(availableBalance)}
+                </div>
+                <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                  {isMarathi
+                    ? `₹${balance.payPerMeal?.perMealRate ?? 60} प्रति हजेरी वजा`
+                    : `−₹${balance.payPerMeal?.perMealRate ?? 60} per scan`}
                 </div>
               </div>
 
