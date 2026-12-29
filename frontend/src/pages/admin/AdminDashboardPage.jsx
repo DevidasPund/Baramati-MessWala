@@ -589,7 +589,7 @@ export const AdminDashboardPage = () => {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/admin/qr-scanner"
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1F5C3D] hover:bg-[#17482f] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F5C3D] hover:bg-[#17482f] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-colors"
             >
               <QrCode className="w-4 h-4" />
               <span>{isMarathi ? 'QR हजेरी स्कॅन' : 'Scan QR'}</span>
@@ -600,7 +600,7 @@ export const AdminDashboardPage = () => {
               disabled={refreshing}
               aria-label="Refresh dashboard"
               title={t('common.refresh')}
-              className="min-w-[40px] min-h-[40px] rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -629,8 +629,8 @@ export const AdminDashboardPage = () => {
                     <Icon className="w-4 h-4" />
                   </span>
                 </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight leading-none">
+                <div className="min-w-0">
+                  <div className="text-xl sm:text-3xl font-extrabold text-stone-900 tracking-tight leading-none tabular-nums truncate">
                     {card.value}
                   </div>
                   <p className="text-[11px] font-medium text-stone-500 mt-1.5 truncate">
@@ -654,7 +654,7 @@ export const AdminDashboardPage = () => {
                 <Link
                   key={action.to + action.label}
                   to={action.to}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F6F4EE] hover:bg-[#F0F6F2] text-stone-800 hover:text-[#1F5C3D] border border-stone-200/70 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F6F4EE] hover:bg-[#F0F6F2] text-stone-800 hover:text-[#1F5C3D] border border-stone-200/70 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Icon className="w-3.5 h-3.5 text-[#1F5C3D] shrink-0" />
                   <span>{action.label}</span>

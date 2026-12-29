@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { translateStatusLabel } from '../../i18n/apiErrors';
 import { formatDateDDMMYYYY, getTodayISTInputValue } from '../../utils/date';
 import {
   DashboardSkeleton,
@@ -353,17 +354,17 @@ export const CustomerDashboardPage = () => {
             <button
               type="button"
               onClick={toggleLang}
-              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+              className="min-h-[40px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
             >
               {isMarathi ? 'EN' : 'मराठी'}
             </button>
-            <span className="text-xs sm:text-sm font-semibold text-emerald-50 truncate max-w-[100px] sm:max-w-[180px]">
+            <span className="hidden sm:inline text-xs sm:text-sm font-semibold text-emerald-50 truncate max-w-[180px]">
               {customer.name || (isMarathi ? 'ग्राहक' : 'Customer')}
             </span>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/15 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/15 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               aria-label={isMarathi ? 'बाहेर पडा' : 'Logout'}
             >
               <LogOut className="w-4 h-4 shrink-0" />
@@ -405,7 +406,7 @@ export const CustomerDashboardPage = () => {
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-white text-[#1F5C3D] border border-[#CCE6D8]">
-                  {plan.status}
+                  {translateStatusLabel(plan.status, isMarathi ? 'mr' : 'en')}
                 </span>
               </div>
 
