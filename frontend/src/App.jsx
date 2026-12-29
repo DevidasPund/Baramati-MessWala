@@ -14,6 +14,7 @@ import { StaffLayout } from './layouts/StaffLayout';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { SessionExpiredModal } from './components/common/SessionExpiredModal';
 import { PwaUpdateBanner } from './components/common/PwaUpdateBanner';
+import { PwaInstallBanner } from './components/common/PwaInstallBanner';
 import { useAuth } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
 
@@ -93,6 +94,7 @@ const PageLoadingFallback = () => {
 // Layout wrapper for public website with Navbar & Footer
 const PublicLayout = ({ children }) => (
   <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+    <PwaInstallBanner />
     <Navbar />
     <main className="flex-1">{children}</main>
     <Footer />

@@ -9,6 +9,7 @@ import {
   activateWaitingServiceWorker,
   computeInstallButtonState,
   detectInstallPlatform,
+  getOfficialAppUrl,
   isServiceWorkerSupported,
   isStandaloneDisplayMode,
   registerServiceWorkerWithUpdates,
@@ -385,4 +386,23 @@ test('Service Worker registration degrades safely when unsupported or throwing, 
   const activated = activateWaitingServiceWorker(mockRegistration, null);
   assert.equal(activated, true);
   assert.deepEqual(postedMessage, { type: 'SKIP_WAITING' });
+});
+
+test('Official app install QR URL uses production HTTPS and PwaInstallBanner + AppInstallQrCard are wired', () => {
+  const officialUrl = getOfficialAppUrl();
+  assert.equal(officialUrl.startsWith('https://'), true);
+  assert.doesNotMatch(officialUrl, /localhost|127\.0\.0\.1/);
+
+  const bannerSrc = fs.readFileSync(path.join(FRONTEND_DIR, 'src/components/common/PwaInstallBanner.jsx'), 'utf8');
+  assert.match(bannerSrc, /Install Baramati Messwala App/);
+  assert.match(bannerSrc, /Safari → Share → Add to Home Screen/);
+  assert.match(bannerSrc, /triggerInstall/);
+
+  const qrCardSrc = fs.readFileSync(path.join(FRONTEND_DIR, 'src/components/admin/AppInstallQrCard.jsx'), 'utf8');
+  assert.match(qrCardSrc, /App Installation QR Code/);
+  assert.match(qrCardSrc, /Scan to Install Baramati Messwala App/);
+  assert.match(qrCardSrc, /स्कॅन करा आणि बारामती मेसवाला ॲप इन्स्टॉल करा/);
+  assert.match(qrCardSrc, /handleDownloadPng/);
+  assert.match(qrCardSrc, /handlePrint/);
+  assert.match(qrCardSrc, /handleCopyUrl/);
 });

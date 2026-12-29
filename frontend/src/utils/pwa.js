@@ -3,6 +3,23 @@
  * Pure helpers accept optional runtime adapters so Node unit tests can exercise all branches.
  */
 
+export const OFFICIAL_PRODUCTION_APP_URL = 'https://baramati-messwala-1.onrender.com';
+
+/**
+ * Returns the official HTTPS production URL for QR code generation.
+ * Never returns localhost or 127.0.0.1 even during local development.
+ */
+export function getOfficialAppUrl() {
+  const configured =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_APP_URL
+      ? String(import.meta.env.VITE_PUBLIC_APP_URL).trim().replace(/\/+$/, '')
+      : '';
+  if (configured && configured.startsWith('https://') && !/localhost|127\.0\.0\.1|\[::1\]/i.test(configured)) {
+    return configured;
+  }
+  return OFFICIAL_PRODUCTION_APP_URL;
+}
+
 export function isLocalDevHostname(hostname = '') {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }

@@ -16,6 +16,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { usePwaInstall } from '../../context/PwaContext';
 import { InstallAppButton } from '../../components/common/InstallAppButton';
+import { getOfficialAppUrl } from '../../utils/pwa';
 
 export const DownloadAppPage = () => {
   const { isMarathi } = useLanguage();
@@ -26,10 +27,7 @@ export const DownloadAppPage = () => {
   const apkVersion = (import.meta.env.VITE_APK_VERSION || '1.0').trim();
   const apkSize = (import.meta.env.VITE_APK_SIZE || '').trim();
 
-  const appInstallUrl =
-    typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}/download`
-      : 'https://baramati-messwala-1.onrender.com/download';
+  const appInstallUrl = `${getOfficialAppUrl()}/download`;
 
   const qrValue = isVerifiedHttpsApk ? apkUrl : appInstallUrl;
 

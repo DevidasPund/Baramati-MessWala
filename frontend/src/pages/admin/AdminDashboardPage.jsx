@@ -38,6 +38,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCurrencyIN } from '../../components/admin/DashboardSections';
 import { OwnerRemindersSection } from '../../components/admin/OwnerRemindersSection';
+import { AppInstallQrCard } from '../../components/admin/AppInstallQrCard';
 import {
   DashboardSkeleton,
   EmptyState,
@@ -1068,6 +1069,9 @@ export const AdminDashboardPage = () => {
             </div>
           )}
         </section>
+
+        {/* App Installation QR Code */}
+        <AppInstallQrCard />
 
         {/* Floating "Scan QR" CTA (Mobile & Tablet only; Desktop uses hero/quick-action/sidebar links) */}
         <div className="lg:hidden">

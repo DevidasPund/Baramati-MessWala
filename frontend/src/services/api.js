@@ -14,7 +14,8 @@ let baseURL = '/api';
 if (rawApiUrl && typeof rawApiUrl === 'string') {
   const trimmed = rawApiUrl.trim().replace(/\/+$/, '');
   if (trimmed) {
-    baseURL = trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+    const withProtocol = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
+    baseURL = withProtocol.endsWith('/api') ? withProtocol : `${withProtocol}/api`;
   }
 }
 

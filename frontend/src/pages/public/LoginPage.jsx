@@ -21,6 +21,7 @@ import {
 import toast from 'react-hot-toast';
 import api, { checkServerHealth } from '../../services/api';
 import { ColdStartBanner } from '../../components/common/StatePrimitives';
+import { PwaInstallBanner } from '../../components/common/PwaInstallBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
@@ -292,6 +293,7 @@ export const LoginPage = () => {
 
       {/* Main Card Container */}
       <div className="w-full max-w-[430px] bg-white dark:bg-[#1E0E07] rounded-[24px] sm:rounded-[28px] overflow-hidden shadow-2xl shadow-black/60 border border-[#9B521F]/40 transition-all relative z-10">
+        <PwaInstallBanner />
         
         {/* ========================================================
             TOP BAR: Navigation Back & Language Switcher
