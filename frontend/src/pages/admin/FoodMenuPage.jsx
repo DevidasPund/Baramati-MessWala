@@ -62,19 +62,18 @@ export const FoodMenuPage = () => {
     isPublished: true,
   });
 
-  const fetchMenus = async () => {
+  const fetchMenus = async (forceRefresh = false) => {
     setLoading(true);
     try {
+      const reqCfg = forceRefresh ? { forceRefresh: true } : {};
       const [res, rationRes] = await Promise.all([
-        api.get('/menu', { params: { date: selectedDate } }),
-        api.get('/admin/ration-planner', { params: { date: selectedDate } }).catch(() => null),
+        api.get('/menu', { params: { date: selectedDate }, ...reqCfg }),
+        api.get('/admin/ration-planner', { params: { date: selectedDate }, ...reqCfg }).catch(() => null),
       ]);
       if (res?.data?.menus) {
         setMenus(res.data.menus);
       }
-      if (rationRes?.data?.lunch) {
-        setRationData(rationRes.data);
-      }
+      setRationData(rationRes?.data?.lunch ? rationRes.data : null);
     } catch (err) {
       toast.error(isMarathi ? 'मेनू माहिती लोड करण्यात अडचण आली' : 'Failed to load menu');
     } finally {
@@ -108,7 +107,7 @@ export const FoodMenuPage = () => {
         specialNote: '',
         isPublished: true,
       });
-      fetchMenus();
+      fetchMenus(true);
     } catch (err) {
       toast.error(err.message || (isMarathi ? 'मेनू सेव्ह करता आला नाही' : 'Failed to save menu'));
     } finally {
@@ -122,18 +121,20 @@ export const FoodMenuPage = () => {
       await api.delete(`/menu/${deleteTargetId}`);
       toast.success(isMarathi ? 'मेनू यशस्वीरित्या हटवण्यात आला' : 'Menu deleted successfully');
       setDeleteTargetId(null);
-      fetchMenus();
+      fetchMenus(true);
     } catch (err) {
       toast.error(err?.message || (isMarathi ? 'मेनू हटवता आला नाही' : 'Failed to delete menu'));
     }
   };
 
-  const executeCopyYesterday = async () => {
+  const executeCopyYesterday = async (targetMealType = null) => {
     setCopyingYesterday(true);
     try {
       const yesterdayStr = addDaysIST(selectedDate, -1);
       const res = await api.get('/menu', { params: { date: yesterdayStr }, forceRefresh: true });
-      const prevMenus = res?.data?.menus || [];
+      const prevMenus = (res?.data?.menus || []).filter(
+        (m) => !targetMealType || m.mealType === targetMealType
+      );
       if (prevMenus.length === 0) {
         toast.error(isMarathi ? 'कालचा कोणताही मेनू सापडला नाही' : 'No menu found for yesterday');
         setCopyConfirmOpen(false);
@@ -155,7 +156,7 @@ export const FoodMenuPage = () => {
       );
       toast.success(isMarathi ? 'कालचा मेनू यशस्वीरित्या कॉपी केला!' : "Yesterday's menu copied successfully!");
       setCopyConfirmOpen(false);
-      fetchMenus();
+      fetchMenus(true);
     } catch (err) {
       toast.error(err?.message || (isMarathi ? 'कालचा मेनू कॉपी करता आला नाही' : "Failed to copy yesterday's menu"));
     } finally {
@@ -163,11 +164,18 @@ export const FoodMenuPage = () => {
     }
   };
 
-  const handleCopyYesterdayClick = () => {
+  const handleCopyYesterdayClick = (targetMealType = null) => {
+    if (targetMealType) {
+      const existingMeal = menus.find((m) => m.mealType === targetMealType);
+      if (!existingMeal) {
+        executeCopyYesterday(targetMealType);
+        return;
+      }
+    }
     if (menus.length > 0) {
       setCopyConfirmOpen(true);
     } else {
-      executeCopyYesterday();
+      executeCopyYesterday(targetMealType);
     }
   };
 
@@ -210,7 +218,7 @@ export const FoodMenuPage = () => {
           ? 'मेनू ग्राहकांसाठी यशस्वीरित्या प्रकाशित केला!'
           : 'Menu published to customers!'
       );
-      fetchMenus();
+      fetchMenus(true);
     } catch (err) {
       toast.error(err?.message || (isMarathi ? 'मेनू प्रकाशित करता आला नाही' : 'Failed to publish menu'));
     } finally {
@@ -246,7 +254,7 @@ export const FoodMenuPage = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <UtensilsCrossed className="w-6 h-6 text-blue-600" />
+            <UtensilsCrossed className="w-6 h-6 text-[#1F5C3D]" />
             <span>{isMarathi ? 'दैनिक मेनू व्यवस्थापन' : 'Daily Food Menu Management'}</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium">
@@ -569,7 +577,7 @@ export const FoodMenuPage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={handleCopyYesterdayClick}
+                          onClick={() => handleCopyYesterdayClick(meal.id)}
                           disabled={copyingYesterday}
                           className="min-h-[42px] px-3 py-2 bg-[#F6F4EE] hover:bg-[#EAE3D2]/60 text-[#25352D] border border-[#EAE3D2] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
                         >
@@ -601,11 +609,11 @@ export const FoodMenuPage = () => {
                         className="min-h-[40px] px-3 py-1.5 bg-[#1F5C3D] hover:bg-[#17482f] text-white font-extrabold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>{isMarathi ? 'सुधारा / जोडा' : 'Add items'}</span>
+                        <span>{isMarathi ? 'सुधारा / जोडा' : 'Edit items'}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={handleCopyYesterdayClick}
+                        onClick={() => handleCopyYesterdayClick(meal.id)}
                         disabled={copyingYesterday}
                         className="min-h-[40px] px-3 py-1.5 bg-[#F6F4EE] hover:bg-[#EAE3D2]/60 text-[#25352D] border border-[#EAE3D2] font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
@@ -616,7 +624,7 @@ export const FoodMenuPage = () => {
                       <button
                         type="button"
                         onClick={() => handleBroadcast(menu.id)}
-                        className="px-2.5 py-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[38px] px-3 py-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                         title={isMarathi ? 'सर्व सक्रिय सदस्यांना WhatsApp वर पाठवा' : 'Broadcast to active members on WhatsApp'}
                       >
                         <Send className="w-3 h-3" />

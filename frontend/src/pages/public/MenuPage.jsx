@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Utensils, Clock, CheckCircle2, Star, Calendar, Sparkles } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
@@ -11,6 +11,8 @@ export const MenuPage = () => {
   const [weeklyMenu, setWeeklyMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const isMarathiRef = useRef(isMarathi);
+  isMarathiRef.current = isMarathi;
 
   const fetchMenus = useCallback(async () => {
     setLoading(true);
@@ -25,14 +27,14 @@ export const MenuPage = () => {
     } catch (err) {
       setError(
         err?.message ||
-          (isMarathi
+          (isMarathiRef.current
             ? 'मेनू माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
             : 'Unable to load menu details. Please try again.')
       );
     } finally {
       setLoading(false);
     }
-  }, [isMarathi]);
+  }, []);
 
   useEffect(() => {
     fetchMenus();
