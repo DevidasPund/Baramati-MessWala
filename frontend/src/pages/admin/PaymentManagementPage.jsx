@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CreditCard,
@@ -63,9 +63,16 @@ export const PaymentManagementPage = () => {
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [accessDeniedMessage, setAccessDeniedMessage] = useState('');
   const [exporting, setExporting] = useState(false);
+  const isMarathiRef = useRef(isMarathi);
+  isMarathiRef.current = isMarathi;
+  const inFlightRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const sseRefreshTimerRef = useRef(null);
 
   // Navigation Tabs & Filters
   const [activeTab, setActiveTab] = useState('all'); // all | pending | verified | rejected | dues | invoices
@@ -100,10 +107,15 @@ export const PaymentManagementPage = () => {
   };
 
   const fetchData = useCallback(async (forceRefresh = false, { silent = false } = {}) => {
+    if (inFlightRef.current && silent) return;
+    inFlightRef.current = true;
+    const mr = isMarathiRef.current;
     if (!silent) {
       setLoading(true);
       setLoadError('');
       setAccessDeniedMessage('');
+    } else {
+      setSyncing(true);
     }
     const reqConfig = forceRefresh ? { forceRefresh: true } : {};
     try {
@@ -122,7 +134,7 @@ export const PaymentManagementPage = () => {
       if (isForbidden) {
         const msg =
           firstError?.message ||
-          (isMarathi
+          (mr
             ? 'प्रवेश नाकारला: पेमेंट व्यवस्थापनासाठी फक्त मालक/ॲडमिन अधिकार आवश्यक आहेत.'
             : 'Access denied: Owner or Admin permissions are required to manage payments.');
         setAccessDeniedMessage(msg);
@@ -134,16 +146,16 @@ export const PaymentManagementPage = () => {
       } else if (statsRes.status === 'rejected') {
         const msg =
           statsRes.reason?.message ||
-          (isMarathi ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment statistics.');
+          (mr ? 'पेमेंट माहिती लोड करताना त्रुटी आली.' : 'Failed to load payment statistics.');
         setLoadError(msg);
-        toast.error(msg);
+        if (!silent) toast.error(msg);
       }
 
       if (payRes.status === 'fulfilled') {
         setPayments(payRes.value?.data?.payments || []);
       } else if (statsRes.status === 'fulfilled') {
-        const msg = payRes.reason?.message || (isMarathi ? 'पेमेंट यादी लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
-        toast.error(msg);
+        const msg = payRes.reason?.message || (mr ? 'पेमेंट यादी लोड करताना त्रुटी आली.' : 'Failed to load payment records.');
+        if (!silent) toast.error(msg);
       }
 
       if (invRes.status === 'fulfilled') {
@@ -152,32 +164,67 @@ export const PaymentManagementPage = () => {
       if (custRes.status === 'fulfilled') {
         setCustomers(custRes.value?.data?.customers || []);
       }
+      lastFetchedAtRef.current = Date.now();
+      setLastSyncedAt(new Date());
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
+      setSyncing(false);
     }
-  }, [isMarathi]);
+  }, []);
+
+  const scheduleRealtimeSync = useCallback(() => {
+    if (sseRefreshTimerRef.current) {
+      clearTimeout(sseRefreshTimerRef.current);
+    }
+    sseRefreshTimerRef.current = setTimeout(() => {
+      sseRefreshTimerRef.current = null;
+      fetchData(true, { silent: true });
+    }, 600);
+  }, [fetchData]);
 
   useEffect(() => {
     fetchData();
+    return () => {
+      if (sseRefreshTimerRef.current) {
+        clearTimeout(sseRefreshTimerRef.current);
+      }
+    };
   }, [fetchData]);
 
   const { realtimeStatus, isLive } = useAttendanceRealtime({
     enabled: true,
     onPaymentEvent: useCallback((evt) => {
-      fetchData(true, { silent: true });
+      scheduleRealtimeSync();
       if (evt?.action === 'PAYMENT_SUBMITTED') {
         toast(
-          isMarathi
+          isMarathiRef.current
             ? `नवीन UPI पेमेंट पडताळणीसाठी आले: ₹${Number(evt.amount || 0).toLocaleString('en-IN')}`
             : `New UPI payment awaiting verification: ₹${Number(evt.amount || 0).toLocaleString('en-IN')}`,
           { icon: '💳' }
         );
       }
-    }, [fetchData, isMarathi]),
+    }, [scheduleRealtimeSync]),
     onReconnect: useCallback(() => {
-      fetchData(true, { silent: true });
-    }, [fetchData]),
+      scheduleRealtimeSync();
+    }, [scheduleRealtimeSync]),
   });
+
+  // Refresh when returning to the browser tab after >15s (e.g. after checking UPI/WhatsApp app)
+  useEffect(() => {
+    const handleFocusSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastFetchedAtRef.current > 15000) {
+        fetchData(true, { silent: true });
+      }
+    };
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
+    return () => {
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
+    };
+  }, [fetchData]);
 
   // Polling fallback if SSE is unavailable
   useEffect(() => {
@@ -380,6 +427,11 @@ export const PaymentManagementPage = () => {
               <span className={`w-1.5 h-1.5 rounded-full ${realtimeBadge.dot}`} />
               <span>{realtimeBadge.label}</span>
             </span>
+            {lastSyncedAt && (
+              <span className="text-[11px] font-semibold text-stone-500">
+                {isMarathi ? 'अपडेट:' : 'Synced:'} {formatTimeIST(lastSyncedAt, isMarathi)}
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-stone-500 font-semibold mt-0.5">
             {isMarathi
@@ -416,7 +468,7 @@ export const PaymentManagementPage = () => {
             className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white hover:bg-[#F0F6F2] text-[#205D48] border border-[#EAE3D2] rounded-xl cursor-pointer"
             title={isMarathi ? 'रिफ्रेश' : 'Refresh'}
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading || syncing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -1128,7 +1180,7 @@ export const PaymentManagementPage = () => {
         invoices={invoices}
         payments={payments}
         prefill={recordModal.prefill}
-        onSaved={fetchData}
+        onSaved={() => fetchData(true, { silent: true })}
         isMarathi={isMarathi}
       />
 
@@ -1136,7 +1188,7 @@ export const PaymentManagementPage = () => {
         target={verifyTarget.payment}
         mode={verifyTarget.mode}
         onClose={() => setVerifyTarget({ payment: null, mode: null })}
-        onCompleted={fetchData}
+        onCompleted={() => fetchData(true, { silent: true })}
         isMarathi={isMarathi}
       />
 
