@@ -16,6 +16,8 @@ const STATIC_TTL_RULES = [
   { prefix: '/reports', ttlMs: 20_000 },
   { prefix: '/invoices', ttlMs: 15_000 },
   { prefix: '/payments', ttlMs: 10_000, exact: true },
+  { prefix: '/subscriptions', ttlMs: 15_000 },
+  { prefix: '/notifications', ttlMs: 15_000 },
   { prefix: '/customers', ttlMs: 15_000 },
 ];
 
@@ -29,6 +31,7 @@ const MUTATION_INVALIDATION_RULES = [
   { match: '/customers', prefixes: ['/customers', '/admin/dashboard-stats', '/payments', '/customers/qr-pass', '/admin/ration-planner'] },
   { match: '/attendance', prefixes: ['/attendance', '/admin/dashboard-stats', '/reports', '/admin/ration-planner'] },
   { match: '/extra-meals', prefixes: ['/extra-meals', '/admin/dashboard-stats', '/reports', '/admin/ration-planner'] },
+  { match: '/notifications', prefixes: ['/notifications'] },
 ];
 
 const ttlCache = new Map();

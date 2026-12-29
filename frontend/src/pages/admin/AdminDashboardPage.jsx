@@ -99,7 +99,6 @@ export const AdminDashboardPage = () => {
   const { t, isMarathi } = useLanguage();
 
   const [stats, setStats] = useState(null);
-  const [rationData, setRationData] = useState(null);
   const [customersList, setCustomersList] = useState([]);
   const [subscriptionsList, setSubscriptionsList] = useState([]);
   const [paymentsList, setPaymentsList] = useState([]);
@@ -112,6 +111,8 @@ export const AdminDashboardPage = () => {
   const [lastUpdated, setLastUpdated] = useState(null);
   const requestInFlightRef = useRef(false);
   const hasStatsRef = useRef(false);
+  const isMarathiRef = useRef(isMarathi);
+  isMarathiRef.current = isMarathi;
 
   // Customer List Filters
   const [customerSearch, setCustomerSearch] = useState('');
@@ -138,21 +139,20 @@ export const AdminDashboardPage = () => {
 
       try {
         const todayStr = getTodayISTStr();
-        const [statsRes, rationRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
-          api.get('/admin/dashboard-stats', { params: { attendanceRange: '7d' } }),
-          api.get('/admin/ration-planner').catch(() => null),
-          api.get('/customers', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { customers: [] } })),
-          api.get('/subscriptions', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { subscriptions: [] } })),
-          api.get('/payments', { params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
-          api.get('/extra-meals/requests', { params: { page: 1, limit: 20 } }).catch(() => ({ data: { requests: [] } })),
-          api.get('/attendance', { params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
+        const reqOpts = isManualRefresh ? { forceRefresh: true } : {};
+        const [statsRes, custRes, subRes, payRes, mealReqRes, attRes] = await Promise.all([
+          api.get('/admin/dashboard-stats', { ...reqOpts, params: { attendanceRange: '7d' } }),
+          api.get('/customers', { ...reqOpts, params: { page: 1, limit: 100 } }).catch(() => ({ data: { customers: [] } })),
+          api.get('/subscriptions', { ...reqOpts, params: { page: 1, limit: 100 } }).catch(() => ({ data: { subscriptions: [] } })),
+          api.get('/payments', { ...reqOpts, params: { page: 1, limit: 100 } }).catch(() => ({ data: { payments: [] } })),
+          api.get('/extra-meals/requests', { ...reqOpts, params: { page: 1, limit: 20 } }).catch(() => ({ data: { requests: [] } })),
+          api.get('/attendance', { ...reqOpts, params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
         ]);
 
         if (statsRes?.data) {
           setStats(statsRes.data);
           hasStatsRef.current = true;
         }
-        if (rationRes?.data) setRationData(rationRes.data);
         setCustomersList(custRes?.data?.customers || []);
         setSubscriptionsList(subRes?.data?.subscriptions || []);
         setPaymentsList(payRes?.data?.payments || []);
@@ -169,7 +169,7 @@ export const AdminDashboardPage = () => {
       } catch (err) {
         setError(
           err?.message ||
-            (isMarathi ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.')
+            (isMarathiRef.current ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.')
         );
       } finally {
         setLoading(false);
@@ -177,7 +177,7 @@ export const AdminDashboardPage = () => {
         requestInFlightRef.current = false;
       }
     },
-    [isMarathi]
+    []
   );
 
   const sseRefreshTimerRef = useRef(null);
