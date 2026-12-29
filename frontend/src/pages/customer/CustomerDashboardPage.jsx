@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  UtensilsCrossed,
   LogOut,
   Phone,
   Download,
@@ -342,9 +341,11 @@ export const CustomerDashboardPage = () => {
       <header className="bg-[#1F5C3D] text-white shadow-sm sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-              <UtensilsCrossed className="w-5 h-5 text-white" />
-            </div>
+            <img
+              src="/icons/icon-192x192.png"
+              alt={isMarathi ? 'बारामती मेसवाला लोगो' : 'Baramati Messwala Logo'}
+              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-[#FFC94A]/40"
+            />
             <h1 className="text-sm sm:text-lg font-bold tracking-tight truncate">
               {isMarathi ? 'बारामती मेसवाला - माझे खाते' : 'Baramati Messwala - My Account'}
             </h1>

@@ -327,9 +327,11 @@ export const AdminLayout = () => {
 
   const renderBrandBlock = (compact = false) => (
     <div className="flex items-center gap-2.5 min-w-0">
-      <div className="w-9 h-9 rounded-xl bg-[#FFC94A] text-[#123F30] flex items-center justify-center font-black text-sm shadow-xs shrink-0">
-        BM
-      </div>
+      <img
+        src="/icons/icon-192x192.png"
+        alt={isMarathi ? 'बारामती मेसवाला लोगो' : 'Baramati Messwala Logo'}
+        className="w-9 h-9 rounded-xl object-cover shadow-xs shrink-0 border border-[#FFC94A]/40"
+      />
       {!compact && (
         <div className="min-w-0">
           <div className="font-extrabold text-sm text-white tracking-tight truncate leading-tight">

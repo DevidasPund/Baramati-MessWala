@@ -81,9 +81,11 @@ export const CustomerLayout = () => {
         <header className="bg-[#1F5C3D] text-white sticky top-0 z-40 shadow-sm border-b border-[#17482f]">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link to="/customer/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF6ED] text-[#205D48] flex items-center justify-center shadow-xs shrink-0">
-              <UtensilsCrossed className="w-5 h-5" />
-            </div>
+            <img
+              src="/icons/icon-192x192.png"
+              alt={isMarathi ? 'बारामती मेसवाला लोगो' : 'Baramati Messwala Logo'}
+              className="w-9 h-9 rounded-xl object-cover shadow-xs shrink-0 border border-[#FFC94A]/40"
+            />
             <div className="min-w-0">
               <div className="font-extrabold text-sm sm:text-base leading-tight truncate">
                 {t('brand.name')}

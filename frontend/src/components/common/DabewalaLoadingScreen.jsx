@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UtensilsCrossed, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { checkServerHealth } from '../../services/api';
 
@@ -79,8 +79,12 @@ export const DabewalaLoadingScreen = ({ message, onRetry }) => {
       <div className="relative z-10 flex flex-col items-center text-center max-w-sm px-4">
         {/* Brand Emblem */}
         <div className="relative mb-3">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#FAF6ED] border-[3.5px] border-[#FFC94A] shadow-2xl shadow-black/50 flex items-center justify-center transition-transform transform">
-            <UtensilsCrossed className="w-10 h-10 sm:w-12 sm:h-12 text-[#205D48]" strokeWidth={2.5} />
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#FAF6ED] border-[3.5px] border-[#FFC94A] shadow-2xl shadow-black/50 flex items-center justify-center overflow-hidden transition-transform transform">
+            <img
+              src="/icons/icon-192x192.png"
+              alt={isMarathi ? 'बारामती मेसवाला लोगो' : 'Baramati Messwala Logo'}
+              className="w-full h-full object-cover"
+            />
           </div>
           {/* Subtle warm halo */}
           <div className="absolute -inset-1 rounded-full border border-[#FFC94A]/40 pointer-events-none" />
