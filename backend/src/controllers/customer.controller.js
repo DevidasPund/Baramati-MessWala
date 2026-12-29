@@ -7,7 +7,11 @@ import { whatsappService } from '../integrations/whatsapp.js';
 import { sanitizeTenDigitPhone } from '../utils/phoneSanitizer.js';
 import { getTodayIST, getCurrentHourIST, getStartOfDayIST, getEndOfDayIST, getCurrentHoursMinutesIST } from '../utils/timezone.js';
 import { getBusinessConfig, checkMealCutoffPassed } from '../utils/businessConfig.js';
-import { calculateCustomerBalance } from '../services/billingCalculator.js';
+import {
+  calculateCustomerBalance,
+  classifyCustomerBillingMode,
+  calculatePayPerMealBalance,
+} from '../services/billingCalculator.js';
 import { getNextCustomerCode, executeCustomerCreationWithRetry } from '../utils/customerCodeGenerator.js';
 import { issueSignedCustomerQrToken } from '../utils/qrToken.js';
 import { ensureBcryptHash } from '../utils/passwordPolicy.js';
@@ -1058,12 +1062,12 @@ export const getCustomerDashboard = async (req, res, next) => {
     const endOfMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(endOfMonth.getUTCDate()).padStart(2, '0')}`;
 
     // Parallel fetch
-    const [customer, allTimeMealsCount, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData, allCustomerPayments] = await Promise.all([
+    const [customer, allTimeMealsCount, monthlyAttendances, todayMenu, todayDabbas, recentFeedback, balanceData, allCustomerPayments, allApprovedExtras] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         include: {
           subscriptions: {
-            where: { status: 'ACTIVE' },
+            where: { status: { in: ['ACTIVE', 'PAUSED'] } },
             include: { plan: true },
             orderBy: { createdAt: 'desc' },
           },
@@ -1095,11 +1099,19 @@ export const getCustomerDashboard = async (req, res, next) => {
         orderBy: { createdAt: 'desc' },
         select: { id: true, amount: true, status: true, verifiedAt: true, createdAt: true },
       }),
+      prisma.extraMeal.findMany({
+        where: { customerId, status: 'APPROVED' },
+        select: { totalAmount: true, status: true },
+      }),
     ]);
 
     const activeSubsList = customer?.subscriptions || [];
-    const activeSub = selectCurrentValidSubscription(activeSubsList, todayStr);
-    const upcomingSub = selectUpcomingSubscription(activeSubsList, todayStr);
+    const activeOnlySubs = activeSubsList.filter((s) => s.status === 'ACTIVE');
+    const pausedSub = activeSubsList.find((s) => s.status === 'PAUSED') || null;
+    const activeSub = selectCurrentValidSubscription(activeOnlySubs, todayStr);
+    const upcomingSub = selectUpcomingSubscription(activeOnlySubs, todayStr);
+    const billingMode = classifyCustomerBillingMode(activeSubsList);
+    const displaySub = activeSub || pausedSub || upcomingSub || null;
 
     // Plan progress calculation
     let planName = activeSub?.plan?.name || upcomingSub?.plan?.name || 'Lunch + Dinner plan';
@@ -1201,13 +1213,15 @@ export const getCustomerDashboard = async (req, res, next) => {
         ownerUpiName: config.ownerUpiName,
       },
       plan: {
-        name: planName,
-        status: activeSub ? 'ACTIVE' : upcomingSub ? 'UPCOMING' : 'NONE',
-        startDate: activeSub?.startDate || upcomingSub?.startDate || null,
-        endDate: activeSub?.endDate || upcomingSub?.endDate || null,
-        includedMeals: activeSub?.plan?.includedMeals || upcomingSub?.plan?.includedMeals || [],
+        name: displaySub?.plan?.name || (billingMode === 'PAY_PER_MEAL' ? 'Pay Per Meal' : planName),
+        billingMode,
+        status: activeSub ? 'ACTIVE' : pausedSub ? 'PAUSED' : upcomingSub ? 'UPCOMING' : 'NONE',
+        startDate: displaySub?.startDate || null,
+        endDate: displaySub?.endDate || null,
+        amount: Number(displaySub?.amount || 0),
+        includedMeals: displaySub?.plan?.includedMeals || [],
         daysLeft,
-        totalDays: activeSub?.plan?.durationDays || upcomingSub?.plan?.durationDays || 30,
+        totalDays: displaySub?.plan?.durationDays || 30,
         progressPercent,
       },
       upcomingSubscription: upcomingSub
@@ -1274,13 +1288,23 @@ export const getCustomerDashboard = async (req, res, next) => {
             ? 'REJECTED'
             : 'NONE';
 
+        const payPerMeal = calculatePayPerMealBalance({
+          verifiedPayments: verifiedPaymentsList,
+          approvedExtraMeals: allApprovedExtras,
+          attendanceCount: allTimeMealsCount,
+          perMealRate: config.defaultPerMealRate || 70,
+        });
+
         return {
+          billingMode,
           pendingBalance: balanceData.pendingBalance,
           paidThisMonth: balanceData.paidThisMonth,
           breakdown: balanceData.breakdown,
           totalSubscriptionAmount,
           totalPaid,
           remainingAmount,
+          availableBalance: payPerMeal.availableBalance,
+          payPerMeal,
           pendingPaymentAmount,
           pendingPaymentCount: pendingPaymentsList.length,
           verificationStatus,

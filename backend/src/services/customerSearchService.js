@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/db.js';
 import { countActiveCustomers } from './activeCustomerService.js';
+import { classifyCustomerBillingMode } from './billingCalculator.js';
 import { getTodayIST } from '../utils/timezone.js';
 
 const getCurrentMonthBoundsStringsIST = (now = new Date()) => {
@@ -543,13 +544,20 @@ export const queryAdminCustomers = async (query = {}, prismaClient = prisma, now
   const pageIdsList = rawCustomers.map((c) => c.id);
   const { startOfMonthStr, endOfMonthStr } = getCurrentMonthBoundsStringsIST(now);
 
-  const [monthlyAttendanceGroups, paymentStatusGroups] = pageIdsList.length
+  const [monthlyAttendanceGroups, allTimeAttendanceGroups, paymentStatusGroups] = pageIdsList.length
     ? await Promise.all([
         prismaClient.attendance.groupBy({
           by: ['customerId'],
           where: {
             customerId: { in: pageIdsList },
             date: { gte: startOfMonthStr, lte: endOfMonthStr },
+          },
+          _count: { id: true },
+        }),
+        prismaClient.attendance.groupBy({
+          by: ['customerId'],
+          where: {
+            customerId: { in: pageIdsList },
           },
           _count: { id: true },
         }),
@@ -562,10 +570,13 @@ export const queryAdminCustomers = async (query = {}, prismaClient = prisma, now
           _sum: { amount: true },
         }),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const tiffinsByCustomer = new Map(
     monthlyAttendanceGroups.map((g) => [g.customerId, Number(g._count?.id || 0)])
+  );
+  const allTimeMealsByCustomer = new Map(
+    allTimeAttendanceGroups.map((g) => [g.customerId, Number(g._count?.id || 0)])
   );
   const verifiedPaidByCustomer = new Map();
   const pendingVerifyByCustomer = new Map();
@@ -588,11 +599,21 @@ export const queryAdminCustomers = async (query = {}, prismaClient = prisma, now
     const paymentStatus =
       pendingBalance <= 0 ? 'PAID' : hasOverdue ? 'OVERDUE' : 'PENDING';
 
+    const billingMode = classifyCustomerBillingMode(c.subscriptions || []);
+    const verifiedPaidAmount = verifiedPaidByCustomer.get(c.id) || 0;
+    const allTimeMeals = allTimeMealsByCustomer.get(c.id) || 0;
+    const availableBalance =
+      billingMode === 'PAY_PER_MEAL'
+        ? verifiedPaidAmount - allTimeMeals * 70
+        : null;
+
     return {
       ...c,
+      billingMode,
+      availableBalance,
       pendingBalance,
       monthlyTiffinsUsed: tiffinsByCustomer.get(c.id) || 0,
-      verifiedPaidAmount: verifiedPaidByCustomer.get(c.id) || 0,
+      verifiedPaidAmount,
       pendingVerificationAmount: pendingVerifyByCustomer.get(c.id) || 0,
       paymentStatus,
     };

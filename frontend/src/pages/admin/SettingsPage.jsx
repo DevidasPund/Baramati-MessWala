@@ -48,6 +48,37 @@ export const SettingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [changingPw, setChangingPw] = useState(false);
+
+  const handleChangeAdminPassword = async (e) => {
+    e.preventDefault();
+    if (!pwForm.currentPassword || !pwForm.newPassword) {
+      toast.error(isMarathi ? 'कृपया जुना आणि नवीन पासवर्ड भरा.' : 'Please enter current and new password.');
+      return;
+    }
+    if (pwForm.newPassword.length < 6) {
+      toast.error(isMarathi ? 'नवीन पासवर्ड किमान ६ अक्षरांचा असावा.' : 'New password must be at least 6 characters.');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      toast.error(isMarathi ? 'नवीन पासवर्ड जुळत नाही.' : 'New passwords do not match.');
+      return;
+    }
+    setChangingPw(true);
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      toast.success(isMarathi ? 'अ‍ॅडमिन पासवर्ड यशस्वीरित्या बदलला!' : 'Admin password changed successfully!');
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || (isMarathi ? 'पासवर्ड बदलता आला नाही.' : 'Failed to change password.'));
+    } finally {
+      setChangingPw(false);
+    }
+  };
 
   const handleManualBackup = async () => {
     setBackingUp(true);
@@ -468,7 +499,7 @@ export const SettingsPage = () => {
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-75"
+          className="w-full py-3.5 bg-[#1F5C3D] hover:bg-[#16452D] text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-75 cursor-pointer"
         >
           <Save className="w-4 h-4" />
           <span>
@@ -476,6 +507,63 @@ export const SettingsPage = () => {
               ? (isMarathi ? 'सेटिंग्ज जतन होत आहेत...' : 'Saving Settings...')
               : (isMarathi ? 'सर्व सेटिंग्ज सेव्ह करा' : 'Save All Settings')}
           </span>
+        </button>
+      </form>
+
+      {/* Admin Password Change Section */}
+      <form onSubmit={handleChangeAdminPassword} className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 text-slate-900 font-bold text-sm pb-2 border-b border-slate-100">
+          <ShieldCheck className="w-4 h-4 text-[#1F5C3D]" />
+          <span>{isMarathi ? 'अ‍ॅडमिन पासवर्ड बदला (Change Admin Password)' : 'Change Admin Password'}</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {isMarathi ? 'सध्याचा पासवर्ड' : 'Current Password'}
+            </label>
+            <input
+              type="password"
+              value={pwForm.currentPassword}
+              onChange={(e) => setPwForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F5C3D]"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {isMarathi ? 'नवीन पासवर्ड' : 'New Password'}
+            </label>
+            <input
+              type="password"
+              minLength={6}
+              value={pwForm.newPassword}
+              onChange={(e) => setPwForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F5C3D]"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {isMarathi ? 'नवीन पासवर्डची पुष्टी करा' : 'Confirm New Password'}
+            </label>
+            <input
+              type="password"
+              minLength={6}
+              value={pwForm.confirmPassword}
+              onChange={(e) => setPwForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F5C3D]"
+              required
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={changingPw}
+          className="px-5 py-2.5 bg-[#1F5C3D] hover:bg-[#16452D] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-75"
+        >
+          {changingPw
+            ? (isMarathi ? 'पासवर्ड बदलत आहे...' : 'Updating Password...')
+            : (isMarathi ? 'पासवर्ड अपडेट करा' : 'Update Admin Password')}
         </button>
       </form>
     </div>

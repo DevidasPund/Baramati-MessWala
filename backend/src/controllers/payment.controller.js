@@ -392,6 +392,18 @@ export const createPayment = async (req, res, next) => {
         if (isPaymentNumberCollision(txErr) && attempt < 4) {
           continue;
         }
+        const targetStr = Array.isArray(txErr?.meta?.target)
+          ? txErr.meta.target.join(',')
+          : String(txErr?.meta?.target || txErr?.message || '');
+        if (
+          txErr?.code === 'P2002' &&
+          (targetStr.includes('unique_active_payment_transaction_ref') ||
+            targetStr.toLowerCase().includes('transactionref'))
+        ) {
+          return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409, {
+            code: 'DUPLICATE_TRANSACTION_REF',
+          });
+        }
         throw txErr;
       }
     }
@@ -854,6 +866,18 @@ export const recordManualOwnerPayment = async (req, res, next) => {
       } catch (txErr) {
         if (isPaymentNumberCollision(txErr) && attempt < 4) {
           continue;
+        }
+        const targetStr = Array.isArray(txErr?.meta?.target)
+          ? txErr.meta.target.join(',')
+          : String(txErr?.meta?.target || txErr?.message || '');
+        if (
+          txErr?.code === 'P2002' &&
+          (targetStr.includes('unique_active_payment_transaction_ref') ||
+            targetStr.toLowerCase().includes('transactionref'))
+        ) {
+          return errorResponse(res, 'This transaction reference (UTR) has already been submitted.', 409, {
+            code: 'DUPLICATE_TRANSACTION_REF',
+          });
         }
         throw txErr;
       }

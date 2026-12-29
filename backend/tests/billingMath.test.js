@@ -6,6 +6,10 @@ import {
   getEndOfDayIST,
   getCurrentHoursMinutesIST,
 } from '../src/utils/timezone.js';
+import {
+  classifyCustomerBillingMode,
+  calculatePayPerMealBalance,
+} from '../src/services/billingCalculator.js';
 
 /**
  * Pure calculation logic mirroring backend/src/controllers/billing.controller.js
@@ -191,5 +195,31 @@ describe('Asia/Kolkata Timezone Correctness', () => {
   test('getEndOfDayIST is exact 23:59:59.999 in IST (18:29:59.999 UTC that day)', () => {
     const endIST = getEndOfDayIST('2026-11-25');
     assert.equal(endIST.toISOString(), '2026-11-25T18:29:59.999Z');
+  });
+});
+
+describe('Option 1 Customer Classification & Pay-Per-Meal Balance', () => {
+  test('Classifies ACTIVE or PAUSED subscription as MONTHLY_SUBSCRIPTION and others as PAY_PER_MEAL', () => {
+    assert.equal(classifyCustomerBillingMode([{ status: 'ACTIVE' }]), 'MONTHLY_SUBSCRIPTION');
+    assert.equal(classifyCustomerBillingMode([{ status: 'PAUSED' }]), 'MONTHLY_SUBSCRIPTION');
+    assert.equal(classifyCustomerBillingMode([{ status: 'EXPIRED' }]), 'PAY_PER_MEAL');
+    assert.equal(classifyCustomerBillingMode([]), 'PAY_PER_MEAL');
+  });
+
+  test('Pay-Per-Meal: Paid ₹3,500 minus Expense ₹280 equals ₹3,220 available balance; PENDING/REJECTED excluded', () => {
+    const result = calculatePayPerMealBalance({
+      verifiedPayments: [
+        { amount: 3500, status: 'VERIFIED' },
+        { amount: 1000, status: 'PENDING' },
+        { amount: 500, status: 'REJECTED' },
+      ],
+      approvedExtraMeals: [],
+      attendanceCount: 4, // 4 * ₹70 = ₹280
+      perMealRate: 70,
+    });
+
+    assert.equal(result.totalApprovedDeposits, 3500);
+    assert.equal(result.totalMealCharges, 280);
+    assert.equal(result.availableBalance, 3220);
   });
 });

@@ -194,6 +194,13 @@ Baramati_MessWala/
 ├── docs/
 │   ├── api-documentation.md   # Complete REST API specification
 │   └── deployment-guide.md    # Vercel & Render deployment guide
+├── scripts/
+│   ├── backup-postgres.ps1    # PostgreSQL backup script
+│   ├── restore-postgres.ps1   # PostgreSQL restore script
+│   └── cleanup-test-data.mjs  # Safe dry-run-default staging test-data cleanup
+├── BARAMATI_MESSWALA_OWNER_GUIDE_MR.md  # Marathi owner quick-reference guide
+├── TEST_DATA_CLEANUP_GUIDE.md           # Staging test-data cleanup instructions
+├── POSTGRES_BACKUP_AND_RECOVERY_GUIDE.md
 ├── uploads/                    # Local storage for photos and receipts
 └── README.md
 ```

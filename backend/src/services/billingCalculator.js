@@ -15,6 +15,51 @@ export const toPaise = (amount) => Math.round(Number(amount || 0) * 100);
 export const toRupees = (paise) => Math.round(paise / 100);
 
 /**
+ * Option 1 Customer Classification:
+ * - Customers with an ACTIVE or PAUSED subscription => MONTHLY_SUBSCRIPTION
+ * - Customers without an active or paused subscription => PAY_PER_MEAL
+ */
+export const classifyCustomerBillingMode = (subscriptions = []) => {
+  const hasMonthly = (subscriptions || []).some(
+    (s) => s && (s.status === 'ACTIVE' || s.status === 'PAUSED')
+  );
+  return hasMonthly ? 'MONTHLY_SUBSCRIPTION' : 'PAY_PER_MEAL';
+};
+
+/**
+ * Pay-Per-Meal Balance Calculation (integer paise):
+ * Available balance = Total approved deposits - Total meal charges
+ * - Only VERIFIED payments count as deposits (PENDING & REJECTED excluded)
+ * - Meal charges = (attendanceCount * perMealRate) + approved extra meals
+ */
+export const calculatePayPerMealBalance = ({
+  verifiedPayments = [],
+  approvedExtraMeals = [],
+  attendanceCount = 0,
+  perMealRate = 70,
+} = {}) => {
+  const verifiedPaise = (verifiedPayments || [])
+    .filter((p) => !p.status || p.status === 'VERIFIED')
+    .reduce((acc, p) => acc + toPaise(p.amount), 0);
+
+  const perMealPaise = toPaise(perMealRate);
+  const attendanceChargesPaise = Math.max(0, Number(attendanceCount || 0)) * perMealPaise;
+  const extraChargesPaise = (approvedExtraMeals || [])
+    .filter((em) => !em.status || em.status === 'APPROVED')
+    .reduce((acc, em) => acc + toPaise(em.totalAmount), 0);
+
+  const totalMealChargesPaise = attendanceChargesPaise + extraChargesPaise;
+  const availablePaise = verifiedPaise - totalMealChargesPaise;
+
+  return {
+    totalApprovedDeposits: toRupees(verifiedPaise),
+    totalMealCharges: toRupees(totalMealChargesPaise),
+    availableBalance: toRupees(availablePaise),
+    perMealRate: toRupees(perMealPaise),
+  };
+};
+
+/**
  * Calculates customer balance for a given month and year
  * @param {string} customerId
  * @param {number} month 1-12
