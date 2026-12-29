@@ -70,7 +70,7 @@ const clearColdStartIndicator = () => {
  * Lightweight, deduplicated health check against GET /api/health.
  * Avoids aggressive polling by sharing any in-flight check.
  */
-export const checkServerHealth = async ({ timeoutMs = 10000 } = {}) => {
+export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
   if (activeHealthCheckPromise) {
     return activeHealthCheckPromise;
   }
@@ -88,10 +88,21 @@ export const checkServerHealth = async ({ timeoutMs = 10000 } = {}) => {
         err?.code === 'ECONNABORTED' ||
         /timeout/i.test(err?.message || '');
       const status = err?.response?.status || null;
+      const isRateLimited = status === 429;
+      const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const isWakingUp =
+        isTimeout ||
+        isRateLimited ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        (!err?.response && !isBrowserOffline);
       return {
         ok: false,
         status,
         isTimeout,
+        isRateLimited,
+        isWakingUp,
         isConnectionError: !err?.response,
         error: err?.response?.data?.message || err?.message || 'Health check failed',
       };
@@ -155,8 +166,10 @@ api.interceptors.response.use(
       error.code === 'ECONNABORTED' ||
       /timeout/i.test(error.message || '');
     const isConnectionError = !error.response;
+    const isRateLimited = status === 429;
     const isColdStartError =
       isConnectionError ||
+      isRateLimited ||
       status === 502 ||
       status === 503 ||
       status === 504 ||
@@ -165,7 +178,7 @@ api.interceptors.response.use(
 
     const isSafeMethod = (config?.method || 'get').toUpperCase() === 'GET';
 
-    // Auto-retry cold start errors up to 2 times STRICTLY for safe GET requests
+    // Auto-retry cold start / temporary 429 wake errors up to 2 times STRICTLY for safe GET requests
     // Non-GET requests (POST, PUT, DELETE) are never auto-retried to guarantee idempotency
     if (isSafeMethod && isColdStartError && config && (!config.__retryCount || config.__retryCount < 2)) {
       config.__retryCount = (config.__retryCount || 0) + 1;
@@ -181,8 +194,13 @@ api.interceptors.response.use(
         duration: 8000,
       });
 
-      // Backoff delay (3s, then 6s) before retrying
-      await new Promise((resolve) => setTimeout(resolve, 3000 * config.__retryCount));
+      // Polite backoff delay (respect Retry-After seconds up to 12s when present, otherwise 3s then 6s)
+      const retryAfterHeader = Number(error.response?.headers?.['retry-after']);
+      const delayMs =
+        Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+          ? Math.min(12000, Math.max(2000, retryAfterHeader * 1000))
+          : 3000 * config.__retryCount;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
       return api(config);
     }
 
@@ -256,6 +274,7 @@ api.interceptors.response.use(
     enrichedError.code = error.response?.data?.code || error.code;
     enrichedError.isTimeout = isTimeout;
     enrichedError.isConnectionError = isConnectionError;
+    enrichedError.isRateLimited = isRateLimited;
     enrichedError.isColdStart = isColdStartError;
     return Promise.reject(enrichedError);
   }

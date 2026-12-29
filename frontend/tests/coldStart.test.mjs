@@ -15,6 +15,8 @@ test('Phase 2: api.js implements GET-only cold-start retry, deduplicated /health
   assert.match(apiSrc, /`\$\{baseURL\}\/health`/);
   assert.match(apiSrc, /isSafeMethod\s*=\s*\(config\?\.method\s*\|\|\s*'get'\)\.toUpperCase\(\)\s*===\s*'GET'/);
   assert.match(apiSrc, /if\s*\(isSafeMethod\s*&&\s*isColdStartError/);
+  assert.match(apiSrc, /isRateLimited\s*=\s*status\s*===\s*429/);
+  assert.match(apiSrc, /enrichedError\.isRateLimited\s*=\s*isRateLimited/);
   assert.match(apiSrc, /Server is waking up\. Please wait\.\.\./);
   assert.match(apiSrc, /enrichedError\.isTimeout\s*=\s*isTimeout/);
   assert.match(apiSrc, /enrichedError\.isConnectionError\s*=\s*isConnectionError/);
@@ -30,8 +32,9 @@ test('Phase 2: DabewalaLoadingScreen and LoginPage provide slow-response notice,
   assert.match(splashSrc, /handleRetryClick/);
 
   assert.match(loginSrc, /ColdStartBanner/);
-  assert.match(loginSrc, /checkServerHealth/);
+  assert.match(loginSrc, /checkServerHealth\(\{\s*timeoutMs:\s*20000\s*\}\)/);
   assert.match(loginSrc, /err\.isTimeout/);
+  assert.match(loginSrc, /err\.isRateLimited/);
   assert.match(loginSrc, /canRetryConnection/);
 
   assert.match(translationsSrc, /coldStartTitle:\s*'Server is waking up\. Please wait\.\.\.'/);

@@ -3,7 +3,7 @@ services:
     name: messmate-backend
     env: node
     region: singapore
-    plan: starter
+    plan: free
     rootDir: backend
     buildCommand: npm install && npx prisma generate
     startCommand: node src/server.js

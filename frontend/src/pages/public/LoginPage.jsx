@@ -61,7 +61,7 @@ export const LoginPage = () => {
 
   const handleWakeServer = async () => {
     setCheckingServer(true);
-    const result = await checkServerHealth({ timeoutMs: 15000 });
+    const result = await checkServerHealth({ timeoutMs: 20000 });
     setCheckingServer(false);
     if (result.ok) {
       setCanRetryConnection(false);
@@ -72,10 +72,10 @@ export const LoginPage = () => {
           : 'Server is awake and ready. You can log in now.'
       );
     } else {
-      const msg = result.isTimeout
+      const msg = result.isTimeout || result.isRateLimited || result.isWakingUp
         ? isMarathi
-          ? 'सर्व्हर अजूनही सुरू होत आहे (Timeout). कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.'
-          : 'Server is still waking up (timeout). Please wait a few seconds and retry.'
+          ? 'मोफत सर्व्हर स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया १०–२० सेकंदांनी पुन्हा प्रयत्न करा.'
+          : 'Free server is waking up from sleep mode or temporarily busy. Please wait 10–20 seconds and retry.'
         : isMarathi
         ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट तपासा.'
         : 'Unable to connect to the server. Please check your connection.';
@@ -223,10 +223,24 @@ export const LoginPage = () => {
         setCanRetryConnection(true);
         setErrorMessage(timeoutMsg);
         toast.error(timeoutMsg);
+      } else if (err.isRateLimited || err.status === 429) {
+        const rateLimitMsg = isMarathi
+          ? 'सर्व्हर सध्या स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया काही सेकंद थांबून पुन्हा प्रयत्न करा.'
+          : 'Server is waking up or temporarily busy (HTTP 429). Please wait a few seconds and retry.';
+        setCanRetryConnection(true);
+        setErrorMessage(rateLimitMsg);
+        toast.error(rateLimitMsg);
       } else if (!err.response || err.isConnectionError) {
-        const netMsg = isMarathi
-          ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.'
-          : 'Unable to reach the server. Please check your connection and try again.';
+        const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        const netMsg =
+          err.message ||
+          (isBrowserOffline
+            ? isMarathi
+              ? 'इंटरनेट कनेक्शन बंद आहे. कृपया नेटवर्क तपासा आणि पुन्हा प्रयत्न करा.'
+              : 'No internet connection detected. Please check your network and try again.'
+            : isMarathi
+            ? 'सर्व्हरशी संपर्क होऊ शकला नाही (सर्व्हर सुरू होत असू शकतो). कृपया काही सेकंद थांबून पुन्हा प्रयत्न करा.'
+            : 'Unable to connect to the server (it may still be waking up). Please wait a few seconds and try again.');
         setCanRetryConnection(true);
         setErrorMessage(netMsg);
         toast.error(netMsg);

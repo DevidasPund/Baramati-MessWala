@@ -35,7 +35,7 @@ export const DabewalaLoadingScreen = ({ message, onRetry }) => {
   const handleRetryClick = async () => {
     setRetrying(true);
     setHealthStatus('');
-    const result = await checkServerHealth({ timeoutMs: 12000 });
+    const result = await checkServerHealth({ timeoutMs: 20000 });
     setRetrying(false);
     if (result.ok) {
       if (typeof onRetry === 'function') {
@@ -46,10 +46,10 @@ export const DabewalaLoadingScreen = ({ message, onRetry }) => {
       return;
     }
     setHealthStatus(
-      result.isTimeout
+      result.isTimeout || result.isRateLimited || result.isWakingUp
         ? isMarathi
-          ? 'सर्व्हर अजूनही सुरू होत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
-          : 'Server is still waking up (timeout). Please retry.'
+          ? 'सर्व्हर अजूनही सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.'
+          : 'Server is still waking up or temporarily busy. Please wait a few seconds and retry.'
         : isMarathi
         ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया कनेक्शन तपासा.'
         : 'Unable to reach server. Please check your connection.'
