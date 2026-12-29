@@ -316,6 +316,7 @@ export const CustomerDashboardPage = () => {
   }
 
   const customerInitial = (customer.name || 'ग').trim().charAt(0).toUpperCase();
+  const plan = data?.plan || {};
   const billingMode = balance.billingMode || plan.billingMode || 'PAY_PER_MEAL';
   const isMonthlyPlan = billingMode === 'MONTHLY_SUBSCRIPTION';
   const totalMealsAllTime =
