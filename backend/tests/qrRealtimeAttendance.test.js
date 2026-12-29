@@ -304,7 +304,7 @@ test('Real-Time Signed QR Attendance: Security, Subscriptions, Concurrency & Rol
     assert.equal(revokedBody.code, 'REVOKED_QR');
   });
 
-  await t.test('2. Subscription statuses & meal eligibility return distinct structured error codes', async () => {
+  await t.test('2. QR scan marks attendance for active customers regardless of subscription status (Pay Per Meal fallback)', async () => {
     const scanWith = async (token, mealType) => {
       const r = await fetch(`${baseUrl}/api/attendance/scan-customer-qr`, {
         method: 'POST',
@@ -315,24 +315,24 @@ test('Real-Time Signed QR Attendance: Security, Subscriptions, Concurrency & Rol
     };
 
     const paused = await scanWith(custPaused.cust.qrToken, 'LUNCH');
-    assert.equal(paused.status, 400);
-    assert.equal(paused.body.code, 'SUBSCRIPTION_PAUSED');
+    assert.equal(paused.status, 200);
+    assert.equal(paused.body.data?.planName, 'Pay Per Meal');
 
     const pending = await scanWith(custPending.cust.qrToken, 'LUNCH');
-    assert.equal(pending.status, 400);
-    assert.equal(pending.body.code, 'SUBSCRIPTION_PENDING');
+    assert.equal(pending.status, 200);
+    assert.equal(pending.body.data?.planName, 'Pay Per Meal');
 
     const cancelled = await scanWith(custCancelled.cust.qrToken, 'LUNCH');
-    assert.equal(cancelled.status, 400);
-    assert.equal(cancelled.body.code, 'SUBSCRIPTION_CANCELLED');
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.data?.planName, 'Pay Per Meal');
 
     const none = await scanWith(custNone.cust.qrToken, 'LUNCH');
-    assert.equal(none.status, 400);
-    assert.equal(none.body.code, 'SUBSCRIPTION_NOT_FOUND');
+    assert.equal(none.status, 200);
+    assert.equal(none.body.data?.planName, 'Pay Per Meal');
 
     const wrongMeal = await scanWith(custB.cust.qrToken, 'DINNER');
-    assert.equal(wrongMeal.status, 400);
-    assert.equal(wrongMeal.body.code, 'MEAL_NOT_INCLUDED');
+    assert.equal(wrongMeal.status, 200);
+    assert.equal(wrongMeal.body.data?.planName, 'Pay Per Meal');
   });
 
   await t.test('3. Multi-session SSE delivery (Admin + Owner-scoped Customer) & DB persistence + Simultaneous dedupe', async () => {

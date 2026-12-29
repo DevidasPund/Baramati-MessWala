@@ -298,13 +298,13 @@ test('QR Attendance Backend: Scan feedback metadata, validation rejections, and 
     assert.equal(unknownId.body.code, 'CUSTOMER_NOT_FOUND');
   });
 
-  await t.test('3. Expired and inactive subscriptions are rejected with clear reason', async () => {
+  await t.test('3. QR scan marks attendance for expired subscription as Pay Per Meal, while inactive customer is rejected', async () => {
     const expired = await invokeController(scanCustomerQrByStaff, {
       body: { qrToken: 'bmw_qr_expired_customer_102', mealType: 'LUNCH' },
     });
-    assert.equal(expired.status, 400);
-    assert.equal(expired.body.code, 'SUBSCRIPTION_EXPIRED');
-    assert.equal(expired.body.errors?.customer?.name, 'Sagar Kale');
+    assert.equal(expired.status, 200);
+    assert.equal(expired.body.data?.planName, 'Pay Per Meal');
+    assert.equal(expired.body.data?.customer?.name, 'Sagar Kale');
 
     const inactive = await invokeController(scanCustomerQrByStaff, {
       body: { qrToken: 'bmw_qr_inactive_customer_103', mealType: 'LUNCH' },

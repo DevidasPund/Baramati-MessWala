@@ -218,7 +218,9 @@ export const processAttendanceRecord = async ({
     isSubscriptionValidToday(subscription, effectiveDateStr)
   );
 
-  if (activeDateMatchedSubscriptions.length === 0) {
+  const isQrScanMethod = method === 'STAFF_SCANS_CUSTOMER' || method === 'CUSTOMER_SCANS_MESS';
+
+  if (activeDateMatchedSubscriptions.length === 0 && !isQrScanMethod) {
     const upcomingSub = selectUpcomingSubscription(allSubscriptions, effectiveDateStr);
     const activeOutOfRange = allSubscriptions.find((s) => s.status === 'ACTIVE');
     const pendingSub = allSubscriptions.find((s) => s.status === 'PENDING');
@@ -293,8 +295,8 @@ export const processAttendanceRecord = async ({
     (subscription) => Array.isArray(subscription.plan?.includedMeals) && subscription.plan.includedMeals.includes(mealType)
   );
 
-  // 3. Verify meal is included in at least one active subscription plan
-  if (!eligibleSubscription) {
+  // 3. Verify meal is included in at least one active subscription plan (QR scans fall back to Pay Per Meal)
+  if (!eligibleSubscription && !isQrScanMethod) {
     const primaryPlanName = activeDateMatchedSubscriptions[0]?.plan?.name || 'Active Plan';
     const mealLabel = mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता';
     return {
@@ -305,7 +307,8 @@ export const processAttendanceRecord = async ({
     };
   }
 
-  const activeSubscription = eligibleSubscription;
+  const activeSubscription = eligibleSubscription || null;
+  const resolvedPlanName = activeSubscription?.plan?.name || 'Pay Per Meal';
 
   // 4. Verify customer has not requested a meal skip for this meal & date
   const skipRequest = await db.mealRequest.findFirst({
@@ -379,7 +382,7 @@ export const processAttendanceRecord = async ({
         markedAt,
         existingScanTime: existingScanDate ? existingScanDate.toISOString() : null,
         mealType,
-        planName: activeSubscription.plan?.name || null,
+        planName: resolvedPlanName,
         reason: markedAt
           ? `आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे (Already marked at ${markedAt}).`
           : 'आजच्या या जेवणाची उपस्थिती आधीच नोंदवली आहे.',
@@ -392,7 +395,7 @@ export const processAttendanceRecord = async ({
   return {
     allowed: true,
     attendance,
-    planName: activeSubscription.plan.name,
+    planName: resolvedPlanName,
     markedAt: getCurrentHoursMinutesIST(scanDate),
   };
 };
