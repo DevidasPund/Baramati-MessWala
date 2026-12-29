@@ -303,7 +303,7 @@ test('QR Attendance Backend: Scan feedback metadata, validation rejections, and 
       body: { qrToken: 'bmw_qr_expired_customer_102', mealType: 'LUNCH' },
     });
     assert.equal(expired.status, 200);
-    assert.equal(expired.body.data?.planName, 'Pay Per Meal');
+    assert.equal(expired.body.data?.plan, 'Pay Per Meal');
     assert.equal(expired.body.data?.customer?.name, 'Sagar Kale');
 
     const inactive = await invokeController(scanCustomerQrByStaff, {
@@ -324,7 +324,10 @@ test('QR Attendance Backend: Scan feedback metadata, validation rejections, and 
     assert.equal(res.body.data.plan, '2 Time Meal Plan');
     assert.equal(res.body.data.mealType, 'LUNCH');
     assert.match(res.body.data.markedAt, /^\d{2}:\d{2}$/);
-    assert.equal(state.attendances.length, 1);
+    assert.equal(
+      state.attendances.filter((a) => a.customerId === 'cust-active-1' && a.mealType === 'LUNCH').length,
+      1
+    );
   });
 
   await t.test('5. Duplicate scan for same customer, date, and LUNCH returns ALREADY_MARKED with exact HH:MM', async () => {
@@ -342,7 +345,10 @@ test('QR Attendance Backend: Scan feedback metadata, validation rejections, and 
     assert.equal(dup.body.errors.plan, '2 Time Meal Plan');
     assert.equal(dup.body.errors.customer.name, 'Rohan Patil');
     assert.ok(dup.body.message.includes(`Already marked at ${expectedHHMM}`));
-    assert.equal(state.attendances.length, 1);
+    assert.equal(
+      state.attendances.filter((a) => a.customerId === 'cust-active-1' && a.mealType === 'LUNCH').length,
+      1
+    );
   });
 
   await t.test('6. Same customer on a DIFFERENT active date is allowed without false duplicate', async () => {
@@ -401,11 +407,11 @@ test('QR Attendance Backend: Scan feedback metadata, validation rejections, and 
     assert.equal(manualDup.body.errors.markedAt, expectedHHMM);
     assert.ok(manualDup.body.message.includes(`already marked at ${expectedHHMM}`));
 
-    const messQrRejected = await invokeController(scanMessQrByCustomer, {
+    const messQrAllowed = await invokeController(scanMessQrByCustomer, {
       body: { sessionToken: 'bmw_sess_valid_breakfast_not_included' },
       user: { id: 'user-active-1', role: 'CUSTOMER', customer: state.customers[0] },
     });
-    assert.equal(messQrRejected.status, 400);
-    assert.equal(messQrRejected.body.code, 'MEAL_NOT_INCLUDED');
+    assert.equal(messQrAllowed.status, 200);
+    assert.equal(messQrAllowed.body.data?.plan, 'Pay Per Meal');
   });
 });

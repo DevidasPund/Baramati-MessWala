@@ -316,23 +316,23 @@ test('Real-Time Signed QR Attendance: Security, Subscriptions, Concurrency & Rol
 
     const paused = await scanWith(custPaused.cust.qrToken, 'LUNCH');
     assert.equal(paused.status, 200);
-    assert.equal(paused.body.data?.planName, 'Pay Per Meal');
+    assert.equal(paused.body.data?.plan, 'Pay Per Meal');
 
     const pending = await scanWith(custPending.cust.qrToken, 'LUNCH');
     assert.equal(pending.status, 200);
-    assert.equal(pending.body.data?.planName, 'Pay Per Meal');
+    assert.equal(pending.body.data?.plan, 'Pay Per Meal');
 
     const cancelled = await scanWith(custCancelled.cust.qrToken, 'LUNCH');
     assert.equal(cancelled.status, 200);
-    assert.equal(cancelled.body.data?.planName, 'Pay Per Meal');
+    assert.equal(cancelled.body.data?.plan, 'Pay Per Meal');
 
     const none = await scanWith(custNone.cust.qrToken, 'LUNCH');
     assert.equal(none.status, 200);
-    assert.equal(none.body.data?.planName, 'Pay Per Meal');
+    assert.equal(none.body.data?.plan, 'Pay Per Meal');
 
     const wrongMeal = await scanWith(custB.cust.qrToken, 'DINNER');
     assert.equal(wrongMeal.status, 200);
-    assert.equal(wrongMeal.body.data?.planName, 'Pay Per Meal');
+    assert.equal(wrongMeal.body.data?.plan, 'Pay Per Meal');
   });
 
   await t.test('3. Multi-session SSE delivery (Admin + Owner-scoped Customer) & DB persistence + Simultaneous dedupe', async () => {

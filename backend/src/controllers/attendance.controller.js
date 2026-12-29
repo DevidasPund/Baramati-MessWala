@@ -152,6 +152,7 @@ export const processAttendanceRecord = async ({
   staffId = null,
   scanTime = null,
   notes = null,
+  allowWithoutSubscription = false,
   db = prisma,
 }) => {
   // 1. Verify customer status & account approval
@@ -218,9 +219,7 @@ export const processAttendanceRecord = async ({
     isSubscriptionValidToday(subscription, effectiveDateStr)
   );
 
-  const isQrScanMethod = method === 'STAFF_SCANS_CUSTOMER' || method === 'CUSTOMER_SCANS_MESS';
-
-  if (activeDateMatchedSubscriptions.length === 0 && !isQrScanMethod) {
+  if (activeDateMatchedSubscriptions.length === 0 && !allowWithoutSubscription) {
     const upcomingSub = selectUpcomingSubscription(allSubscriptions, effectiveDateStr);
     const activeOutOfRange = allSubscriptions.find((s) => s.status === 'ACTIVE');
     const pendingSub = allSubscriptions.find((s) => s.status === 'PENDING');
@@ -296,7 +295,7 @@ export const processAttendanceRecord = async ({
   );
 
   // 3. Verify meal is included in at least one active subscription plan (QR scans fall back to Pay Per Meal)
-  if (!eligibleSubscription && !isQrScanMethod) {
+  if (!eligibleSubscription && !allowWithoutSubscription) {
     const primaryPlanName = activeDateMatchedSubscriptions[0]?.plan?.name || 'Active Plan';
     const mealLabel = mealType === 'LUNCH' ? 'दुपारचे जेवण' : mealType === 'DINNER' ? 'रात्रीचे जेवण' : 'नाश्ता';
     return {
@@ -428,6 +427,7 @@ export const scanMessQrByCustomer = async (req, res, next) => {
       mealType: session.mealType,
       dateStr: todayStr,
       method: 'CUSTOMER_SCANS_MESS',
+      allowWithoutSubscription: true,
     });
 
     if (!result.allowed) {
@@ -534,6 +534,7 @@ export const scanCustomerQrByStaff = async (req, res, next) => {
       method: 'STAFF_SCANS_CUSTOMER',
       staffId,
       notes,
+      allowWithoutSubscription: true,
     });
 
     if (!result.allowed) {

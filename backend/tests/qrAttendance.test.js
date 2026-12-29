@@ -180,13 +180,15 @@ test('QR Attendance: Validation, Subscription Checks, Duplicate & Simultaneous S
     assert.equal(res.status, 400);
   });
 
-  await t.test('5. Expired subscription returns 400', async () => {
+  await t.test('5. Expired subscription QR scan still marks attendance as Pay Per Meal', async () => {
     const res = await fetch(`${baseUrl}/api/attendance/scan-customer-qr`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffToken}` },
       body: JSON.stringify({ qrToken: expiredUser.customer.qrToken, mealType: 'LUNCH' }),
     });
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data?.plan, 'Pay Per Meal');
   });
 
   await t.test('6. Valid active customer records LUNCH attendance (200) and blocks duplicate (400)', async () => {
