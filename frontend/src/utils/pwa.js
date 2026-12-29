@@ -14,7 +14,11 @@ export function getOfficialAppUrl() {
     typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_APP_URL
       ? String(import.meta.env.VITE_PUBLIC_APP_URL).trim().replace(/\/+$/, '')
       : '';
-  if (configured && configured.startsWith('https://') && !/localhost|127\.0\.0\.1|\[::1\]/i.test(configured)) {
+  if (
+    configured &&
+    configured.startsWith('https://') &&
+    !/localhost|127\.0\.0\.1|\[::1\]|staging/i.test(configured)
+  ) {
     return configured;
   }
   return OFFICIAL_PRODUCTION_APP_URL;

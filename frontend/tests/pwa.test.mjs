@@ -405,4 +405,9 @@ test('Official app install QR URL uses production HTTPS and PwaInstallBanner + A
   assert.match(qrCardSrc, /handleDownloadPng/);
   assert.match(qrCardSrc, /handlePrint/);
   assert.match(qrCardSrc, /handleCopyUrl/);
+
+  // Verify api.js normalizes //example.com, https://example.com, https://example.com/api, and empty string
+  const apiSrc = fs.readFileSync(path.join(FRONTEND_DIR, 'src/services/api.js'), 'utf8');
+  assert.match(apiSrc, /trimmed\.startsWith\('\/\/'\)\s*\?\s*`https:\$\{trimmed\}`\s*:\s*trimmed/);
+  assert.match(apiSrc, /withProtocol\.endsWith\('\/api'\)\s*\?\s*withProtocol\s*:\s*`\$\{withProtocol\}\/api`/);
 });
