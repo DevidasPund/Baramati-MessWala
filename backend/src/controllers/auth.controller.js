@@ -323,6 +323,11 @@ export const login = async (req, res, next) => {
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
+      console.warn('[Auth] Login failed: INVALID_PASSWORD', {
+        userId: user.id,
+        role: user.role,
+        loginMode: loginMode || 'DEFAULT',
+      });
       return res.status(401).json({
         success: false,
         code: 'INVALID_PASSWORD',
