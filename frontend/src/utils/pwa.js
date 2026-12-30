@@ -3,7 +3,7 @@
  * Pure helpers accept optional runtime adapters so Node unit tests can exercise all branches.
  */
 
-export const OFFICIAL_PRODUCTION_APP_URL = 'https://baramati-messwala-1.onrender.com';
+export const OFFICIAL_PRODUCTION_APP_URL = 'https://baramati-messwala.web.app';
 
 /**
  * Returns the official HTTPS production URL for QR code generation.

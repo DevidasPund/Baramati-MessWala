@@ -1,6 +1,7 @@
 {
   "projects": {
-    "default": "demo-messmate-local",
+    "default": "baramati-messwala",
+    "production": "baramati-messwala",
     "staging": "messmate-staging"
   }
 }

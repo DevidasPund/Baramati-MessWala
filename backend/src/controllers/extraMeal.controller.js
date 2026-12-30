@@ -187,7 +187,7 @@ export const createMealRequest = async (req, res, next) => {
 📝 कारण: ${reason || 'दिलेले नाही'}
 
 कृपया ॲडमिन पोर्टलवर तपासा:
-https://baramati-messwala-1.onrender.com/admin/extra-meals
+https://baramati-messwala.web.app/admin/extra-meals
 - बारामतीचा डबेवाला सिस्टीम`;
 
     const ownerWhatsAppAlertUrl = buildWhatsAppUrl(ownerPhone, alertMessage);

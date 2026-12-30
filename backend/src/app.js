@@ -49,6 +49,8 @@ const parseOriginList = (raw = '') =>
     .filter(Boolean);
 
 const CONFIRMED_PRODUCTION_ORIGINS = [
+  'https://baramati-messwala.web.app',
+  'https://baramati-messwala.firebaseapp.com',
   'https://baramati-messwala-1.onrender.com',
 ];
 
