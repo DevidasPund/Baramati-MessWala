@@ -117,12 +117,16 @@ export const FoodMenuPage = () => {
 
   const handleDeleteMenu = async () => {
     if (!deleteTargetId) return;
+    const targetId = deleteTargetId;
+    const previousMenus = menus;
+    setMenus((prev) => prev.filter((m) => m.id !== targetId));
+    setDeleteTargetId(null);
     try {
-      await api.delete(`/menu/${deleteTargetId}`);
+      await api.delete(`/menu/${targetId}`);
       toast.success(isMarathi ? 'मेनू यशस्वीरित्या हटवण्यात आला' : 'Menu deleted successfully');
-      setDeleteTargetId(null);
       fetchMenus(true);
     } catch (err) {
+      setMenus(previousMenus);
       toast.error(err?.message || (isMarathi ? 'मेनू हटवता आला नाही' : 'Failed to delete menu'));
     }
   };
@@ -197,6 +201,8 @@ export const FoodMenuPage = () => {
       );
       return;
     }
+    const previousMenus = menus;
+    setMenus((prev) => prev.map((m) => ({ ...m, isPublished: true })));
     setPublishingAll(true);
     try {
       await Promise.all(
@@ -220,6 +226,7 @@ export const FoodMenuPage = () => {
       );
       fetchMenus(true);
     } catch (err) {
+      setMenus(previousMenus);
       toast.error(err?.message || (isMarathi ? 'मेनू प्रकाशित करता आला नाही' : 'Failed to publish menu'));
     } finally {
       setPublishingAll(false);

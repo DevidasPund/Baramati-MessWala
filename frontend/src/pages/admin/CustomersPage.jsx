@@ -184,6 +184,22 @@ export const CustomersPage = () => {
   };
 
   const handleQuickApprove = async (customerId, customerName) => {
+    const previousCustomers = customers;
+    const previousSummary = summary;
+    setCustomers((prev) =>
+      prev.map((c) => (c.id === customerId ? { ...c, status: 'APPROVED' } : c))
+    );
+    if (summary) {
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              pendingApproval: Math.max(0, Number(prev.pendingApproval || 0) - 1),
+              active: Number(prev.active || 0) + 1,
+            }
+          : prev
+      );
+    }
     try {
       await api.put(`/customers/${customerId}/verify-status`, { status: 'ACTIVE' });
       toast.success(
@@ -193,15 +209,22 @@ export const CustomersPage = () => {
       );
       fetchCustomers();
     } catch (err) {
+      setCustomers(previousCustomers);
+      setSummary(previousSummary);
       toast.error(err.message || (isMarathi ? 'मंजूर करताना त्रुटी आली.' : 'Approval failed.'));
     }
   };
 
   const handleDeactivateConfirm = async () => {
     if (!deactivateTarget) return;
+    const targetId = deactivateTarget.id;
+    const previousCustomers = customers;
     setDeactivating(true);
+    setCustomers((prev) =>
+      prev.map((c) => (c.id === targetId ? { ...c, status: 'INACTIVE' } : c))
+    );
     try {
-      await api.delete(`/customers/${deactivateTarget.id}`);
+      await api.delete(`/customers/${targetId}`);
       toast.success(
         isMarathi
           ? 'ग्राहक निष्क्रिय केला गेला (आर्थिक व हजेरी इतिहास सुरक्षित आहे).'
@@ -210,6 +233,7 @@ export const CustomersPage = () => {
       setDeactivateTarget(null);
       fetchCustomers();
     } catch (err) {
+      setCustomers(previousCustomers);
       toast.error(err.message || (isMarathi ? 'निष्क्रिय करता आले नाही.' : 'Deactivation failed.'));
     } finally {
       setDeactivating(false);
