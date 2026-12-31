@@ -18,7 +18,6 @@ export default defineConfig({
           }
           if (id.includes('src/pages/admin')) return 'module-admin';
           if (id.includes('src/pages/customer')) return 'module-customer';
-          if (id.includes('src/pages/public')) return 'module-public';
         },
       },
     },

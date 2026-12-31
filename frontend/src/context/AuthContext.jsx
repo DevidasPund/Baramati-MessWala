@@ -1,19 +1,26 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import { signOut } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import api, { clearApiCache } from '../services/api';
-import { auth, isFirebaseClientConfigured } from '../config/firebase';
 import { releaseSyncLock } from '../utils/offlineQueue';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
+const readStoredUser = () => {
+  try {
     const saved = localStorage.getItem('messmate_user');
     return saved ? JSON.parse(saved) : null;
-  });
+  } catch {
+    return null;
+  }
+};
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(readStoredUser);
   const [token, setToken] = useState(() => localStorage.getItem('messmate_token'));
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('messmate_token')));
+  // Only block initial render if we have a token but no cached user profile yet
+  const [loading, setLoading] = useState(() =>
+    Boolean(localStorage.getItem('messmate_token') && !readStoredUser())
+  );
   const skipNextProfileFetchRef = useRef(false);
 
   const logout = useCallback(() => {
@@ -27,11 +34,17 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('messmate_user');
     localStorage.removeItem('messmate_cached_customer_qr');
     releaseSyncLock();
-    if (isFirebaseClientConfigured && auth) {
-      signOut(auth).catch((err) => {
+    // Lazy-load Firebase Auth only during sign-out so first-time page load avoids ~390 KB bundle
+    Promise.all([import('../config/firebase'), import('firebase/auth')])
+      .then(([fbMod, authMod]) => {
+        if (fbMod.isFirebaseClientConfigured && fbMod.auth) {
+          return authMod.signOut(fbMod.auth);
+        }
+        return null;
+      })
+      .catch((err) => {
         console.warn('[Firebase Auth] Defensive signOut error:', err?.message || err);
       });
-    }
   }, []);
 
   useEffect(() => {
