@@ -1,14 +1,14 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { mapApiErrorMessage } from '../i18n/apiErrors';
+import { mapApiErrorMessage } from '../i18n/apiErrors.js';
 import {
   executeDedupedGet,
   invalidateCacheForMutation,
   clearApiCache,
-} from './apiCache';
+} from './apiCache.js';
 
 // Normalize VITE_API_URL to ensure /api suffix is present and trailing slashes are handled
-const rawApiUrl = import.meta.env.VITE_API_URL;
+const rawApiUrl = import.meta.env?.VITE_API_URL;
 let baseURL = '/api';
 
 if (rawApiUrl && typeof rawApiUrl === 'string') {
@@ -19,7 +19,7 @@ if (rawApiUrl && typeof rawApiUrl === 'string') {
   }
 }
 
-if (import.meta.env.PROD && baseURL.startsWith('/')) {
+if (import.meta.env?.PROD && baseURL.startsWith('/')) {
   console.warn('[MessMate API] VITE_API_URL is not set to an absolute backend URL in production; falling back to relative /api.');
 }
 
@@ -32,6 +32,38 @@ const api = axios.create({
 let coldStartTimer = null;
 let inFlightRequests = 0;
 let activeHealthCheckPromise = null;
+let activeWakePromise = null;
+let activeWakeAbortController = null;
+let activeWakeSleepTimer = null;
+let activeWakeRejectSleep = null;
+
+export const MAX_WAKE_WAIT_MS = 90000;
+export const WAKE_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 10000];
+
+export const getHealthUrl = () => {
+  const root = baseURL.replace(/\/api\/?$/, '');
+  return root ? `${root}/health` : '/health';
+};
+
+export const getNextWakeDelayMs = (attemptIndex = 0) =>
+  WAKE_RETRY_DELAYS_MS[Math.min(Math.max(0, attemptIndex), WAKE_RETRY_DELAYS_MS.length - 1)];
+
+export const isServerWakeActive = () => Boolean(activeWakePromise);
+
+export const abortServerWake = () => {
+  if (activeWakeAbortController) {
+    activeWakeAbortController.abort();
+    activeWakeAbortController = null;
+  }
+  if (activeWakeSleepTimer) {
+    clearTimeout(activeWakeSleepTimer);
+    activeWakeSleepTimer = null;
+  }
+  if (activeWakeRejectSleep) {
+    activeWakeRejectSleep(new Error('WAKE_ABORTED'));
+    activeWakeRejectSleep = null;
+  }
+};
 
 const isEnglishSelected = () => {
   try {
@@ -41,33 +73,168 @@ const isEnglishSelected = () => {
   }
 };
 
-const getColdStartToastText = (attempt = 0) => {
+const emitColdStartEvent = (detail) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('messmate:cold-start', { detail }));
+  }
+};
+
+const getColdStartToastText = (elapsedSeconds = 0) => {
   const en = isEnglishSelected();
-  if (attempt > 0) {
+  if (elapsedSeconds > 0) {
     return en
-      ? `Server is waking up. Please wait... (Retry ${attempt}/2)`
-      : `सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${attempt}/2)`;
+      ? `Server is waking up. Please wait... (${elapsedSeconds}s / 90s)`
+      : `सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${elapsedSeconds}s / 90s)`;
   }
   return en
     ? 'Server is waking up. Please wait...'
     : 'सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…';
 };
 
-const clearColdStartIndicator = () => {
+const clearColdStartIndicator = (status = 'ready') => {
   if (coldStartTimer) {
     clearTimeout(coldStartTimer);
     coldStartTimer = null;
   }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('messmate:cold-start', { detail: { active: false, attempt: 0, maxAttempts: 2 } })
-    );
-  }
+  emitColdStartEvent({
+    active: false,
+    attempt: 0,
+    elapsedSeconds: 0,
+    maxWaitSeconds: 90,
+    progressPct: status === 'ready' ? 100 : 0,
+    status,
+  });
   toast.dismiss('server-cold-start');
 };
 
 /**
- * Lightweight, deduplicated health check against GET /api/health.
+ * Shared 90-second wake-up manager with increasing backoff (1s, 2s, 4s, 8s, 10s, 10s...).
+ * Multiple callers share the same activeWakePromise so duplicate /health requests are never sent.
+ */
+export const ensureServerAwake = ({
+  maxWaitMs = MAX_WAKE_WAIT_MS,
+  healthUrl = getHealthUrl(),
+  fetcher = null,
+} = {}) => {
+  if (activeWakePromise) {
+    return activeWakePromise;
+  }
+
+  activeWakePromise = (async () => {
+    const startedAt = Date.now();
+    let attempt = 0;
+
+    while (true) {
+      const elapsedMs = Date.now() - startedAt;
+      const remainingMs = maxWaitMs - elapsedMs;
+      if (remainingMs <= 0) {
+        clearColdStartIndicator('timeout');
+        return {
+          ok: false,
+          isTimeout: true,
+          elapsedMs,
+          attempts: attempt,
+          error: 'Server wake-up timed out after 90 seconds.',
+        };
+      }
+
+      const controller = new AbortController();
+      activeWakeAbortController = controller;
+      const attemptTimeout = Math.min(10000, remainingMs);
+      const timeoutId = setTimeout(() => controller.abort(), attemptTimeout);
+
+      try {
+        const res = fetcher
+          ? await fetcher(healthUrl, { signal: controller.signal, timeout: attemptTimeout })
+          : await axios.get(healthUrl, { signal: controller.signal, timeout: attemptTimeout });
+        clearTimeout(timeoutId);
+        activeWakeAbortController = null;
+
+        if (res && res.status >= 200 && res.status < 300) {
+          clearColdStartIndicator('ready');
+          return {
+            ok: true,
+            status: res.status,
+            data: res.data,
+            elapsedMs: Date.now() - startedAt,
+            attempts: attempt + 1,
+          };
+        }
+      } catch (err) {
+        clearTimeout(timeoutId);
+        activeWakeAbortController = null;
+        if (err?.message === 'WAKE_ABORTED') {
+          clearColdStartIndicator('aborted');
+          return { ok: false, aborted: true, elapsedMs: Date.now() - startedAt, attempts: attempt + 1 };
+        }
+        const errStatus = err?.response?.status;
+        if (errStatus === 401 || errStatus === 403) {
+          clearColdStartIndicator('error');
+          return {
+            ok: false,
+            status: errStatus,
+            isAuthError: true,
+            elapsedMs: Date.now() - startedAt,
+            attempts: attempt + 1,
+            error: err?.message || 'Unauthorized',
+          };
+        }
+      }
+
+      const afterAttemptElapsed = Date.now() - startedAt;
+      const afterRemaining = maxWaitMs - afterAttemptElapsed;
+      if (afterRemaining <= 0) {
+        clearColdStartIndicator('timeout');
+        return {
+          ok: false,
+          isTimeout: true,
+          elapsedMs: afterAttemptElapsed,
+          attempts: attempt + 1,
+          error: 'Server wake-up timed out after 90 seconds.',
+        };
+      }
+
+      const delayMs = Math.min(getNextWakeDelayMs(attempt), afterRemaining);
+      attempt += 1;
+      const elapsedSeconds = Math.max(1, Math.round(afterAttemptElapsed / 1000));
+      const maxWaitSeconds = Math.round(maxWaitMs / 1000);
+      const progressPct = Math.min(92, Math.max(15, Math.round((afterAttemptElapsed / maxWaitMs) * 100)));
+
+      emitColdStartEvent({
+        active: true,
+        attempt,
+        elapsedSeconds,
+        maxWaitSeconds,
+        progressPct,
+        status: 'waking',
+      });
+
+      try {
+        await new Promise((resolve, reject) => {
+          activeWakeRejectSleep = reject;
+          activeWakeSleepTimer = setTimeout(() => {
+            activeWakeSleepTimer = null;
+            activeWakeRejectSleep = null;
+            resolve();
+          }, delayMs);
+        });
+      } catch {
+        clearColdStartIndicator('aborted');
+        return { ok: false, aborted: true, elapsedMs: Date.now() - startedAt, attempts: attempt };
+      }
+    }
+  })().finally(() => {
+    activeWakePromise = null;
+    activeWakeAbortController = null;
+    activeWakeSleepTimer = null;
+    activeWakeRejectSleep = null;
+  });
+
+  return activeWakePromise;
+};
+
+/**
+ * Lightweight, deduplicated health check against GET /health.
  * Avoids aggressive polling by sharing any in-flight check.
  */
 export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
@@ -75,8 +242,11 @@ export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
     return activeHealthCheckPromise;
   }
 
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
   activeHealthCheckPromise = axios
-    .get(`${baseURL}/health`, { timeout: timeoutMs })
+    .get(getHealthUrl(), { timeout: timeoutMs, signal: controller.signal })
     .then((res) => ({
       ok: res.status >= 200 && res.status < 300,
       status: res.status,
@@ -86,7 +256,8 @@ export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
     .catch((err) => {
       const isTimeout =
         err?.code === 'ECONNABORTED' ||
-        /timeout/i.test(err?.message || '');
+        err?.name === 'CanceledError' ||
+        /timeout|abort/i.test(err?.message || '');
       const status = err?.response?.status || null;
       const isRateLimited = status === 429;
       const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -108,6 +279,7 @@ export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
       };
     })
     .finally(() => {
+      clearTimeout(timerId);
       activeHealthCheckPromise = null;
     });
 
@@ -126,14 +298,13 @@ api.interceptors.request.use(
     if (!coldStartTimer && !config?.skipColdStartBanner) {
       coldStartTimer = setTimeout(() => {
         if (inFlightRequests <= 0) return;
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(
-            new CustomEvent('messmate:cold-start', { detail: { active: true, attempt: 0, maxAttempts: 2 } })
-          );
-        }
-        toast.loading(getColdStartToastText(0), {
-          id: 'server-cold-start',
-          duration: 15000,
+        emitColdStartEvent({
+          active: true,
+          attempt: 1,
+          elapsedSeconds: 4,
+          maxWaitSeconds: 90,
+          progressPct: 20,
+          status: 'waking',
         });
       }, 3500);
     }
@@ -142,8 +313,8 @@ api.interceptors.request.use(
   },
   (error) => {
     inFlightRequests = Math.max(0, inFlightRequests - 1);
-    if (inFlightRequests === 0) {
-      clearColdStartIndicator();
+    if (inFlightRequests === 0 && !isServerWakeActive()) {
+      clearColdStartIndicator('ready');
     }
     return Promise.reject(error);
   }
@@ -152,8 +323,8 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     inFlightRequests = Math.max(0, inFlightRequests - 1);
-    if (inFlightRequests === 0) {
-      clearColdStartIndicator();
+    if (inFlightRequests === 0 && !isServerWakeActive()) {
+      clearColdStartIndicator('ready');
     }
     return response.data;
   },
@@ -178,34 +349,18 @@ api.interceptors.response.use(
 
     const isSafeMethod = (config?.method || 'get').toUpperCase() === 'GET';
 
-    // Auto-retry cold start / temporary 429 wake errors up to 2 times STRICTLY for safe GET requests
-    // Non-GET requests (POST, PUT, DELETE) are never auto-retried to guarantee idempotency
-    if (isSafeMethod && isColdStartError && config && (!config.__retryCount || config.__retryCount < 2)) {
-      config.__retryCount = (config.__retryCount || 0) + 1;
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(
-          new CustomEvent('messmate:cold-start', {
-            detail: { active: true, attempt: config.__retryCount, maxAttempts: 2 },
-          })
-        );
+    // Never auto-retry 401/403 or non-GET requests.
+    // For safe GET requests hitting a cold start, await the shared 90s wake-up promise and replay once.
+    if (isSafeMethod && isColdStartError && status !== 401 && status !== 403 && config && !config.__replayedAfterWake) {
+      config.__replayedAfterWake = true;
+      const wakeResult = await ensureServerAwake();
+      if (wakeResult?.ok) {
+        return api(config);
       }
-      toast.loading(getColdStartToastText(config.__retryCount), {
-        id: 'server-cold-start',
-        duration: 8000,
-      });
-
-      // Polite backoff delay (respect Retry-After seconds up to 12s when present, otherwise 3s then 6s)
-      const retryAfterHeader = Number(error.response?.headers?.['retry-after']);
-      const delayMs =
-        Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
-          ? Math.min(12000, Math.max(2000, retryAfterHeader * 1000))
-          : 3000 * config.__retryCount;
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      return api(config);
     }
 
-    if (inFlightRequests === 0) {
-      clearColdStartIndicator();
+    if (inFlightRequests === 0 && !isServerWakeActive()) {
+      clearColdStartIndicator('error');
     }
 
     const requestUrl = config?.url || '';

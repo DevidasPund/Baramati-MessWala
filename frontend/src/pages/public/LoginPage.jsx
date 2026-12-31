@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Phone,
@@ -19,7 +19,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { checkServerHealth } from '../../services/api';
+import api, { checkServerHealth, ensureServerAwake, isServerWakeActive } from '../../services/api';
 import { ColdStartBanner } from '../../components/common/StatePrimitives';
 import { PwaInstallBanner } from '../../components/common/PwaInstallBanner';
 import { useAuth } from '../../context/AuthContext';
@@ -35,9 +35,11 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [wakingForLogin, setWakingForLogin] = useState(false);
   const [checkingServer, setCheckingServer] = useState(false);
   const [canRetryConnection, setCanRetryConnection] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const loginSubmittingRef = useRef(false);
 
   // Pending approval notice modal for newly registered customers
   const [pendingNotice, setPendingNotice] = useState(null);
@@ -61,6 +63,7 @@ export const LoginPage = () => {
 
   const handleWakeServer = async () => {
     setCheckingServer(true);
+    setErrorMessage('');
     const result = await checkServerHealth({ timeoutMs: 20000 });
     setCheckingServer(false);
     if (result.ok) {
@@ -74,19 +77,21 @@ export const LoginPage = () => {
     } else {
       const msg = result.isTimeout || result.isRateLimited || result.isWakingUp
         ? isMarathi
-          ? 'मोफत सर्व्हर स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया १०–२० सेकंदांनी पुन्हा प्रयत्न करा.'
-          : 'Free server is waking up from sleep mode or temporarily busy. Please wait 10–20 seconds and retry.'
+          ? 'मोफत सर्व्हर स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
+          : 'Free server is waking up from sleep mode or temporarily busy. Please wait a few seconds and retry.'
         : isMarathi
         ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट तपासा.'
         : 'Unable to connect to the server. Please check your connection.';
+      setCanRetryConnection(true);
       setErrorMessage(msg);
-      toast.error(msg);
     }
   };
 
-  // Handle Login Submit
+  // Handle Login Submit (waits for shared 90s wake-up when server is sleeping; never retries 401/403/429)
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loginSubmittingRef.current || loading || wakingForLogin) return;
+
     setErrorMessage('');
     setCanRetryConnection(false);
     setNeedsCustomerTabSwitch(false);
@@ -94,20 +99,20 @@ export const LoginPage = () => {
     const cleanInput = identifier.trim();
 
     if (!cleanInput) {
-      const msg = isMarathi
-        ? 'कृपया आपला मोबाइल नंबर किंवा ईमेल प्रविष्ट करा.'
-        : 'Please enter your mobile number or email.';
-      setErrorMessage(msg);
-      toast.error(msg);
+      setErrorMessage(
+        isMarathi
+          ? 'कृपया आपला मोबाइल नंबर किंवा ईमेल प्रविष्ट करा.'
+          : 'Please enter your mobile number or email.'
+      );
       return;
     }
 
     if (!password) {
-      const msg = isMarathi
-        ? 'कृपया आपला पासवर्ड किंवा पिन प्रविष्ट करा.'
-        : 'Please enter your password or PIN.';
-      setErrorMessage(msg);
-      toast.error(msg);
+      setErrorMessage(
+        isMarathi
+          ? 'कृपया आपला पासवर्ड किंवा पिन प्रविष्ट करा.'
+          : 'Please enter your password or PIN.'
+      );
       return;
     }
 
@@ -116,66 +121,122 @@ export const LoginPage = () => {
     if (roleTab === 'CUSTOMER' && !cleanInput.includes('@') && !/^BMW-/i.test(cleanInput)) {
       const normalizedPhone = normalizeIndianMobileInput(cleanInput);
       if (!isValidIndianMobile(normalizedPhone)) {
-        const msg = isMarathi
-          ? 'कृपया ६, ७, ८ किंवा ९ ने सुरू होणारा वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
-          : 'Please enter a valid 10-digit Indian mobile number starting with 6-9.';
-        setErrorMessage(msg);
-        toast.error(msg);
+        setErrorMessage(
+          isMarathi
+            ? 'कृपया ६, ७, ८ किंवा ९ ने सुरू होणारा वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा.'
+            : 'Please enter a valid 10-digit Indian mobile number starting with 6-9.'
+        );
         return;
       }
       finalIdentifier = normalizedPhone;
     }
 
-    setLoading(true);
+    loginSubmittingRef.current = true;
+    const cleanPhone = normalizeIndianMobileInput(finalIdentifier);
 
-    try {
-      const cleanPhone = normalizeIndianMobileInput(finalIdentifier);
-      const res = await api.post('/auth/login', {
+    const submitLoginOnce = () =>
+      api.post('/auth/login', {
         emailOrPhone: finalIdentifier,
         phone: cleanPhone || finalIdentifier,
         password: password,
         loginMode: roleTab,
       });
 
+    const handleSuccess = (res) => {
+      if (rememberMe) {
+        localStorage.setItem('messmate_remembered_identifier', finalIdentifier);
+      } else {
+        localStorage.removeItem('messmate_remembered_identifier');
+      }
+
+      login(res.data.token, res.data.user);
+
+      const welcomeName =
+        res.data.user.customer?.name ||
+        (res.data.user.role === 'SUPER_ADMIN' || res.data.user.role === 'ADMIN'
+          ? isMarathi
+            ? 'व्यवस्थापक'
+            : 'Admin'
+          : res.data.user.staff?.name ||
+            (isMarathi ? 'वापरकर्ता' : 'User'));
+
+      toast.success(
+        isMarathi
+          ? `स्वागत आहे, ${welcomeName}!`
+          : `Welcome, ${welcomeName}!`
+      );
+
+      if (
+        res.data.mustChangePassword ||
+        res.data.user?.mustChangePassword ||
+        res.data.user?.customer?.mustChangePassword
+      ) {
+        navigate('/change-password');
+      } else if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
+        navigate('/admin/dashboard');
+      } else if (res.data.user.role === 'STAFF') {
+        navigate('/staff/dashboard');
+      } else {
+        navigate('/customer/dashboard');
+      }
+    };
+
+    try {
+      // If initial startup wake-up is already running, wait for it before submitting login
+      if (isServerWakeActive()) {
+        setWakingForLogin(true);
+        const wakeRes = await ensureServerAwake();
+        setWakingForLogin(false);
+        if (!wakeRes?.ok) {
+          setCanRetryConnection(true);
+          setErrorMessage(
+            isMarathi
+              ? 'सर्व्हर ९० सेकंदांनंतरही प्रतिसाद देत नाही. कृपया पुन्हा प्रयत्न करा.'
+              : 'Server is still unavailable after 90 seconds. Please try again.'
+          );
+          return;
+        }
+      }
+
+      setLoading(true);
+      let res;
+      try {
+        res = await submitLoginOnce();
+      } catch (firstErr) {
+        const firstStatus = firstErr?.status || firstErr?.response?.status;
+        const isTransientWakeFailure =
+          firstStatus !== 401 &&
+          firstStatus !== 403 &&
+          firstStatus !== 429 &&
+          (!firstErr.response || firstErr.isConnectionError || firstErr.isTimeout || (firstStatus >= 500 && firstStatus <= 599));
+
+        if (!isTransientWakeFailure) {
+          throw firstErr;
+        }
+
+        // Server appears to be waking up; wait for shared 90s wake-up and submit once
+        setLoading(false);
+        setWakingForLogin(true);
+        const wakeRes = await ensureServerAwake();
+        setWakingForLogin(false);
+        if (!wakeRes?.ok) {
+          setCanRetryConnection(true);
+          setErrorMessage(
+            isMarathi
+              ? 'सर्व्हर ९० सेकंदांनंतरही प्रतिसाद देत नाही. कृपया पुन्हा प्रयत्न करा.'
+              : 'Server is still unavailable after 90 seconds. Please try again.'
+          );
+          return;
+        }
+
+        setErrorMessage('');
+        setCanRetryConnection(false);
+        setLoading(true);
+        res = await submitLoginOnce();
+      }
+
       if (res?.data?.token) {
-        // Handle Remember Me (stores only the identifier, never the password)
-        if (rememberMe) {
-          localStorage.setItem('messmate_remembered_identifier', finalIdentifier);
-        } else {
-          localStorage.removeItem('messmate_remembered_identifier');
-        }
-
-        login(res.data.token, res.data.user);
-
-        const welcomeName =
-          res.data.user.customer?.name ||
-          (res.data.user.role === 'SUPER_ADMIN' || res.data.user.role === 'ADMIN'
-            ? isMarathi
-              ? 'व्यवस्थापक'
-              : 'Admin'
-            : res.data.user.staff?.name ||
-              (isMarathi ? 'वापरकर्ता' : 'User'));
-
-        toast.success(
-          isMarathi
-            ? `स्वागत आहे, ${welcomeName}!`
-            : `Welcome, ${welcomeName}!`
-        );
-
-        // Role-based redirection (mandatory password change first if flagged)
-        if (
-          res.data.mustChangePassword ||
-          res.data.user?.mustChangePassword ||
-          res.data.user?.customer?.mustChangePassword
-        ) {
-          navigate('/change-password');
-        } else if (['SUPER_ADMIN', 'ADMIN'].includes(res.data.user.role)) {
-          navigate('/admin/dashboard');
-        } else if (res.data.user.role === 'STAFF') {
-          navigate('/staff/dashboard');
-        } else {
-          navigate('/customer/dashboard');
-        }
+        handleSuccess(res);
       }
     } catch (err) {
       const resp = err.response?.data;
@@ -186,87 +247,88 @@ export const LoginPage = () => {
           message: resp.message,
         });
       } else if (resp?.code === 'ADMIN_ROLE_REQUIRED') {
-        const msg = isMarathi
-          ? 'हे विद्यार्थी / ग्राहक खाते आहे. कृपया विद्यार्थी / ग्राहक लॉगिनवर स्विच करा.'
-          : 'This is a Customer account. Please switch to Customer Login.';
         setNeedsCustomerTabSwitch(true);
-        setErrorMessage(msg);
-        toast.error(msg);
+        setErrorMessage(
+          isMarathi
+            ? 'हे विद्यार्थी / ग्राहक खाते आहे. कृपया विद्यार्थी / ग्राहक लॉगिनवर स्विच करा.'
+            : 'This is a Customer account. Please switch to Customer Login.'
+        );
       } else if (resp?.code === 'INVALID_MOBILE_FORMAT') {
-        const msg = isMarathi
-          ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा).'
-          : 'Please enter a valid 10-digit Indian mobile number.';
-        setErrorMessage(msg);
-        toast.error(msg);
+        setErrorMessage(
+          isMarathi
+            ? 'कृपया वैध १०-अंकी भारतीय मोबाइल नंबर प्रविष्ट करा (६, ७, ८ किंवा ९ ने सुरू होणारा).'
+            : 'Please enter a valid 10-digit Indian mobile number.'
+        );
       } else if (resp?.code === 'ACCOUNT_NOT_FOUND') {
-        const msg = isMarathi
-          ? 'या मोबाइल नंबरवर खाते आढळले नाही. कृपया प्रथम नवीन नोंदणी करा.'
-          : 'No account found for this mobile number. Please register first.';
-        setErrorMessage(msg);
-        toast.error(msg);
+        setErrorMessage(
+          isMarathi
+            ? 'या मोबाइल नंबरवर खाते आढळले नाही. कृपया प्रथम नवीन नोंदणी करा.'
+            : 'No account found for this mobile number. Please register first.'
+        );
       } else if (resp?.code === 'INVALID_PASSWORD') {
-        const msg = isMarathi
-          ? 'प्रविष्ट केलेला पासवर्ड चुकीचा आहे. कृपया अचूक पासवर्ड टाका.'
-          : 'Incorrect password. Please enter the correct password.';
-        setErrorMessage(msg);
-        toast.error(msg);
+        setErrorMessage(
+          isMarathi
+            ? 'प्रविष्ट केलेला पासवर्ड चुकीचा आहे. कृपया अचूक पासवर्ड टाका.'
+            : 'Incorrect password. Please enter the correct password.'
+        );
       } else if (resp?.code === 'ACCOUNT_DISABLED' || resp?.code === 'STAFF_DISABLED') {
-        const msg = err.message || (isMarathi
-          ? 'आपले खाते निष्क्रिय किंवा स्थगित आहे. कृपया व्यवस्थापकाशी संपर्क साधा.'
-          : 'Your account is disabled or suspended. Please contact management.');
-        setErrorMessage(msg);
-        toast.error(msg);
-      } else if (err.isTimeout) {
-        const timeoutMsg = isMarathi
-          ? 'सर्व्हर सुरू होण्यास जास्त वेळ लागत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
-          : 'Server request timed out while waking up. Please try again.';
-        setCanRetryConnection(true);
-        setErrorMessage(timeoutMsg);
-        toast.error(timeoutMsg);
+        setErrorMessage(
+          err.message ||
+            (isMarathi
+              ? 'आपले खाते निष्क्रिय किंवा स्थगित आहे. कृपया व्यवस्थापकाशी संपर्क साधा.'
+              : 'Your account is disabled or suspended. Please contact management.')
+        );
       } else if (err.isRateLimited || err.status === 429) {
-        const rateLimitMsg = isMarathi
-          ? 'सर्व्हर सध्या स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया काही सेकंद थांबून पुन्हा प्रयत्न करा.'
-          : 'Server is waking up or temporarily busy (HTTP 429). Please wait a few seconds and retry.';
+        setErrorMessage(
+          err.message ||
+            (isMarathi
+              ? 'खूप जास्त विनंत्या पाठवल्या आहेत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
+              : 'Too many requests. Please wait a moment and try again.')
+        );
+      } else if (err.isTimeout) {
         setCanRetryConnection(true);
-        setErrorMessage(rateLimitMsg);
-        toast.error(rateLimitMsg);
+        setErrorMessage(
+          isMarathi
+            ? 'सर्व्हर सुरू होण्यास जास्त वेळ लागत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
+            : 'Server request timed out while waking up. Please try again.'
+        );
       } else if (!err.response || err.isConnectionError) {
         const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        const netMsg =
-          err.message ||
-          (isBrowserOffline
+        setCanRetryConnection(true);
+        setErrorMessage(
+          isBrowserOffline
             ? isMarathi
               ? 'इंटरनेट कनेक्शन बंद आहे. कृपया नेटवर्क तपासा आणि पुन्हा प्रयत्न करा.'
               : 'No internet connection detected. Please check your network and try again.'
             : isMarathi
-            ? 'सर्व्हरशी संपर्क होऊ शकला नाही (सर्व्हर सुरू होत असू शकतो). कृपया काही सेकंद थांबून पुन्हा प्रयत्न करा.'
-            : 'Unable to connect to the server (it may still be waking up). Please wait a few seconds and try again.');
-        setCanRetryConnection(true);
-        setErrorMessage(netMsg);
-        toast.error(netMsg);
+            ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.'
+            : 'Unable to reach the server. Please wait a few seconds and try again.'
+        );
       } else if (
         resp?.code === 'DATABASE_UNAVAILABLE' ||
         resp?.code === 'SERVICE_CONFIGURATION_ERROR' ||
         resp?.code === 'AUTH_SERVICE_MISCONFIGURED' ||
         (err.status >= 500)
       ) {
-        const serverMsg =
-          err.message ||
-          (isMarathi
-            ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
-            : 'Service temporarily unavailable. Please try again shortly.');
         setCanRetryConnection(true);
-        setErrorMessage(serverMsg);
-        toast.error(serverMsg);
+        setErrorMessage(
+          err.message ||
+            (isMarathi
+              ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
+              : 'Service temporarily unavailable. Please try again shortly.')
+        );
       } else {
-        const fallbackMsg = isMarathi
-          ? 'लॉगिन अयशस्वी झाले. कृपया तपशील तपासा.'
-          : 'Login failed. Please check your details.';
-        const apiMsg = err.message || resp?.message || fallbackMsg;
-        setErrorMessage(apiMsg);
-        toast.error(apiMsg);
+        setErrorMessage(
+          err.message ||
+            resp?.message ||
+            (isMarathi
+              ? 'लॉगिन अयशस्वी झाले. कृपया तपशील तपासा.'
+              : 'Login failed. Please check your details.')
+        );
       }
     } finally {
+      loginSubmittingRef.current = false;
+      setWakingForLogin(false);
       setLoading(false);
     }
   };
@@ -623,10 +685,15 @@ export const LoginPage = () => {
             {/* Login Submit Button */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || wakingForLogin}
               className="w-full h-[48px] sm:h-[50px] bg-[#d6112b] hover:bg-[#b50e24] active:scale-[0.99] text-white font-black text-base rounded-xl transition-all shadow-md shadow-red-950/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer font-marathi"
             >
-              {loading ? (
+              {wakingForLogin ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>{isMarathi ? 'सर्व्हर सुरू होत आहे...' : 'Starting server...'}</span>
+                </>
+              ) : loading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
                   <span>{isMarathi ? 'लॉगिन होत आहे...' : 'Logging in...'}</span>

@@ -255,12 +255,26 @@ export const ErrorState = ({
  * and displays progress, Marathi/English message, and manual retry option.
  */
 export const ColdStartBanner = ({ onManualRetry }) => {
-  const { t } = useLanguage();
-  const [coldStart, setColdStart] = useState({ active: false, attempt: 0, maxAttempts: 2 });
+  const { t, isMarathi } = useLanguage();
+  const [coldStart, setColdStart] = useState({
+    active: false,
+    attempt: 0,
+    elapsedSeconds: 0,
+    maxWaitSeconds: 90,
+    progressPct: 15,
+  });
 
   useEffect(() => {
     const handler = (e) => {
-      setColdStart(e.detail || { active: false, attempt: 0, maxAttempts: 2 });
+      setColdStart(
+        e.detail || {
+          active: false,
+          attempt: 0,
+          elapsedSeconds: 0,
+          maxWaitSeconds: 90,
+          progressPct: 0,
+        }
+      );
     };
     window.addEventListener('messmate:cold-start', handler);
     return () => window.removeEventListener('messmate:cold-start', handler);
@@ -268,7 +282,15 @@ export const ColdStartBanner = ({ onManualRetry }) => {
 
   if (!coldStart.active) return null;
 
-  const pct = coldStart.attempt > 0 ? Math.min(90, 35 + coldStart.attempt * 25) : 35;
+  const pct =
+    typeof coldStart.progressPct === 'number' && coldStart.progressPct > 0
+      ? Math.min(95, coldStart.progressPct)
+      : coldStart.attempt > 0
+      ? Math.min(90, 20 + coldStart.attempt * 12)
+      : 20;
+
+  const elapsed = Number(coldStart.elapsedSeconds || 0);
+  const maxWait = Number(coldStart.maxWaitSeconds || 90);
 
   return (
     <div
@@ -286,8 +308,10 @@ export const ColdStartBanner = ({ onManualRetry }) => {
               {t('common.coldStartTitle')}
             </p>
             <p className="text-xs font-medium text-[#556159] mt-0.5">
-              {coldStart.attempt > 0
-                ? t('common.coldStartAttempt', { count: coldStart.attempt })
+              {elapsed > 0
+                ? isMarathi
+                  ? `कृपया प्रतीक्षा करा… (${elapsed}s / ${maxWait}s)`
+                  : `Please wait… (${elapsed}s / ${maxWait}s)`
                 : t('common.coldStartDesc')}
             </p>
           </div>

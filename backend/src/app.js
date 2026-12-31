@@ -217,6 +217,14 @@ app.use('/uploads', (req, res, next) => {
 const localUploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
 app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'deny', maxAge: '1d' }));
 
+// Lightweight Wake-Up Health Check (no auth, no DB/Supabase/Firebase queries)
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    application: 'MessMate',
+  });
+});
+
 // Production Health Check with Live Database Connectivity Test
 app.get('/api/health', async (req, res) => {
   const start = Date.now();
