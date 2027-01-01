@@ -28,6 +28,7 @@ import feedbackRoutes from './routes/feedback.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
 import staffRoutes from './routes/staff.routes.js';
 import quickEntryRoutes from './routes/quickEntry.routes.js';
+import internalRoutes from './routes/internal.routes.js';
 
 const app = express();
 
@@ -220,7 +221,7 @@ app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'de
 // Lightweight Wake-Up Health Check (no auth, no DB/Supabase/Firebase queries)
 app.get('/health', (req, res) => {
   res.status(200).json({
-    status: 'ok',
+    status: 'healthy',
     application: 'MessMate',
   });
 });
@@ -284,6 +285,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/internal', internalRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {

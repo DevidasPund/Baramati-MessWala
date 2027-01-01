@@ -24,8 +24,41 @@ test('GET /health returns 200 without database dependency and CORS allows Fireba
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('access-control-allow-origin'), 'https://baramati-messwala.web.app');
     const body = await res.json();
-    assert.deepEqual(body, { status: 'ok', application: 'MessMate' });
+    assert.deepEqual(body, { status: 'healthy', application: 'MessMate' });
   } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('POST /api/internal/jobs/:jobName fails closed without SCHEDULER_SHARED_SECRET or invalid secret', async () => {
+  const prevSecret = process.env.SCHEDULER_SHARED_SECRET;
+  delete process.env.SCHEDULER_SHARED_SECRET;
+
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const unconfiguredRes = await fetch(`${baseUrl}/api/internal/jobs/daily-reminders`, {
+      method: 'POST',
+    });
+    assert.equal(unconfiguredRes.status, 503);
+
+    process.env.SCHEDULER_SHARED_SECRET = 'test-cloud-scheduler-secret-12345';
+    const unauthorizedRes = await fetch(`${baseUrl}/api/internal/jobs/daily-reminders`, {
+      method: 'POST',
+      headers: { 'x-scheduler-secret': 'wrong-secret' },
+    });
+    assert.equal(unauthorizedRes.status, 401);
+
+    const unknownJobRes = await fetch(`${baseUrl}/api/internal/jobs/unknown-job`, {
+      method: 'POST',
+      headers: { 'x-scheduler-secret': 'test-cloud-scheduler-secret-12345' },
+    });
+    assert.equal(unknownJobRes.status, 400);
+  } finally {
+    if (prevSecret === undefined) {
+      delete process.env.SCHEDULER_SHARED_SECRET;
+    } else {
+      process.env.SCHEDULER_SHARED_SECRET = prevSecret;
+    }
     await new Promise((resolve) => server.close(resolve));
   }
 });

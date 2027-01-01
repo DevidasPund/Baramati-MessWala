@@ -12,7 +12,7 @@ import { ensureCanonicalTwoPlans } from './controllers/subscription.controller.j
 
 const PORT = process.env.PORT || 5000;
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   let dbHost = 'unknown';
   try {
     const url = new URL((process.env.DATABASE_URL || '').replace(/^postgresql:\/\//, 'http://'));
