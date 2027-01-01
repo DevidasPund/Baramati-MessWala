@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, RefreshCw, Inbox, ServerCrash } from 'lucide-react';
+import { AlertCircle, RefreshCw, Inbox, ServerCrash, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getWakeStatus } from '../../services/api';
 
 /**
  * Content-resembling skeleton blocks — avoids plain grey boxes and avoids misleading 0s.
@@ -256,15 +257,10 @@ export const ErrorState = ({
  */
 export const ColdStartBanner = ({ onManualRetry }) => {
   const { t, isMarathi } = useLanguage();
-  const [coldStart, setColdStart] = useState({
-    active: false,
-    attempt: 0,
-    elapsedSeconds: 0,
-    maxWaitSeconds: 90,
-    progressPct: 15,
-  });
+  const [coldStart, setColdStart] = useState(() => getWakeStatus());
 
   useEffect(() => {
+    setColdStart(getWakeStatus());
     const handler = (e) => {
       setColdStart(
         e.detail || {
@@ -273,6 +269,7 @@ export const ColdStartBanner = ({ onManualRetry }) => {
           elapsedSeconds: 0,
           maxWaitSeconds: 90,
           progressPct: 0,
+          status: 'idle',
         }
       );
     };
@@ -281,6 +278,23 @@ export const ColdStartBanner = ({ onManualRetry }) => {
   }, []);
 
   if (!coldStart.active) return null;
+
+  if (coldStart.status === 'ready') {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 shadow-sm flex items-center gap-3"
+      >
+        <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <CheckCircle2 className="w-5 h-5" />
+        </div>
+        <p className="text-sm font-extrabold text-emerald-900">
+          {isMarathi ? 'सर्व्हर तयार आहे!' : 'Server is ready!'}
+        </p>
+      </div>
+    );
+  }
 
   const pct =
     typeof coldStart.progressPct === 'number' && coldStart.progressPct > 0
@@ -305,7 +319,9 @@ export const ColdStartBanner = ({ onManualRetry }) => {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-extrabold text-[#24352D]">
-              {t('common.coldStartTitle')}
+              {isMarathi
+                ? 'सर्व्हर सुरू होत आहे... कृपया थोडा वेळ थांबा.'
+                : 'Starting server... Please wait.'}
             </p>
             <p className="text-xs font-medium text-[#556159] mt-0.5">
               {elapsed > 0

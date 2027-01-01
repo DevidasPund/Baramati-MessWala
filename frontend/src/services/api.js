@@ -36,14 +36,23 @@ let activeWakePromise = null;
 let activeWakeAbortController = null;
 let activeWakeSleepTimer = null;
 let activeWakeRejectSleep = null;
+let readyHideTimer = null;
+let lastWakeState = {
+  active: false,
+  attempt: 0,
+  elapsedSeconds: 0,
+  maxWaitSeconds: 90,
+  progressPct: 0,
+  status: 'idle',
+};
 
 export const MAX_WAKE_WAIT_MS = 90000;
 export const WAKE_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 10000];
+export const SERVER_READY_DISPLAY_MS = 3000;
 
-export const getHealthUrl = () => {
-  const root = baseURL.replace(/\/api\/?$/, '');
-  return root ? `${root}/health` : '/health';
-};
+export const getHealthUrl = () => `${baseURL}/health`;
+
+export const getWakeStatus = () => ({ ...lastWakeState });
 
 export const getNextWakeDelayMs = (attemptIndex = 0) =>
   WAKE_RETRY_DELAYS_MS[Math.min(Math.max(0, attemptIndex), WAKE_RETRY_DELAYS_MS.length - 1)];
@@ -74,8 +83,9 @@ const isEnglishSelected = () => {
 };
 
 const emitColdStartEvent = (detail) => {
+  lastWakeState = { ...lastWakeState, ...detail };
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('messmate:cold-start', { detail }));
+    window.dispatchEvent(new CustomEvent('messmate:cold-start', { detail: lastWakeState }));
   }
 };
 
@@ -83,12 +93,12 @@ const getColdStartToastText = (elapsedSeconds = 0) => {
   const en = isEnglishSelected();
   if (elapsedSeconds > 0) {
     return en
-      ? `Server is waking up. Please wait... (${elapsedSeconds}s / 90s)`
-      : `सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा… (${elapsedSeconds}s / 90s)`;
+      ? `Starting server... Please wait. (${elapsedSeconds}s / 90s)`
+      : `सर्व्हर सुरू होत आहे... कृपया थोडा वेळ थांबा. (${elapsedSeconds}s / 90s)`;
   }
   return en
-    ? 'Server is waking up. Please wait...'
-    : 'सर्व्हर सुरू होत आहे, कृपया थोडा वेळ थांबा…';
+    ? 'Starting server... Please wait.'
+    : 'सर्व्हर सुरू होत आहे... कृपया थोडा वेळ थांबा.';
 };
 
 const clearColdStartIndicator = (status = 'ready') => {
@@ -96,14 +106,40 @@ const clearColdStartIndicator = (status = 'ready') => {
     clearTimeout(coldStartTimer);
     coldStartTimer = null;
   }
-  emitColdStartEvent({
-    active: false,
-    attempt: 0,
-    elapsedSeconds: 0,
-    maxWaitSeconds: 90,
-    progressPct: status === 'ready' ? 100 : 0,
-    status,
-  });
+  if (readyHideTimer) {
+    clearTimeout(readyHideTimer);
+    readyHideTimer = null;
+  }
+  if (status === 'ready') {
+    emitColdStartEvent({
+      active: true,
+      attempt: 0,
+      elapsedSeconds: 0,
+      maxWaitSeconds: 90,
+      progressPct: 100,
+      status: 'ready',
+    });
+    readyHideTimer = setTimeout(() => {
+      readyHideTimer = null;
+      emitColdStartEvent({
+        active: false,
+        attempt: 0,
+        elapsedSeconds: 0,
+        maxWaitSeconds: 90,
+        progressPct: 0,
+        status: 'idle',
+      });
+    }, SERVER_READY_DISPLAY_MS);
+  } else {
+    emitColdStartEvent({
+      active: false,
+      attempt: 0,
+      elapsedSeconds: 0,
+      maxWaitSeconds: 90,
+      progressPct: 0,
+      status,
+    });
+  }
   toast.dismiss('server-cold-start');
 };
 
@@ -123,6 +159,19 @@ export const ensureServerAwake = ({
   activeWakePromise = (async () => {
     const startedAt = Date.now();
     let attempt = 0;
+
+    if (readyHideTimer) {
+      clearTimeout(readyHideTimer);
+      readyHideTimer = null;
+    }
+    emitColdStartEvent({
+      active: true,
+      attempt: 0,
+      elapsedSeconds: 0,
+      maxWaitSeconds: Math.round(maxWaitMs / 1000),
+      progressPct: 15,
+      status: 'waking',
+    });
 
     while (true) {
       const elapsedMs = Date.now() - startedAt;
@@ -150,7 +199,7 @@ export const ensureServerAwake = ({
         clearTimeout(timeoutId);
         activeWakeAbortController = null;
 
-        if (res && res.status >= 200 && res.status < 300) {
+        if (res && res.status === 200 && (res.data?.status === 'healthy' || res.data?.status === 'ok')) {
           clearColdStartIndicator('ready');
           return {
             ok: true,

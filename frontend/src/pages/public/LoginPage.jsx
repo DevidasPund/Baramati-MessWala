@@ -691,7 +691,7 @@ export const LoginPage = () => {
               {wakingForLogin ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>{isMarathi ? 'सर्व्हर सुरू होत आहे...' : 'Starting server...'}</span>
+                  <span>{isMarathi ? 'सर्व्हर सुरू होत आहे... कृपया थोडा वेळ थांबा.' : 'Starting server... Please wait.'}</span>
                 </>
               ) : loading ? (
                 <>

@@ -9,7 +9,8 @@ import {
   UserCheck, AlertCircle, Phone, MessageSquare,
   Smartphone, Download
 } from 'lucide-react';
-import api from '../../services/api';
+import api, { ensureServerAwake } from '../../services/api';
+import { ColdStartBanner } from '../../components/common/StatePrimitives';
 import { useLanguage } from '../../context/LanguageContext';
 
 const WHATSAPP_URL =
@@ -172,6 +173,11 @@ export const HomePage = () => {
         <div className="absolute -top-32 -left-32 w-80 h-80 rounded-full bg-amber-200/20 dark:bg-amber-900/10 blur-3xl" />
         <div className="absolute top-[35%] -right-32 w-80 h-80 rounded-full bg-red-400/15 dark:bg-red-950/15 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 w-80 h-80 rounded-full bg-orange-300/15 dark:bg-orange-950/15 blur-3xl" />
+      </div>
+
+      {/* Server Readiness Banner (Starting / Ready for 3s) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 relative z-20">
+        <ColdStartBanner onManualRetry={() => ensureServerAwake()} />
       </div>
 
       {/* ========================================================
