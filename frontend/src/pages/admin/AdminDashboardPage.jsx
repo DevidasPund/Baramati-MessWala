@@ -416,7 +416,10 @@ export const AdminDashboardPage = () => {
       : null;
   const pendingVerificationsCount = paymentsList.filter((p) => p.status === 'PENDING').length;
   const pendingApprovalsCount = Number(alerts?.pendingApprovals || 0);
-  const collectionPercent = computeCollectionRatePercent(monthlyRevenue, totalPendingAmount);
+  const collectionPercent =
+    kpis?.collectionRate !== undefined
+      ? kpis.collectionRate
+      : computeCollectionRatePercent(monthlyRevenue, totalPendingAmount);
 
   // Filtered Customer List
   const filteredCustomers = useMemo(() => {
@@ -512,7 +515,7 @@ export const AdminDashboardPage = () => {
 
   const todayStr = getTodayISTStr();
   const servedToday = kpis.todayAttendance;
-  const todayRevenue = kpis.todayRevenue;
+  const todayRevenue = kpis.todayCollection ?? kpis.todayRevenue;
   const hasMealSplit = kpis.todayLunch !== undefined && kpis.todayDinner !== undefined;
   const totalCustomersCount = kpis.totalCustomers;
   const activeCustomersCount = kpis.activeCustomers;

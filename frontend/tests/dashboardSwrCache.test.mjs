@@ -126,6 +126,13 @@ test('Phase 5 dashboards and AuthContext wire SWR cache, Updating tag, refresh f
   assert.match(adminSrc, /Promise\.all/);
   assert.match(adminSrc, /requestInFlightRef/);
   assert.match(adminSrc, /computeCollectionRatePercent/);
+  assert.match(adminSrc, /kpis\?\.monthlyCollection/);
+  assert.match(adminSrc, /kpis\.todayCollection/);
+  const monthlyRevenueBlock = adminSrc.slice(
+    adminSrc.indexOf('const monthlyRevenue'),
+    adminSrc.indexOf('const totalPendingAmount')
+  );
+  assert.equal(/paymentsList/.test(monthlyRevenueBlock), false, 'monthlyRevenue must not fall back to page-1 paymentsList');
   assert.match(customerSrc, /Promise\.all/);
   assert.match(customerSrc, /requestInFlightRef/);
   assert.match(staffSrc, /inFlightRef/);

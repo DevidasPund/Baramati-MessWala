@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
-import { getTodayIST, getStartOfDayIST, getEndOfDayIST } from '../utils/timezone.js';
+import { getTodayIST, getStartOfDayIST, getEndOfDayIST, getMonthBoundsIST } from '../utils/timezone.js';
+import { getMonthKeyIST } from '../services/revenueService.js';
 import { performDatabaseBackup } from '../utils/backupService.js';
 import { logAudit } from '../middleware/auditLogger.js';
 import {
@@ -19,15 +20,10 @@ export const getDashboardStats = async (req, res, next) => {
     const startOfToday = getStartOfDayIST(todayStr);
     const endOfToday = getEndOfDayIST(todayStr);
 
+    const { startOfMonthStr, startOfMonth, endOfMonth } = getMonthBoundsIST(todayStr);
     const [currentYearStr, currentMonthStr] = todayStr.split('-');
     const currentYear = Number(currentYearStr);
     const currentMonth = Number(currentMonthStr);
-    const lastDayOfMonth = new Date(currentYear, currentMonth, 0).getDate();
-
-    const startOfMonthStr = `${currentYearStr}-${currentMonthStr}-01`;
-    const endOfMonthStr = `${currentYearStr}-${currentMonthStr}-${String(lastDayOfMonth).padStart(2, '0')}`;
-    const startOfMonth = getStartOfDayIST(startOfMonthStr);
-    const endOfMonth = getEndOfDayIST(endOfMonthStr);
 
     const today = getStartOfDayIST(todayStr);
     const in7Days = new Date(endOfToday);
@@ -100,11 +96,14 @@ export const getDashboardStats = async (req, res, next) => {
         where: { date: { gte: startOfMonthStr, lte: todayStr } },
       }),
 
-      // 5. Monthly verified revenue aggregate
+      // 5. Monthly verified revenue aggregate (Asia/Kolkata month boundaries)
       prisma.payment.aggregate({
         where: {
           status: 'VERIFIED',
-          createdAt: { gte: startOfMonth, lte: endOfMonth },
+          OR: [
+            { verifiedAt: { gte: startOfMonth, lte: endOfMonth } },
+            { verifiedAt: null, createdAt: { gte: startOfMonth, lte: endOfMonth } },
+          ],
         },
         _sum: { amount: true },
       }),
@@ -113,7 +112,10 @@ export const getDashboardStats = async (req, res, next) => {
       prisma.payment.aggregate({
         where: {
           status: 'VERIFIED',
-          createdAt: { gte: startOfToday, lte: endOfToday },
+          OR: [
+            { verifiedAt: { gte: startOfToday, lte: endOfToday } },
+            { verifiedAt: null, createdAt: { gte: startOfToday, lte: endOfToday } },
+          ],
         },
         _sum: { amount: true },
       }),
@@ -132,22 +134,29 @@ export const getDashboardStats = async (req, res, next) => {
       prisma.payment.findMany({
         where: {
           status: 'VERIFIED',
-          createdAt: { gte: sixMonthsAgo },
+          OR: [
+            { verifiedAt: { gte: sixMonthsAgo } },
+            { verifiedAt: null, createdAt: { gte: sixMonthsAgo } },
+          ],
         },
-        select: { amount: true, createdAt: true },
+        select: { amount: true, createdAt: true, verifiedAt: true },
       }),
 
       // 8. Last 6 months invoices for pending/billed comparison
       prisma.invoice.findMany({
         where: {
           createdAt: { gte: sixMonthsAgo },
+          status: { not: 'CANCELLED' },
         },
         select: { totalAmount: true, paidAmount: true, balanceDue: true, status: true, createdAt: true },
       }),
 
-      // 9. Pending payments aggregate
+      // 9. Pending payments aggregate (excludes PAID and CANCELLED)
       prisma.invoice.aggregate({
-        where: { status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] } },
+        where: {
+          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceDue: { gt: 0 },
+        },
         _sum: { balanceDue: true },
       }),
 
@@ -301,6 +310,9 @@ export const getDashboardStats = async (req, res, next) => {
     const monthlyRevenue = Number(monthlyVerifiedPayments._sum?.amount || 0);
     const todayRevenue = Number(todayVerifiedPayments._sum?.amount || 0);
     const pendingPayments = Number(unpaidInvoices._sum?.balanceDue || 0);
+    const revenuePool = monthlyRevenue + pendingPayments;
+    const collectionRate =
+      revenuePool > 0 ? Math.min(100, Math.round((monthlyRevenue / revenuePool) * 100)) : null;
     const activeSubscriptions = plansWithSubs.reduce((acc, p) => acc + (p._count?.subscriptions || 0), 0);
     const totalExtraMeals = todayExtraMealsCount || 0;
 
@@ -345,54 +357,54 @@ export const getDashboardStats = async (req, res, next) => {
       });
     }
 
-    // Process 6-month revenue & pending comparison in-memory
+    // Process 6-month revenue & pending comparison in-memory (strictly Asia/Kolkata month keys)
     const revenueMap = new Map();
     for (const pay of last6MonthsPayments) {
-      const pDate = new Date(pay.createdAt);
-      const key = `${pDate.getFullYear()}-${pDate.getMonth() + 1}`;
+      const effectiveTs = pay.verifiedAt || pay.createdAt;
+      const key = getMonthKeyIST(effectiveTs);
       revenueMap.set(key, (revenueMap.get(key) || 0) + Number(pay.amount));
     }
 
     const invoicePendingMap = new Map();
     const invoiceTotalMap = new Map();
     for (const inv of last6MonthsInvoices) {
-      const iDate = new Date(inv.createdAt);
-      const key = `${iDate.getFullYear()}-${iDate.getMonth() + 1}`;
+      const key = getMonthKeyIST(inv.createdAt);
       invoicePendingMap.set(key, (invoicePendingMap.get(key) || 0) + Number(inv.balanceDue || 0));
       invoiceTotalMap.set(key, (invoiceTotalMap.get(key) || 0) + Number(inv.totalAmount || 0));
     }
 
     const customerGrowthMap = new Map();
     for (const c of last6MonthsCustomers) {
-      const cDateStr = getTodayIST(new Date(c.createdAt));
-      const [cy, cm] = cDateStr.split('-').map(Number);
-      const key = `${cy}-${cm}`;
+      const key = getMonthKeyIST(c.createdAt);
       customerGrowthMap.set(key, (customerGrowthMap.get(key) || 0) + 1);
     }
 
     const customerGrowth = [];
     const revenueTrend = [];
     for (let m = 5; m >= 0; m--) {
-      const mDate = new Date(currentYear, currentMonth - 1 - m, 1);
-      const key = `${mDate.getFullYear()}-${mDate.getMonth() + 1}`;
+      const mDate = new Date(Date.UTC(currentYear, currentMonth - 1 - m, 15));
+      const key = getMonthKeyIST(mDate);
+      const [mYearStr, mMonthStr] = key.split('-');
+      const mYear = Number(mYearStr);
+      const mMonthIdx = Number(mMonthStr) - 1;
       const collected = revenueMap.get(key) || 0;
       const pending = invoicePendingMap.get(key) || 0;
       const totalBilled = invoiceTotalMap.get(key) || 0;
       revenueTrend.push({
-        month: mDate.toLocaleDateString('en-US', { month: 'short' }),
-        monthMarathi: marathiMonths[mDate.getMonth()],
-        year: mDate.getFullYear(),
-        label: `${marathiMonths[mDate.getMonth()]} ${mDate.getFullYear()}`,
+        month: mDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' }),
+        monthMarathi: marathiMonths[mMonthIdx],
+        year: mYear,
+        label: `${marathiMonths[mMonthIdx]} ${mYear}`,
         collected,
         pending,
         totalBilled,
         revenue: collected, // backward compatibility
       });
       customerGrowth.push({
-        month: mDate.toLocaleDateString('en-US', { month: 'short' }),
-        monthMarathi: marathiMonths[mDate.getMonth()],
-        year: mDate.getFullYear(),
-        label: `${marathiMonths[mDate.getMonth()]} ${mDate.getFullYear()}`,
+        month: mDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' }),
+        monthMarathi: marathiMonths[mMonthIdx],
+        year: mYear,
+        label: `${marathiMonths[mMonthIdx]} ${mYear}`,
         newCustomers: customerGrowthMap.get(key) || 0,
       });
     }
@@ -466,6 +478,7 @@ export const getDashboardStats = async (req, res, next) => {
         currentMonthAttendance: currentMonthAttendanceCount,
         monthlyCollection: monthlyRevenue,
         pendingPayments,
+        collectionRate,
         activeCustomers,
         inactiveCustomers,
         pausedCustomers,
@@ -474,6 +487,7 @@ export const getDashboardStats = async (req, res, next) => {
         todayLunch,
         todayDinner,
         monthlyRevenue,
+        todayCollection: todayRevenue,
         todayRevenue,
         pendingCustomersCount: customersWithDuesGroups?.length || 0,
         newCustomersThisMonth: newCustomersThisMonthCount || 0,
