@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import toast, { Toaster, useToasterStore } from 'react-hot-toast';
 import { initNativeMobileBridge } from './utils/nativeApp';
-import { ensureServerAwake } from './services/api';
+import { ensureServerAwake, triggerBackgroundWakeup } from './services/api';
 
 // Layouts & Guards (Eager for instant shell paint)
 import { Navbar } from './components/public/Navbar';
@@ -134,12 +134,27 @@ function App() {
 
     // Non-blocking backend warmup + idle LoginPage prefetch for instant response
     ensureServerAwake().catch(() => {});
+
+    const handleFocus = () => {
+      triggerBackgroundWakeup();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerBackgroundWakeup();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const prefetchTimer = window.setTimeout(() => {
       import('./pages/public/LoginPage').catch(() => {});
     }, 1200);
 
     return () => {
       window.removeEventListener('messmate:access-denied', handleAccessDenied);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.clearTimeout(prefetchTimer);
     };
   }, []);

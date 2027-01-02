@@ -37,6 +37,8 @@ let activeWakeAbortController = null;
 let activeWakeSleepTimer = null;
 let activeWakeRejectSleep = null;
 let readyHideTimer = null;
+let lastHealthyTimestamp = 0;
+let lastBackgroundWakeTriggerAt = 0;
 let lastWakeState = {
   active: false,
   attempt: 0,
@@ -47,10 +49,29 @@ let lastWakeState = {
 };
 
 export const MAX_WAKE_WAIT_MS = 90000;
-export const WAKE_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 10000];
+export const WAKE_RETRY_DELAYS_MS = [1000, 2000, 3000];
 export const SERVER_READY_DISPLAY_MS = 3000;
+export const SERVER_WARM_WINDOW_MS = 30000;
 
 export const getHealthUrl = () => `${baseURL}/health`;
+
+export const getLightweightHealthUrl = () => {
+  if (baseURL === '/api') return '/health';
+  if (baseURL.endsWith('/api')) return `${baseURL.slice(0, -4)}/health`;
+  return `${baseURL}/health`;
+};
+
+export const markServerHealthy = (nowMs = Date.now()) => {
+  lastHealthyTimestamp = nowMs;
+};
+
+export const isServerKnownWarm = (nowMs = Date.now()) =>
+  lastHealthyTimestamp > 0 && nowMs - lastHealthyTimestamp < SERVER_WARM_WINDOW_MS;
+
+export const resetServerWarmState = () => {
+  lastHealthyTimestamp = 0;
+  lastBackgroundWakeTriggerAt = 0;
+};
 
 export const getWakeStatus = () => ({ ...lastWakeState });
 
@@ -149,7 +170,7 @@ const clearColdStartIndicator = (status = 'ready') => {
  */
 export const ensureServerAwake = ({
   maxWaitMs = MAX_WAKE_WAIT_MS,
-  healthUrl = getHealthUrl(),
+  healthUrl = getLightweightHealthUrl(),
   fetcher = null,
 } = {}) => {
   if (activeWakePromise) {
@@ -200,6 +221,7 @@ export const ensureServerAwake = ({
         activeWakeAbortController = null;
 
         if (res && res.status === 200 && (res.data?.status === 'healthy' || res.data?.status === 'ok')) {
+          markServerHealthy();
           clearColdStartIndicator('ready');
           return {
             ok: true,
@@ -286,7 +308,10 @@ export const ensureServerAwake = ({
  * Lightweight, deduplicated health check against GET /health.
  * Avoids aggressive polling by sharing any in-flight check.
  */
-export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
+export const checkServerHealth = async ({
+  timeoutMs = 20000,
+  healthUrl = getLightweightHealthUrl(),
+} = {}) => {
   if (activeHealthCheckPromise) {
     return activeHealthCheckPromise;
   }
@@ -295,13 +320,17 @@ export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
   activeHealthCheckPromise = axios
-    .get(getHealthUrl(), { timeout: timeoutMs, signal: controller.signal })
-    .then((res) => ({
-      ok: res.status >= 200 && res.status < 300,
-      status: res.status,
-      data: res.data,
-      error: null,
-    }))
+    .get(healthUrl, { timeout: timeoutMs, signal: controller.signal })
+    .then((res) => {
+      const ok = res.status >= 200 && res.status < 300;
+      if (ok) markServerHealthy();
+      return {
+        ok,
+        status: res.status,
+        data: res.data,
+        error: null,
+      };
+    })
     .catch((err) => {
       const isTimeout =
         err?.code === 'ECONNABORTED' ||
@@ -333,6 +362,62 @@ export const checkServerHealth = async ({ timeoutMs = 20000 } = {}) => {
     });
 
   return activeHealthCheckPromise;
+};
+
+/**
+ * Fire-and-forget lightweight wake-up for startup, mount, focus, and visibilitychange.
+ * Avoids overlapping loops and skips when server was recently verified warm.
+ */
+export const triggerBackgroundWakeup = ({ minCooldownMs = 15000 } = {}) => {
+  const now = Date.now();
+  if (isServerWakeActive() || isServerKnownWarm(now)) {
+    return null;
+  }
+  if (now - lastBackgroundWakeTriggerAt < minCooldownMs) {
+    return null;
+  }
+  lastBackgroundWakeTriggerAt = now;
+  return ensureServerAwake().catch(() => null);
+};
+
+/**
+ * Queued login orchestrator:
+ * - If server is sleeping/unknown, joins or starts 90s /health polling first.
+ * - Submits login POST at most once after /health succeeds.
+ * - Never retries login POST automatically (even on 401/403/5xx/network error).
+ */
+export const executeQueuedLogin = async ({
+  submitLogin,
+  getPayload,
+  isWarmFn = isServerKnownWarm,
+  isWakeActiveFn = isServerWakeActive,
+  ensureAwakeFn = ensureServerAwake,
+  onWaitingChange = () => {},
+  onSubmittingChange = () => {},
+  onWakeFailure = () => {},
+}) => {
+  if (!isWarmFn() || isWakeActiveFn()) {
+    onWaitingChange(true);
+    let wakeRes;
+    try {
+      wakeRes = await ensureAwakeFn();
+    } finally {
+      onWaitingChange(false);
+    }
+    if (!wakeRes?.ok) {
+      onWakeFailure(wakeRes);
+      return { submitted: false, wakeResult: wakeRes };
+    }
+  }
+
+  onSubmittingChange(true);
+  try {
+    const payload = getPayload();
+    const response = await submitLogin(payload);
+    return { submitted: true, response };
+  } finally {
+    onSubmittingChange(false);
+  }
 };
 
 api.interceptors.request.use(
@@ -372,6 +457,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     inFlightRequests = Math.max(0, inFlightRequests - 1);
+    markServerHealthy();
     if (inFlightRequests === 0 && !isServerWakeActive()) {
       clearColdStartIndicator('ready');
     }

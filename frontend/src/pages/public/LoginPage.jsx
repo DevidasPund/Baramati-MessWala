@@ -19,7 +19,13 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { checkServerHealth, ensureServerAwake, isServerWakeActive } from '../../services/api';
+import api, {
+  checkServerHealth,
+  ensureServerAwake,
+  isServerWakeActive,
+  triggerBackgroundWakeup,
+  executeQueuedLogin,
+} from '../../services/api';
 import { ColdStartBanner } from '../../components/common/StatePrimitives';
 import { PwaInstallBanner } from '../../components/common/PwaInstallBanner';
 import { useAuth } from '../../context/AuthContext';
@@ -40,6 +46,8 @@ export const LoginPage = () => {
   const [canRetryConnection, setCanRetryConnection] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const loginSubmittingRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const latestCredentialsRef = useRef({ identifier: '', password: '', roleTab: 'CUSTOMER' });
 
   // Pending approval notice modal for newly registered customers
   const [pendingNotice, setPendingNotice] = useState(null);
@@ -47,6 +55,18 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
   const { toggleLang, isMarathi } = useLanguage();
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    triggerBackgroundWakeup();
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    latestCredentialsRef.current = { identifier, password, roleTab };
+  }, [identifier, password, roleTab]);
 
   // Load remembered identifier on mount
   useEffect(() => {
@@ -132,15 +152,25 @@ export const LoginPage = () => {
     }
 
     loginSubmittingRef.current = true;
-    const cleanPhone = normalizeIndianMobileInput(finalIdentifier);
 
-    const submitLoginOnce = () =>
-      api.post('/auth/login', {
-        emailOrPhone: finalIdentifier,
-        phone: cleanPhone || finalIdentifier,
-        password: password,
-        loginMode: roleTab,
-      });
+    const getLatestLoginPayload = () => {
+      const latest = latestCredentialsRef.current;
+      const rawId = (latest.identifier || finalIdentifier).trim();
+      const mode = latest.roleTab || roleTab;
+      const resolvedId =
+        mode === 'CUSTOMER' && !rawId.includes('@') && !/^BMW-/i.test(rawId)
+          ? normalizeIndianMobileInput(rawId) || finalIdentifier
+          : rawId;
+      const resolvedPhone = normalizeIndianMobileInput(resolvedId);
+      return {
+        emailOrPhone: resolvedId,
+        phone: resolvedPhone || resolvedId,
+        password: latest.password || password,
+        loginMode: mode,
+      };
+    };
+
+    const submitLoginOnce = (payload) => api.post('/auth/login', payload);
 
     const handleSuccess = (res) => {
       if (rememberMe) {
@@ -182,59 +212,34 @@ export const LoginPage = () => {
     };
 
     try {
-      // If initial startup wake-up is already running, wait for it before submitting login
-      if (isServerWakeActive()) {
-        setWakingForLogin(true);
-        const wakeRes = await ensureServerAwake();
-        setWakingForLogin(false);
-        if (!wakeRes?.ok) {
+      let wakeFailed = false;
+      const outcome = await executeQueuedLogin({
+        submitLogin: submitLoginOnce,
+        getPayload: getLatestLoginPayload,
+        ensureAwakeFn: ensureServerAwake,
+        onWaitingChange: (waiting) => {
+          if (isMountedRef.current) setWakingForLogin(waiting);
+        },
+        onSubmittingChange: (submitting) => {
+          if (isMountedRef.current) setLoading(submitting);
+        },
+        onWakeFailure: (wakeRes) => {
+          wakeFailed = true;
+          if (!isMountedRef.current || wakeRes?.aborted) return;
           setCanRetryConnection(true);
           setErrorMessage(
             isMarathi
               ? 'सर्व्हर ९० सेकंदांनंतरही प्रतिसाद देत नाही. कृपया पुन्हा प्रयत्न करा.'
               : 'Server is still unavailable after 90 seconds. Please try again.'
           );
-          return;
-        }
+        },
+      });
+
+      if (!isMountedRef.current || wakeFailed || !outcome?.submitted) {
+        return;
       }
 
-      setLoading(true);
-      let res;
-      try {
-        res = await submitLoginOnce();
-      } catch (firstErr) {
-        const firstStatus = firstErr?.status || firstErr?.response?.status;
-        const isTransientWakeFailure =
-          firstStatus !== 401 &&
-          firstStatus !== 403 &&
-          firstStatus !== 429 &&
-          (!firstErr.response || firstErr.isConnectionError || firstErr.isTimeout || (firstStatus >= 500 && firstStatus <= 599));
-
-        if (!isTransientWakeFailure) {
-          throw firstErr;
-        }
-
-        // Server appears to be waking up; wait for shared 90s wake-up and submit once
-        setLoading(false);
-        setWakingForLogin(true);
-        const wakeRes = await ensureServerAwake();
-        setWakingForLogin(false);
-        if (!wakeRes?.ok) {
-          setCanRetryConnection(true);
-          setErrorMessage(
-            isMarathi
-              ? 'सर्व्हर ९० सेकंदांनंतरही प्रतिसाद देत नाही. कृपया पुन्हा प्रयत्न करा.'
-              : 'Server is still unavailable after 90 seconds. Please try again.'
-          );
-          return;
-        }
-
-        setErrorMessage('');
-        setCanRetryConnection(false);
-        setLoading(true);
-        res = await submitLoginOnce();
-      }
-
+      const res = outcome.response;
       if (res?.data?.token) {
         handleSuccess(res);
       }
@@ -328,8 +333,10 @@ export const LoginPage = () => {
       }
     } finally {
       loginSubmittingRef.current = false;
-      setWakingForLogin(false);
-      setLoading(false);
+      if (isMountedRef.current) {
+        setWakingForLogin(false);
+        setLoading(false);
+      }
     }
   };
 
