@@ -40,6 +40,7 @@ test('Phase 2: api.js implements GET-only wake-up replay, lightweight /health ch
 
 test('Phase 2: DabewalaLoadingScreen, HomePage, App, and LoginPage use shared 90s wake-up without duplicate toast errors', () => {
   const splashSrc = readFrontend('src/components/common/DabewalaLoadingScreen.jsx');
+  const loginStatusSrc = readFrontend('src/components/common/LoginServerStatus.jsx');
   const loginSrc = readFrontend('src/pages/public/LoginPage.jsx');
   const homeSrc = readFrontend('src/pages/public/HomePage.jsx');
   const bannerSrc = readFrontend('src/components/common/StatePrimitives.jsx');
@@ -57,17 +58,35 @@ test('Phase 2: DabewalaLoadingScreen, HomePage, App, and LoginPage use shared 90
   assert.match(splashSrc, /checkServerHealth/);
   assert.match(splashSrc, /handleRetryClick/);
 
-  assert.match(loginSrc, /ColdStartBanner/);
+  assert.match(loginSrc, /LoginServerStatus/);
+  assert.equal(/ColdStartBanner/.test(loginSrc), false, 'LoginPage should not render duplicate ColdStartBanner');
   assert.match(loginSrc, /ensureServerAwake/);
   assert.match(loginSrc, /executeQueuedLogin/);
   assert.match(loginSrc, /triggerBackgroundWakeup/);
   assert.match(loginSrc, /isMountedRef/);
   assert.match(loginSrc, /loginSubmittingRef/);
-  assert.match(loginSrc, /Starting server\.\.\. Please wait\./);
+  assert.match(loginSrc, /Starting server\.\.\./);
+  assert.match(loginSrc, /Logging in\.\.\./);
+  assert.match(loginSrc, /serverStatusPhase === 'idle'/);
+  assert.match(loginSrc, /safe-area-inset-top/);
+  assert.match(loginSrc, /overflow-x-hidden/);
   assert.match(loginSrc, /err\.isTimeout/);
   assert.match(loginSrc, /err\.isRateLimited/);
-  assert.match(loginSrc, /canRetryConnection/);
   assert.equal(/toast\.error\(/.test(loginSrc), false, 'LoginPage should show one inline error without duplicate toast.error');
+
+  // Phase 4 inline LoginServerStatus states, elapsed timer, progressbar, timeout & WhatsApp link
+  assert.match(loginStatusSrc, /सर्व्हरशी जोडत आहे\.\.\./);
+  assert.match(loginStatusSrc, /Connecting to server\.\.\./);
+  assert.match(loginStatusSrc, /सर्व्हर सुरू होत आहे\.\.\. कृपया प्रतीक्षा करा\./);
+  assert.match(loginStatusSrc, /Server is starting\.\.\. Please wait\./);
+  assert.match(loginStatusSrc, /सर्व्हर जोडला गेला\. लॉगिन करत आहे\.\.\./);
+  assert.match(loginStatusSrc, /Server connected\. Logging in\.\.\./);
+  assert.match(loginStatusSrc, /सर्व्हर सुरू होण्यासाठी जास्त वेळ लागत आहे\./);
+  assert.match(loginStatusSrc, /The server is taking longer than expected\./);
+  assert.match(loginStatusSrc, /role="progressbar"/);
+  assert.match(loginStatusSrc, /login-status-elapsed/);
+  assert.match(loginStatusSrc, /whatsappHelpUrl/);
+  assert.match(loginStatusSrc, /break-words/);
 
   assert.match(translationsSrc, /coldStartTitle:\s*'Server is waking up\. Please wait\.\.\.'/);
 });

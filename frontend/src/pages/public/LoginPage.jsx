@@ -22,11 +22,10 @@ import toast from 'react-hot-toast';
 import api, {
   checkServerHealth,
   ensureServerAwake,
-  isServerWakeActive,
   triggerBackgroundWakeup,
   executeQueuedLogin,
 } from '../../services/api';
-import { ColdStartBanner } from '../../components/common/StatePrimitives';
+import { LoginServerStatus } from '../../components/common/LoginServerStatus';
 import { PwaInstallBanner } from '../../components/common/PwaInstallBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -42,8 +41,8 @@ export const LoginPage = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [wakingForLogin, setWakingForLogin] = useState(false);
+  const [serverStatusPhase, setServerStatusPhase] = useState('idle');
   const [checkingServer, setCheckingServer] = useState(false);
-  const [canRetryConnection, setCanRetryConnection] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const loginSubmittingRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -84,26 +83,15 @@ export const LoginPage = () => {
   const handleWakeServer = async () => {
     setCheckingServer(true);
     setErrorMessage('');
+    setServerStatusPhase('connecting');
     const result = await checkServerHealth({ timeoutMs: 20000 });
+    if (!isMountedRef.current) return;
     setCheckingServer(false);
     if (result.ok) {
-      setCanRetryConnection(false);
+      setServerStatusPhase('idle');
       setErrorMessage('');
-      toast.success(
-        isMarathi
-          ? 'सर्व्हर तयार आहे! आता लॉगिन करा.'
-          : 'Server is awake and ready. You can log in now.'
-      );
     } else {
-      const msg = result.isTimeout || result.isRateLimited || result.isWakingUp
-        ? isMarathi
-          ? 'मोफत सर्व्हर स्लीप मोडमधून सुरू होत आहे किंवा तात्पुरता व्यस्त आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
-          : 'Free server is waking up from sleep mode or temporarily busy. Please wait a few seconds and retry.'
-        : isMarathi
-        ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट तपासा.'
-        : 'Unable to connect to the server. Please check your connection.';
-      setCanRetryConnection(true);
-      setErrorMessage(msg);
+      setServerStatusPhase('timeout');
     }
   };
 
@@ -113,7 +101,7 @@ export const LoginPage = () => {
     if (loginSubmittingRef.current || loading || wakingForLogin) return;
 
     setErrorMessage('');
-    setCanRetryConnection(false);
+    setServerStatusPhase('idle');
     setNeedsCustomerTabSwitch(false);
 
     const cleanInput = identifier.trim();
@@ -213,25 +201,31 @@ export const LoginPage = () => {
 
     try {
       let wakeFailed = false;
+      let waitedForWake = false;
       const outcome = await executeQueuedLogin({
         submitLogin: submitLoginOnce,
         getPayload: getLatestLoginPayload,
         ensureAwakeFn: ensureServerAwake,
         onWaitingChange: (waiting) => {
-          if (isMountedRef.current) setWakingForLogin(waiting);
+          if (!isMountedRef.current) return;
+          setWakingForLogin(waiting);
+          if (waiting) {
+            waitedForWake = true;
+            setServerStatusPhase('connecting');
+          }
         },
         onSubmittingChange: (submitting) => {
-          if (isMountedRef.current) setLoading(submitting);
+          if (!isMountedRef.current) return;
+          setLoading(submitting);
+          if (submitting && waitedForWake) {
+            setServerStatusPhase('connected');
+          }
         },
         onWakeFailure: (wakeRes) => {
           wakeFailed = true;
           if (!isMountedRef.current || wakeRes?.aborted) return;
-          setCanRetryConnection(true);
-          setErrorMessage(
-            isMarathi
-              ? 'सर्व्हर ९० सेकंदांनंतरही प्रतिसाद देत नाही. कृपया पुन्हा प्रयत्न करा.'
-              : 'Server is still unavailable after 90 seconds. Please try again.'
-          );
+          setErrorMessage('');
+          setServerStatusPhase('timeout');
         },
       });
 
@@ -241,9 +235,11 @@ export const LoginPage = () => {
 
       const res = outcome.response;
       if (res?.data?.token) {
+        setServerStatusPhase('idle');
         handleSuccess(res);
       }
     } catch (err) {
+      setServerStatusPhase('idle');
       const resp = err.response?.data;
       if (resp?.code === 'PENDING_APPROVAL' && roleTab !== 'ADMIN') {
         setPendingNotice({
@@ -291,37 +287,28 @@ export const LoginPage = () => {
               : 'Too many requests. Please wait a moment and try again.')
         );
       } else if (err.isTimeout) {
-        setCanRetryConnection(true);
-        setErrorMessage(
-          isMarathi
-            ? 'सर्व्हर सुरू होण्यास जास्त वेळ लागत आहे (Timeout). कृपया पुन्हा प्रयत्न करा.'
-            : 'Server request timed out while waking up. Please try again.'
-        );
+        setErrorMessage('');
+        setServerStatusPhase('timeout');
       } else if (!err.response || err.isConnectionError) {
         const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        setCanRetryConnection(true);
-        setErrorMessage(
-          isBrowserOffline
-            ? isMarathi
+        if (isBrowserOffline) {
+          setErrorMessage(
+            isMarathi
               ? 'इंटरनेट कनेक्शन बंद आहे. कृपया नेटवर्क तपासा आणि पुन्हा प्रयत्न करा.'
               : 'No internet connection detected. Please check your network and try again.'
-            : isMarathi
-            ? 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.'
-            : 'Unable to reach the server. Please wait a few seconds and try again.'
-        );
+          );
+        } else {
+          setErrorMessage('');
+          setServerStatusPhase('timeout');
+        }
       } else if (
         resp?.code === 'DATABASE_UNAVAILABLE' ||
         resp?.code === 'SERVICE_CONFIGURATION_ERROR' ||
         resp?.code === 'AUTH_SERVICE_MISCONFIGURED' ||
         (err.status >= 500)
       ) {
-        setCanRetryConnection(true);
-        setErrorMessage(
-          err.message ||
-            (isMarathi
-              ? 'सर्व्हर तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'
-              : 'Service temporarily unavailable. Please try again shortly.')
-        );
+        setErrorMessage('');
+        setServerStatusPhase('timeout');
       } else {
         setErrorMessage(
           err.message ||
@@ -365,7 +352,7 @@ export const LoginPage = () => {
 
   return (
     <div
-      className="min-h-screen w-full flex items-center justify-center p-3 sm:p-6 font-marathi select-none selection:bg-[#d6112b] selection:text-white overflow-x-hidden relative"
+      className="min-h-screen w-full flex items-center justify-center px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] font-marathi select-none selection:bg-[#d6112b] selection:text-white overflow-x-hidden relative"
       style={{
         background: 'radial-gradient(ellipse at 50% 15%, #4A200E 0%, #2B1208 55%, #180803 100%)',
       }}
@@ -497,12 +484,16 @@ export const LoginPage = () => {
             </button>
           </div>
 
-          <div className="mb-4">
-            <ColdStartBanner onManualRetry={handleWakeServer} />
-          </div>
+          <LoginServerStatus
+            phase={serverStatusPhase}
+            isMarathi={isMarathi}
+            onRetry={handleWakeServer}
+            retrying={checkingServer}
+            whatsappHelpUrl={whatsappHelpUrl}
+          />
 
-          {/* Inline Error Banner if error exists */}
-          {errorMessage && (
+          {/* Inline Auth Error Banner (only when no server-status banner is shown) */}
+          {errorMessage && serverStatusPhase === 'idle' && (
             <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl space-y-2 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200">
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
@@ -516,17 +507,6 @@ export const LoginPage = () => {
                 >
                   <UserCheck className="w-3.5 h-3.5" />
                   <span>{isMarathi ? 'विद्यार्थी / ग्राहक लॉगिनवर जा' : 'Switch to Customer Login'}</span>
-                </button>
-              )}
-              {canRetryConnection && (
-                <button
-                  type="button"
-                  onClick={handleWakeServer}
-                  disabled={checkingServer}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
-                >
-                  {checkingServer && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isMarathi ? 'सर्व्हर स्थिती तपासा / पुन्हा प्रयत्न करा' : 'Check Server / Retry'}</span>
                 </button>
               )}
             </div>
@@ -693,12 +673,12 @@ export const LoginPage = () => {
             <button
               type="submit"
               disabled={loading || wakingForLogin}
-              className="w-full h-[48px] sm:h-[50px] bg-[#d6112b] hover:bg-[#b50e24] active:scale-[0.99] text-white font-black text-base rounded-xl transition-all shadow-md shadow-red-950/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer font-marathi"
+              className="w-full h-[48px] sm:h-[50px] bg-[#d6112b] hover:bg-[#b50e24] active:scale-[0.99] text-white font-black text-base rounded-xl transition-all shadow-md shadow-red-950/20 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#ffc933] focus:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer font-marathi"
             >
               {wakingForLogin ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>{isMarathi ? 'सर्व्हर सुरू होत आहे... कृपया थोडा वेळ थांबा.' : 'Starting server... Please wait.'}</span>
+                  <span>{isMarathi ? 'सर्व्हर सुरू होत आहे...' : 'Starting server...'}</span>
                 </>
               ) : loading ? (
                 <>
@@ -706,7 +686,7 @@ export const LoginPage = () => {
                   <span>{isMarathi ? 'लॉगिन होत आहे...' : 'Logging in...'}</span>
                 </>
               ) : (
-                <span>{isMarathi ? 'लॉगिन करा →' : 'Login →'}</span>
+                <span>{isMarathi ? 'लॉगिन करा →' : 'Login'}</span>
               )}
             </button>
           </form>
