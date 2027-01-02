@@ -158,7 +158,8 @@ export const generateInvoicePDF = async (invoice, customer, items = [], settings
   });
 };
 
-export const generatePaymentReceiptPDF = (payment, customer, invoice = null, settings = {}) => {
+export const generatePaymentReceiptPDF = async (payment, customer, invoice = null, settings = {}) => {
+  const PDFDocument = await getPdfDocumentClass();
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ margin: 40, size: 'A4' });
