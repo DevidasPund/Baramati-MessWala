@@ -30,6 +30,7 @@ import { PwaInstallBanner } from '../../components/common/PwaInstallBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeIndianMobileInput, isValidIndianMobile } from '../../utils/phone';
+import { buildWelcomeToastMessage } from '../../utils/welcomeToast';
 
 export const LoginPage = () => {
   const [roleTab, setRoleTab] = useState('CUSTOMER'); // 'CUSTOMER' | 'ADMIN'
@@ -169,20 +170,10 @@ export const LoginPage = () => {
 
       login(res.data.token, res.data.user);
 
-      const welcomeName =
-        res.data.user.customer?.name ||
-        (res.data.user.role === 'SUPER_ADMIN' || res.data.user.role === 'ADMIN'
-          ? isMarathi
-            ? 'व्यवस्थापक'
-            : 'Admin'
-          : res.data.user.staff?.name ||
-            (isMarathi ? 'वापरकर्ता' : 'User'));
-
-      toast.success(
-        isMarathi
-          ? `स्वागत आहे, ${welcomeName}!`
-          : `Welcome, ${welcomeName}!`
-      );
+      toast.success(buildWelcomeToastMessage(res.data.user), {
+        id: 'login-welcome',
+        duration: 2500,
+      });
 
       if (
         res.data.mustChangePassword ||
@@ -247,6 +238,12 @@ export const LoginPage = () => {
           phone: resp.customer?.phone,
           message: resp.message,
         });
+      } else if (resp?.code === 'PENDING_APPROVAL') {
+        setErrorMessage(
+          isMarathi
+            ? 'आपले खाते अद्याप मंजूर झालेले नाही. कृपया व्यवस्थापकांच्या मंजुरीची प्रतीक्षा करा.'
+            : 'Your account is pending approval. Please wait for admin verification.'
+        );
       } else if (resp?.code === 'ADMIN_ROLE_REQUIRED') {
         setNeedsCustomerTabSwitch(true);
         setErrorMessage(
@@ -446,16 +443,22 @@ export const LoginPage = () => {
         <section className="p-5 sm:p-7 bg-[#FFFDF9] dark:bg-[#1E0E07]">
           
           {/* Role Switcher Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-[#FAF6ED] dark:bg-[#2B140A] rounded-xl border border-[#E8DFD0] dark:border-[#3E1D0E] mb-5">
+          <div
+            role="tablist"
+            aria-label={isMarathi ? 'लॉगिन प्रकार निवडा' : 'Select login role'}
+            className="grid grid-cols-2 p-1 bg-[#FAF6ED] dark:bg-[#2B140A] rounded-xl border border-[#E8DFD0] dark:border-[#3E1D0E] mb-5"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={roleTab === 'CUSTOMER'}
               onClick={() => {
                 setRoleTab('CUSTOMER');
                 setAutoSwitchedAdminFromRemembered(false);
                 setNeedsCustomerTabSwitch(false);
                 setErrorMessage('');
               }}
-              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
+              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#d6112b]/40 ${
                 roleTab === 'CUSTOMER'
                   ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
@@ -467,13 +470,15 @@ export const LoginPage = () => {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={roleTab === 'ADMIN'}
               onClick={() => {
                 setRoleTab('ADMIN');
                 setAutoSwitchedAdminFromRemembered(false);
                 setNeedsCustomerTabSwitch(false);
                 setErrorMessage('');
               }}
-              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer ${
+              className={`py-2 text-xs sm:text-sm font-black rounded-lg transition-all flex items-center justify-center gap-1.5 font-marathi cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#d6112b]/40 ${
                 roleTab === 'ADMIN'
                   ? 'bg-white dark:bg-[#3E1D0E] text-[#d6112b] dark:text-[#ffc933] shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
@@ -494,7 +499,11 @@ export const LoginPage = () => {
 
           {/* Inline Auth Error Banner (only when no server-status banner is shown) */}
           {errorMessage && serverStatusPhase === 'idle' && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl space-y-2 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl space-y-2 text-xs text-red-700 dark:text-red-300 font-bold font-marathi animate-in fade-in duration-200"
+            >
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                 <span>{errorMessage}</span>
@@ -517,7 +526,10 @@ export const LoginPage = () => {
             
             {/* Input 1: Identifier (Mobile Number or Email) */}
             <div>
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1.5 font-marathi">
+              <label
+                htmlFor="login-identifier"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1.5 font-marathi"
+              >
                 {roleTab === 'CUSTOMER'
                   ? (isMarathi ? 'नोंदणीकृत मोबाइल नंबर' : 'Registered Mobile Number')
                   : (isMarathi ? 'ईमेल किंवा मोबाइल नंबर' : 'Email or Mobile Number')}
@@ -533,6 +545,8 @@ export const LoginPage = () => {
                       </span>
                     </div>
                     <input
+                      id="login-identifier"
+                      name="username"
                       type="tel"
                       inputMode="numeric"
                       maxLength={16}
@@ -567,6 +581,8 @@ export const LoginPage = () => {
                       )}
                     </div>
                     <input
+                      id="login-identifier"
+                      name="username"
                       type="text"
                       required
                       autoComplete="username"
@@ -609,7 +625,10 @@ export const LoginPage = () => {
             {/* Input 2: Password / PIN */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300 font-marathi">
+                <label
+                  htmlFor="login-password"
+                  className="text-xs font-bold text-stone-700 dark:text-stone-300 font-marathi"
+                >
                   {roleTab === 'CUSTOMER'
                     ? (isMarathi ? 'पासवर्ड' : 'Password')
                     : (isMarathi ? 'पासवर्ड' : 'Password')}
@@ -629,6 +648,8 @@ export const LoginPage = () => {
                   <Lock className="w-4 h-4 text-[#9B521F]" />
                 </div>
                 <input
+                  id="login-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
