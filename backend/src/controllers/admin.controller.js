@@ -9,8 +9,11 @@ import {
   countActiveCustomers,
   buildActiveSubscriptionForActiveCustomerWhere,
 } from '../services/activeCustomerService.js';
+import { logTimingEvent, trackFirstDbQuery } from '../utils/timing.js';
 
 export const getDashboardStats = async (req, res, next) => {
+  const handlerStartHr = performance.now();
+  logTimingEvent('admin_dashboard_start', { reqId: req.requestId });
   try {
     const todayStr = getTodayIST();
     const startOfToday = getStartOfDayIST(todayStr);
@@ -42,6 +45,7 @@ export const getDashboardStats = async (req, res, next) => {
     const sixMonthsAgo = getStartOfDayIST(getTodayIST(sixMonthsStart));
 
     // Execute queries in structured batches to prevent connection pool exhaustion
+    const dbStartHr = performance.now();
     const [
       customerCounts,
       todayAttendances,
@@ -250,6 +254,7 @@ export const getDashboardStats = async (req, res, next) => {
         },
       }),
     ]);
+    const dbDurationMs = Math.round(performance.now() - dbStartHr);
 
     // Process Customer Counts in-memory
     let activeStatusCustomers = 0;
@@ -441,6 +446,12 @@ export const getDashboardStats = async (req, res, next) => {
 
     rawEvents.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     const activityFeed = rawEvents.slice(0, 10);
+
+    logTimingEvent('admin_dashboard_complete', {
+      reqId: req.requestId,
+      dbDurationMs,
+      durationMs: Math.round(performance.now() - handlerStartHr),
+    });
 
     return successResponse(res, 'Dashboard metrics retrieved', {
       kpis: {

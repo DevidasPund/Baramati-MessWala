@@ -34,6 +34,7 @@ import {
   queryAdminCustomers,
   CustomerQueryValidationError,
 } from '../services/customerSearchService.js';
+import { logTimingEvent } from '../utils/timing.js';
 
 export const getCustomers = async (req, res, next) => {
   try {
@@ -1018,6 +1019,8 @@ export const calculateTotalMeals = (includedMeals, durationDays, daysInMonth = 3
 
 // 1. GET /api/customer/dashboard (with ?month=11&year=2026 support)
 export const getCustomerDashboard = async (req, res, next) => {
+  const handlerStartHr = performance.now();
+  logTimingEvent('customer_dashboard_start', { reqId: req.requestId });
   try {
     // SECURITY: Always take customer from authenticated user, ignore body/query customerId
     const customerId = req.user.customer?.id;
@@ -1198,6 +1201,11 @@ export const getCustomerDashboard = async (req, res, next) => {
       : 2;
     const totalDays = activeSub?.plan?.durationDays || daysInMonth;
     const totalMonthMeals = totalDays * mealsPerDay;
+
+    logTimingEvent('customer_dashboard_complete', {
+      reqId: req.requestId,
+      durationMs: Math.round(performance.now() - handlerStartHr),
+    });
 
     return successResponse(res, 'Customer dashboard data fetched', {
       customer: {

@@ -8,6 +8,7 @@ import {
   queryStaffCustomers,
   CustomerQueryValidationError,
 } from '../services/customerSearchService.js';
+import { logTimingEvent } from '../utils/timing.js';
 
 export const getStaffMembers = async (req, res, next) => {
   try {
@@ -135,6 +136,8 @@ export const updateStaff = async (req, res, next) => {
 
 // Staff Dashboard Metrics (Restricted view for Staff, IST-aware)
 export const getStaffDashboard = async (req, res, next) => {
+  const handlerStartHr = performance.now();
+  logTimingEvent('staff_dashboard_start', { reqId: req.requestId });
   try {
     const todayStr = getTodayIST();
 
@@ -153,6 +156,11 @@ export const getStaffDashboard = async (req, res, next) => {
       include: {
         customer: { select: { name: true, customerCode: true } },
       },
+    });
+
+    logTimingEvent('staff_dashboard_complete', {
+      reqId: req.requestId,
+      durationMs: Math.round(performance.now() - handlerStartHr),
     });
 
     return successResponse(res, 'Staff dashboard stats', {

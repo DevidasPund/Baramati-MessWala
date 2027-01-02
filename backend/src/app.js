@@ -10,6 +10,7 @@ import { firestoreDb, isFirebaseInitialized } from './config/firebase.js';
 import { getSecureStorageUrl } from './controllers/storage.controller.js';
 import { authenticate, authorize } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { requestTimingMiddleware, markFirstHealthRequest } from './utils/timing.js';
 
 // Route imports
 import authRoutes from './routes/auth.routes.js';
@@ -31,6 +32,9 @@ import quickEntryRoutes from './routes/quickEntry.routes.js';
 import internalRoutes from './routes/internal.routes.js';
 
 const app = express();
+
+// Safe request ID and elapsed-ms timing instrumentation (no PII logged)
+app.use(requestTimingMiddleware);
 
 // Trust reverse proxy (Render, Cloudflare, AWS ALB)
 // Required for accurate client IP detection in express-rate-limit, logs, and security headers
@@ -220,10 +224,13 @@ app.use('/uploads', express.static(localUploadDir, { index: false, dotfiles: 'de
 
 // Lightweight Wake-Up Health Check (no auth, no DB/Supabase/Firebase queries)
 app.get('/health', (req, res) => {
-  res.status(200).json({
+  const startHr = performance.now();
+  const payload = {
     status: 'healthy',
     application: 'MessMate',
-  });
+  };
+  markFirstHealthRequest(req.requestId, Math.round(performance.now() - startHr));
+  res.status(200).json(payload);
 });
 
 // Production Health Check with Live Database Connectivity Test

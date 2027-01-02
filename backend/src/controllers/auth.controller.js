@@ -14,9 +14,11 @@ import {
   withUserMustChangePasswordFallback,
 } from '../utils/userSchemaCompat.js';
 import { findCustomerAccountByPhone } from '../services/customerIdentityService.js';
+import { logTimingEvent, trackFirstDbQuery } from '../utils/timing.js';
 
 export const login = async (req, res, next) => {
   const loginStartMs = performance.now();
+  logTimingEvent('login_handler_start', { reqId: req.requestId });
   try {
     const identifier = String(req.body?.emailOrPhone || req.body?.email || req.body?.phone || req.body?.mobileNumber || req.body?.username || '').trim();
     const { password } = req.body || {};
@@ -27,7 +29,8 @@ export const login = async (req, res, next) => {
 
     let user = null;
     if (identifier.includes('@')) {
-      user = await withUserMustChangePasswordFallback(
+      user = await trackFirstDbQuery('auth_email_lookup', () =>
+        withUserMustChangePasswordFallback(
         () =>
           prisma.user.findUnique({
             where: { email: identifier.toLowerCase() },
@@ -50,7 +53,7 @@ export const login = async (req, res, next) => {
             where: { email: identifier.toLowerCase() },
             select: buildLegacyUserSelect({ activeSubscriptionOnly: true }),
           })
-      );
+      ));
     } else if (/^BMW-/i.test(identifier)) {
       // Support login via Customer Code (e.g. BMW-2026-001)
       const cust = await withUserMustChangePasswordFallback(
@@ -371,7 +374,7 @@ export const login = async (req, res, next) => {
 
     if (process.env.NODE_ENV !== 'test') {
       const durationMs = Math.round(performance.now() - loginStartMs);
-      console.info(`[Auth] Login completed role=${user.role} durationMs=${durationMs}`);
+      console.info(`[Auth] Login completed reqId=${req.requestId || 'none'} role=${user.role} durationMs=${durationMs}`);
     }
 
     return successResponse(res, 'Login successful', {

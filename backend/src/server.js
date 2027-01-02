@@ -9,10 +9,12 @@ import prisma from './config/db.js';
 import { initCronJobs } from './jobs/cronJobs.js';
 import { storageService } from './integrations/storage.js';
 import { ensureCanonicalTwoPlans } from './controllers/subscription.controller.js';
+import { markServerListening } from './utils/timing.js';
 
 const PORT = process.env.PORT || 5000;
 
 const server = app.listen(PORT, '0.0.0.0', () => {
+  markServerListening();
   let dbHost = 'unknown';
   try {
     const url = new URL((process.env.DATABASE_URL || '').replace(/^postgresql:\/\//, 'http://'));
