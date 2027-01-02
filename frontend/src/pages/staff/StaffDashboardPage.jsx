@@ -1,36 +1,67 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Scan, CalendarCheck, Search, Coffee, Utensils, Moon, ChevronRight } from 'lucide-react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { HeroCard, StatTile, SurfaceCard } from '../../components/common/DesignSystem';
-import { ListSkeleton, EmptyState, ErrorState } from '../../components/common/StatePrimitives';
+import {
+  ListSkeleton,
+  EmptyState,
+  ErrorState,
+  DashboardUpdatingTag,
+  CachedRefreshWarning,
+} from '../../components/common/StatePrimitives';
 import { PullToRefresh, LastUpdatedBar } from '../../components/common/PullToRefresh';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
+import { readDashboardCache, writeDashboardCache } from '../../services/dashboardCache';
+import { formatCountOrUnavailable } from '../../utils/dashboardMetrics';
 
 export const StaffDashboardPage = () => {
+  const { user } = useAuth();
   const { isMarathi, t } = useLanguage();
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialCache = useMemo(
+    () => readDashboardCache({ user, key: 'staff_dashboard' }),
+    [user]
+  );
+
+  const [stats, setStats] = useState(() => initialCache?.data || null);
+  const [loading, setLoading] = useState(() => !initialCache?.data);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [refreshError, setRefreshError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(() =>
+    initialCache?.savedAt ? new Date(initialCache.savedAt) : null
+  );
   const inFlightRef = useRef(false);
+  const hasStatsRef = useRef(Boolean(initialCache?.data));
 
   const fetchStats = useCallback(async (initial = false, isManualRefresh = false) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     if (isManualRefresh) {
       setRefreshing(true);
+    } else if (hasStatsRef.current) {
+      setIsUpdating(true);
     } else if (initial) {
       setLoading(true);
     }
     setError('');
+    setRefreshError('');
     try {
-      const res = await api.get('/staff/dashboard');
+      const res = await api.get('/staff/dashboard', isManualRefresh ? { forceRefresh: true } : {});
       if (res?.data) {
         setStats(res.data);
-        setLastUpdated(new Date());
+        hasStatsRef.current = true;
+        const nowDate = new Date();
+        setLastUpdated(nowDate);
+        writeDashboardCache({
+          user,
+          key: 'staff_dashboard',
+          data: res.data,
+          now: nowDate.getTime(),
+        });
       }
     } catch (err) {
       const msg =
@@ -38,15 +69,18 @@ export const StaffDashboardPage = () => {
         (isMarathi
           ? 'स्टाफ डॅशबोर्ड माहिती लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.'
           : 'Unable to load staff dashboard statistics. Please try again.');
-      if (initial || isManualRefresh) {
+      if (hasStatsRef.current) {
+        setRefreshError(msg);
+      } else if (initial || isManualRefresh) {
         setError(msg);
       }
     } finally {
       setLoading(false);
+      setIsUpdating(false);
       setRefreshing(false);
       inFlightRef.current = false;
     }
-  }, [isMarathi]);
+  }, [isMarathi, user]);
 
   useEffect(() => {
     fetchStats(true);
@@ -76,6 +110,7 @@ export const StaffDashboardPage = () => {
               <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}`} />
               {isLive ? (isMarathi ? 'थेट सिंक' : 'Live') : (isMarathi ? 'जोडत आहे' : 'Connecting')}
             </span>
+            <DashboardUpdatingTag isUpdating={isUpdating} />
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2">
             {isMarathi ? 'काउंटर हजेरी टर्मिनल' : 'Counter Attendance Terminal'}
@@ -104,6 +139,13 @@ export const StaffDashboardPage = () => {
           </Link>
         </div>
       </HeroCard>
+
+      <CachedRefreshWarning
+        message={refreshError}
+        onRetry={() => fetchStats(false, true)}
+        retrying={refreshing}
+        isMarathi={isMarathi}
+      />
 
       {lastUpdated && (
         <LastUpdatedBar
@@ -134,25 +176,25 @@ export const StaffDashboardPage = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <StatTile
             label={isMarathi ? 'आजचे एकूण स्कॅन' : "Today's Scans"}
-            value={stats?.todayAttendance?.total || 0}
+            value={formatCountOrUnavailable(stats?.todayAttendance?.total)}
             icon={CalendarCheck}
             iconTone="bg-[#205D48] text-white"
           />
           <StatTile
             label={isMarathi ? 'नाश्ता' : 'Breakfast'}
-            value={stats?.todayAttendance?.breakfast || 0}
+            value={formatCountOrUnavailable(stats?.todayAttendance?.breakfast)}
             icon={Coffee}
             iconTone="bg-[#E8A33A]/15 text-[#855206]"
           />
           <StatTile
             label={isMarathi ? 'दुपारचे जेवण' : 'Lunch'}
-            value={stats?.todayAttendance?.lunch || 0}
+            value={formatCountOrUnavailable(stats?.todayAttendance?.lunch)}
             icon={Utensils}
             iconTone="bg-[#21865B]/15 text-[#1A6B48]"
           />
           <StatTile
             label={isMarathi ? 'रात्रीचे जेवण' : 'Dinner'}
-            value={stats?.todayAttendance?.dinner || 0}
+            value={formatCountOrUnavailable(stats?.todayAttendance?.dinner)}
             icon={Moon}
             iconTone="bg-[#FAF6ED] text-[#205D48]"
           />

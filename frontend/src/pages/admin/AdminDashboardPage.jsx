@@ -44,7 +44,15 @@ import {
   EmptyState,
   ErrorState,
   ColdStartBanner,
+  DashboardUpdatingTag,
+  CachedRefreshWarning,
 } from '../../components/common/StatePrimitives';
+import { readDashboardCache, writeDashboardCache } from '../../services/dashboardCache';
+import {
+  formatCurrencyOrUnavailable,
+  formatCountOrUnavailable,
+  computeCollectionRatePercent,
+} from '../../utils/dashboardMetrics';
 import { PullToRefresh, formatLastUpdatedIST } from '../../components/common/PullToRefresh';
 import { FloatingScanCta } from '../../components/common/FloatingScanCta';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
@@ -98,19 +106,30 @@ export const AdminDashboardPage = () => {
   const { user } = useAuth();
   const { t, isMarathi } = useLanguage();
 
-  const [stats, setStats] = useState(null);
-  const [customersList, setCustomersList] = useState([]);
-  const [subscriptionsList, setSubscriptionsList] = useState([]);
-  const [paymentsList, setPaymentsList] = useState([]);
-  const [mealRequestsList, setMealRequestsList] = useState([]);
-  const [todayAttendanceIds, setTodayAttendanceIds] = useState(new Set());
+  const initialCache = useMemo(
+    () => readDashboardCache({ user, key: 'admin_dashboard' }),
+    [user]
+  );
 
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(() => initialCache?.data?.stats || null);
+  const [customersList, setCustomersList] = useState(() => initialCache?.data?.customersList || []);
+  const [subscriptionsList, setSubscriptionsList] = useState(() => initialCache?.data?.subscriptionsList || []);
+  const [paymentsList, setPaymentsList] = useState(() => initialCache?.data?.paymentsList || []);
+  const [mealRequestsList, setMealRequestsList] = useState(() => initialCache?.data?.mealRequestsList || []);
+  const [todayAttendanceIds, setTodayAttendanceIds] = useState(
+    () => new Set(initialCache?.data?.todayAttendanceIds || [])
+  );
+
+  const [loading, setLoading] = useState(() => !initialCache?.data?.stats);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [refreshError, setRefreshError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(() =>
+    initialCache?.savedAt ? new Date(initialCache.savedAt) : null
+  );
   const requestInFlightRef = useRef(false);
-  const hasStatsRef = useRef(false);
+  const hasStatsRef = useRef(Boolean(initialCache?.data?.stats));
   const isMarathiRef = useRef(isMarathi);
   isMarathiRef.current = isMarathi;
 
@@ -134,8 +153,10 @@ export const AdminDashboardPage = () => {
       requestInFlightRef.current = true;
 
       if (isManualRefresh) setRefreshing(true);
-      else if (!hasStatsRef.current) setLoading(true);
+      else if (hasStatsRef.current) setIsUpdating(true);
+      else setLoading(true);
       setError(null);
+      setRefreshError('');
 
       try {
         const todayStr = getTodayISTStr();
@@ -149,14 +170,20 @@ export const AdminDashboardPage = () => {
           api.get('/attendance', { ...reqOpts, params: { date: todayStr, limit: 200 } }).catch(() => ({ data: { records: [] } })),
         ]);
 
-        if (statsRes?.data) {
-          setStats(statsRes.data);
+        const nextStats = statsRes?.data || null;
+        const nextCustomers = custRes?.data?.customers || [];
+        const nextSubs = subRes?.data?.subscriptions || [];
+        const nextPayments = payRes?.data?.payments || [];
+        const nextMealReqs = mealReqRes?.data?.requests || [];
+
+        if (nextStats) {
+          setStats(nextStats);
           hasStatsRef.current = true;
         }
-        setCustomersList(custRes?.data?.customers || []);
-        setSubscriptionsList(subRes?.data?.subscriptions || []);
-        setPaymentsList(payRes?.data?.payments || []);
-        setMealRequestsList(mealReqRes?.data?.requests || []);
+        setCustomersList(nextCustomers);
+        setSubscriptionsList(nextSubs);
+        setPaymentsList(nextPayments);
+        setMealRequestsList(nextMealReqs);
 
         const attRecords = attRes?.data?.records || attRes?.data?.attendance || [];
         const presentSet = new Set();
@@ -165,19 +192,40 @@ export const AdminDashboardPage = () => {
           if (cid) presentSet.add(cid);
         });
         setTodayAttendanceIds(presentSet);
-        setLastUpdated(new Date());
+        const nowDate = new Date();
+        setLastUpdated(nowDate);
+        if (nextStats) {
+          writeDashboardCache({
+            user,
+            key: 'admin_dashboard',
+            data: {
+              stats: nextStats,
+              customersList: nextCustomers,
+              subscriptionsList: nextSubs,
+              paymentsList: nextPayments,
+              mealRequestsList: nextMealReqs,
+              todayAttendanceIds: Array.from(presentSet),
+            },
+            now: nowDate.getTime(),
+          });
+        }
       } catch (err) {
-        setError(
+        const errMsg =
           err?.message ||
-            (isMarathiRef.current ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.')
-        );
+          (isMarathiRef.current ? 'डॅशबोर्ड डेटा लोड करताना समस्या आली.' : 'Failed to load admin dashboard data.');
+        if (hasStatsRef.current) {
+          setRefreshError(errMsg);
+        } else {
+          setError(errMsg);
+        }
       } finally {
         setLoading(false);
+        setIsUpdating(false);
         setRefreshing(false);
         requestInFlightRef.current = false;
       }
     },
-    []
+    [user]
   );
 
   const sseRefreshTimerRef = useRef(null);
@@ -353,23 +401,22 @@ export const AdminDashboardPage = () => {
     return items.slice(0, 3);
   }, [alerts, paymentsList, kpis, mealRequestsList, stats, outstandingList, isMarathi]);
 
-  // Single Revenue Card numbers (Collected This Month & Pending)
+  // Single Revenue Card numbers (Collected This Month & Pending) — preserve missing vs genuine 0
   const monthlyRevenue = useMemo(() => {
-    if (kpis?.monthlyRevenue !== undefined && kpis?.monthlyRevenue !== null) {
-      return Number(kpis.monthlyRevenue);
+    const apiVal = kpis?.monthlyCollection ?? kpis?.monthlyRevenue;
+    if (apiVal !== undefined && apiVal !== null) {
+      return Number(apiVal);
     }
-    const todayStr = getTodayISTStr();
-    const monthPrefix = todayStr.slice(0, 7);
-    return paymentsList
-      .filter((p) => p.status === 'VERIFIED' && getDateISTStr(p.createdAt).startsWith(monthPrefix))
-      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  }, [kpis, paymentsList]);
+    return null;
+  }, [kpis]);
 
-  const totalPendingAmount = Number(kpis?.pendingPayments || 0);
+  const totalPendingAmount =
+    kpis?.pendingPayments !== undefined && kpis?.pendingPayments !== null
+      ? Number(kpis.pendingPayments)
+      : null;
   const pendingVerificationsCount = paymentsList.filter((p) => p.status === 'PENDING').length;
   const pendingApprovalsCount = Number(alerts?.pendingApprovals || 0);
-  const totalRevenuePool = monthlyRevenue + totalPendingAmount;
-  const collectionPercent = totalRevenuePool > 0 ? Math.min(100, Math.round((monthlyRevenue / totalRevenuePool) * 100)) : 100;
+  const collectionPercent = computeCollectionRatePercent(monthlyRevenue, totalPendingAmount);
 
   // Filtered Customer List
   const filteredCustomers = useMemo(() => {
@@ -464,25 +511,25 @@ export const AdminDashboardPage = () => {
   }
 
   const todayStr = getTodayISTStr();
-  const servedToday = Number(kpis.todayAttendance || 0);
-  const todayRevenue = Number(kpis.todayRevenue || 0);
+  const servedToday = kpis.todayAttendance;
+  const todayRevenue = kpis.todayRevenue;
   const hasMealSplit = kpis.todayLunch !== undefined && kpis.todayDinner !== undefined;
-  const totalCustomersCount = Number(kpis.totalCustomers || 0);
-  const activeCustomersCount = Number(kpis.activeCustomers || 0);
+  const totalCustomersCount = kpis.totalCustomers;
+  const activeCustomersCount = kpis.activeCustomers;
 
   const summaryCards = [
     {
       label: isMarathi ? 'एकूण ग्राहक' : 'Total Customers',
-      value: String(totalCustomersCount),
+      value: formatCountOrUnavailable(totalCustomersCount),
       sub: isMarathi ? 'नोंदणीकृत खाती' : 'Registered accounts',
       icon: Users,
       to: '/admin/customers',
     },
     {
       label: isMarathi ? 'सक्रिय ग्राहक' : 'Active Customers',
-      value: String(activeCustomersCount),
+      value: formatCountOrUnavailable(activeCustomersCount),
       sub:
-        totalCustomersCount > 0
+        Number(totalCustomersCount || 0) > 0
           ? isMarathi
             ? `${totalCustomersCount} पैकी वैध प्लॅन`
             : `of ${totalCustomersCount} with valid plan`
@@ -494,7 +541,7 @@ export const AdminDashboardPage = () => {
     },
     {
       label: isMarathi ? 'आजची जेवणे' : "Today's Meals",
-      value: String(servedToday),
+      value: formatCountOrUnavailable(servedToday),
       sub: hasMealSplit
         ? isMarathi
           ? `दुपार: ${Number(kpis.todayLunch || 0)} • रात्र: ${Number(kpis.todayDinner || 0)}`
@@ -507,15 +554,17 @@ export const AdminDashboardPage = () => {
     },
     {
       label: isMarathi ? 'आजचे संकलन' : "Today's Collection",
-      value: formatCurrencyIN(todayRevenue),
+      value: formatCurrencyOrUnavailable(todayRevenue),
       sub:
-        totalPendingAmount > 0
+        Number(totalPendingAmount || 0) > 0
           ? isMarathi
-            ? `थकबाकी: ${formatCurrencyIN(totalPendingAmount)}`
-            : `Pending: ${formatCurrencyIN(totalPendingAmount)}`
-          : isMarathi
-          ? 'सर्व पेमेंट पूर्ण'
-          : 'All dues clear',
+            ? `थकबाकी: ${formatCurrencyOrUnavailable(totalPendingAmount)}`
+            : `Pending: ${formatCurrencyOrUnavailable(totalPendingAmount)}`
+          : totalPendingAmount === 0
+          ? isMarathi
+            ? 'सर्व पेमेंट पूर्ण'
+            : 'All dues clear'
+          : '—',
       icon: IndianRupee,
       to: '/admin/payment-management',
     },
@@ -560,6 +609,12 @@ export const AdminDashboardPage = () => {
     <PullToRefresh onRefresh={() => loadDashboardData(true)} refreshing={refreshing}>
       <div className="space-y-5 pb-16 lg:pb-10">
         <ColdStartBanner onManualRetry={() => loadDashboardData(true)} />
+        <CachedRefreshWarning
+          message={refreshError}
+          onRetry={() => loadDashboardData(true)}
+          retrying={refreshing}
+          isMarathi={isMarathi}
+        />
 
         {/* 1. Clean Page Header */}
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -583,6 +638,7 @@ export const AdminDashboardPage = () => {
                 <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-[#1F5C3D]' : 'bg-amber-500'}`} />
                 {isLive ? (isMarathi ? 'लाइव्ह' : 'Live') : (isMarathi ? 'कनेक्ट होत आहे' : 'Connecting')}
               </span>
+              <DashboardUpdatingTag isUpdating={isUpdating} />
             </p>
           </div>
 
@@ -788,7 +844,7 @@ export const AdminDashboardPage = () => {
                   {t('admin.revenue.collectedThisMonth')}
                 </p>
                 <p className="text-2xl font-extrabold text-[#1F5C3D] mt-0.5">
-                  {formatCurrencyIN(monthlyRevenue)}
+                  {formatCurrencyOrUnavailable(monthlyRevenue)}
                 </p>
               </div>
 
@@ -797,19 +853,21 @@ export const AdminDashboardPage = () => {
                   {t('admin.revenue.pendingAmount')}
                 </p>
                 <p className="text-2xl font-extrabold text-stone-900 mt-0.5">
-                  {formatCurrencyIN(totalPendingAmount)}
+                  {formatCurrencyOrUnavailable(totalPendingAmount)}
                 </p>
               </div>
 
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-xs font-semibold text-stone-600">
                   <span>{isMarathi ? 'वसुली प्रमाण' : 'Collection Rate'}</span>
-                  <span className="text-[#1F5C3D]">{collectionPercent}%</span>
+                  <span className="text-[#1F5C3D]">
+                    {collectionPercent !== null ? `${collectionPercent}%` : '—'}
+                  </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-stone-100 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-[#1F5C3D]"
-                    style={{ width: `${collectionPercent}%` }}
+                    style={{ width: `${collectionPercent ?? 0}%` }}
                   />
                 </div>
               </div>

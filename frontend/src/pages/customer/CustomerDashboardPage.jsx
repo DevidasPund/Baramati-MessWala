@@ -22,7 +22,11 @@ import {
   DashboardSkeleton,
   ErrorState,
   ColdStartBanner,
+  DashboardUpdatingTag,
+  CachedRefreshWarning,
 } from '../../components/common/StatePrimitives';
+import { readDashboardCache, writeDashboardCache } from '../../services/dashboardCache';
+import { formatCurrencyOrUnavailable } from '../../utils/dashboardMetrics';
 import { useAttendanceRealtime } from '../../hooks/useAttendanceRealtime';
 
 const MONTH_OPTIONS = [
@@ -83,19 +87,27 @@ export const CustomerDashboardPage = () => {
   const [selectedYear, setSelectedYear] = useState(istNow.year);
   const [activeTab, setActiveTab] = useState('attendance'); // 'attendance' | 'advance'
 
-  const [data, setData] = useState(null);
-  const [qrPass, setQrPass] = useState(null);
+  const cacheKey = `customer_dashboard_${selectedMonth}_${selectedYear}`;
+  const initialCache = useMemo(
+    () => readDashboardCache({ user, key: cacheKey }),
+    [user, cacheKey]
+  );
+
+  const [data, setData] = useState(() => initialCache?.data?.data || null);
+  const [qrPass, setQrPass] = useState(() => initialCache?.data?.qrPass || null);
   const [payments, setPayments] = useState([]);
   const [paymentsLoaded, setPaymentsLoaded] = useState(false);
   const [loadingPayments, setLoadingPayments] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache?.data?.data);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState(null);
+  const [refreshError, setRefreshError] = useState('');
   const [qrModalOpen, setQrModalOpen] = useState(false);
 
   const requestInFlightRef = useRef(false);
-  const hasDataRef = useRef(false);
-  const lastFetchedAtRef = useRef(0);
+  const hasDataRef = useRef(Boolean(initialCache?.data?.data));
+  const lastFetchedAtRef = useRef(initialCache?.savedAt || 0);
   const isMarathiRef = useRef(isMarathi);
   isMarathiRef.current = isMarathi;
 
@@ -114,10 +126,13 @@ export const CustomerDashboardPage = () => {
       if (requestInFlightRef.current && !force) return;
       requestInFlightRef.current = true;
 
-      if (!hasDataRef.current) {
+      if (hasDataRef.current) {
+        setIsUpdating(true);
+      } else {
         setLoading(true);
       }
       setError(null);
+      setRefreshError('');
 
       try {
         const dashConfig = bypassCache ? { forceRefresh: true } : {};
@@ -127,24 +142,40 @@ export const CustomerDashboardPage = () => {
         ]);
 
         const payload = dashRes?.data?.data || dashRes?.data || null;
+        const nextQr = qrRes?.data || null;
         setData(payload);
-        if (qrRes?.data) {
-          setQrPass(qrRes.data);
+        if (nextQr) {
+          setQrPass(nextQr);
         }
         hasDataRef.current = Boolean(payload);
-        lastFetchedAtRef.current = Date.now();
-      } catch {
-        setError(
-          isMarathiRef.current
+        const nowMs = Date.now();
+        lastFetchedAtRef.current = nowMs;
+        if (payload) {
+          writeDashboardCache({
+            user,
+            key: `customer_dashboard_${month}_${year}`,
+            data: { data: payload, qrPass: nextQr || qrPass },
+            now: nowMs,
+          });
+        }
+      } catch (err) {
+        const errMsg =
+          err?.message ||
+          (isMarathiRef.current
             ? 'माहिती लोड करताना अडचण आली. कृपया पुन्हा प्रयत्न करा.'
-            : 'Unable to load dashboard details. Please try again.'
-        );
+            : 'Unable to load dashboard details. Please try again.');
+        if (hasDataRef.current) {
+          setRefreshError(errMsg);
+        } else {
+          setError(errMsg);
+        }
       } finally {
         setLoading(false);
+        setIsUpdating(false);
         requestInFlightRef.current = false;
       }
     },
-    [selectedMonth, selectedYear]
+    [selectedMonth, selectedYear, user, qrPass]
   );
 
   const fetchAdvancePayments = useCallback(async (forceRefresh = false) => {
@@ -344,18 +375,20 @@ export const CustomerDashboardPage = () => {
   const isMonthlyPlan = billingMode === 'MONTHLY_SUBSCRIPTION';
   const totalMealsAllTime =
     monthCalendar.allTimeMealsCount ?? monthCalendar.eatenCount ?? monthTotalMeals;
-  const availableBalance = Number(
-    balance.availableBalance ?? balance.payPerMeal?.availableBalance ?? 0
-  );
+  const availableBalanceRaw = balance.availableBalance ?? balance.payPerMeal?.availableBalance ?? null;
+  const planTotalAmountRaw = plan.amount ?? balance.totalSubscriptionAmount ?? null;
+  const planPaidAmountRaw = balance.totalPaid ?? null;
+  const planPendingAmountRaw = balance.remainingAmount ?? balance.pendingBalance ?? null;
+  const availableBalance = Number(availableBalanceRaw ?? 0);
   const totalApprovedDeposits = Number(
     balance.payPerMeal?.totalApprovedDeposits ?? balance.totalPaid ?? 0
   );
   const totalMealCharges = Number(
     balance.payPerMeal?.totalMealCharges ?? monthTotalAmount
   );
-  const planTotalAmount = Number(plan.amount ?? balance.totalSubscriptionAmount ?? 0);
-  const planPaidAmount = Number(balance.totalPaid ?? 0);
-  const planPendingAmount = Number(balance.remainingAmount ?? balance.pendingBalance ?? 0);
+  const planTotalAmount = Number(planTotalAmountRaw ?? 0);
+  const planPaidAmount = Number(planPaidAmountRaw ?? 0);
+  const planPendingAmount = Number(planPendingAmountRaw ?? 0);
   const monthlyMealsCount = monthCalendar.eatenCount ?? monthTotalMeals;
 
   return (
@@ -399,7 +432,16 @@ export const CustomerDashboardPage = () => {
       </header>
 
       <div className="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <DashboardUpdatingTag isUpdating={isUpdating} />
+        </div>
         <ColdStartBanner onManualRetry={() => fetchDashboard({ force: true })} />
+        <CachedRefreshWarning
+          message={refreshError}
+          onRetry={() => fetchDashboard({ force: true, bypassCache: true })}
+          retrying={isUpdating}
+          isMarathi={isMarathi}
+        />
 
         {/* 2. Customer Profile Card & Mode-Specific Summary */}
         <section className="bg-white rounded-2xl shadow-sm border border-[#EAE3D2] p-4 sm:p-5 space-y-4">
@@ -439,7 +481,7 @@ export const CustomerDashboardPage = () => {
                   <div className="text-emerald-800 font-semibold">
                     {isMarathi ? 'उपलब्ध टिफिन रक्कम' : 'Remaining Tiffin Amount'}
                   </div>
-                  <div className="font-extrabold text-emerald-950 text-sm mt-0.5">{formatINR(availableBalance)}</div>
+                  <div className="font-extrabold text-emerald-950 text-sm mt-0.5">{formatCurrencyOrUnavailable(availableBalanceRaw)}</div>
                   <div className="text-[11px] text-emerald-700 font-medium">
                     {isMarathi
                       ? `${totalMealsAllTime} टिफिन × ₹${balance.payPerMeal?.perMealRate ?? 60} वजा`
@@ -456,15 +498,15 @@ export const CustomerDashboardPage = () => {
                 </div>
                 <div className="bg-white rounded-lg p-2.5 border border-[#EAE3D2]">
                   <div className="text-slate-500 font-semibold">{isMarathi ? 'एकूण प्लॅन रक्कम' : 'Total Plan Amount'}</div>
-                  <div className="font-extrabold text-slate-900 mt-0.5">{formatINR(planTotalAmount)}</div>
+                  <div className="font-extrabold text-slate-900 mt-0.5">{formatCurrencyOrUnavailable(planTotalAmountRaw)}</div>
                 </div>
                 <div className="bg-white rounded-lg p-2.5 border border-[#EAE3D2]">
                   <div className="text-slate-500 font-semibold">{isMarathi ? 'भरलेली रक्कम' : 'Amount Paid'}</div>
-                  <div className="font-extrabold text-emerald-700 mt-0.5">{formatINR(planPaidAmount)}</div>
+                  <div className="font-extrabold text-emerald-700 mt-0.5">{formatCurrencyOrUnavailable(planPaidAmountRaw)}</div>
                 </div>
                 <div className="bg-white rounded-lg p-2.5 border border-[#EAE3D2]">
                   <div className="text-slate-500 font-semibold">{isMarathi ? 'बाकी रक्कम' : 'Pending Amount'}</div>
-                  <div className="font-extrabold text-amber-700 mt-0.5">{formatINR(planPendingAmount)}</div>
+                  <div className="font-extrabold text-amber-700 mt-0.5">{formatCurrencyOrUnavailable(planPendingAmountRaw)}</div>
                 </div>
               </div>
             </div>

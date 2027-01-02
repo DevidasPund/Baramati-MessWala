@@ -6,6 +6,7 @@ import {
   invalidateCacheForMutation,
   clearApiCache,
 } from './apiCache.js';
+import { clearDashboardCache } from './dashboardCache.js';
 
 // Normalize VITE_API_URL to ensure /api suffix is present and trailing slashes are handled
 const rawApiUrl = import.meta.env?.VITE_API_URL;
@@ -503,6 +504,7 @@ api.interceptors.response.use(
 
     if (status === 401 && !isAuthAttempt) {
       clearApiCache();
+      clearDashboardCache();
       localStorage.removeItem('messmate_token');
       localStorage.removeItem('messmate_user');
       if (typeof window !== 'undefined') {

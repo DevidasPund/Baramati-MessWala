@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import api, { clearApiCache } from '../services/api';
+import { clearDashboardCache } from '../services/dashboardCache';
 import { releaseSyncLock } from '../utils/offlineQueue';
 
 const AuthContext = createContext(null);
@@ -26,6 +27,7 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(() => {
     toast.dismiss();
     clearApiCache();
+    clearDashboardCache();
     skipNextProfileFetchRef.current = false;
     setToken(null);
     setUser(null);
@@ -83,6 +85,7 @@ export const AuthProvider = ({ children }) => {
   const login = useCallback((authToken, userData) => {
     toast.dismiss();
     clearApiCache();
+    clearDashboardCache();
     skipNextProfileFetchRef.current = true;
     setToken(authToken);
     setUser(userData);

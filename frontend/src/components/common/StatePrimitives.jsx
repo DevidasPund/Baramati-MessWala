@@ -351,3 +351,51 @@ export const ColdStartBanner = ({ onManualRetry }) => {
     </div>
   );
 };
+
+/**
+ * Small inline stale-while-revalidate tag shown while cached dashboard data refreshes.
+ */
+export const DashboardUpdatingTag = ({ isUpdating = false }) => {
+  if (!isUpdating) return null;
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      data-testid="dashboard-updating-tag"
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold"
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+      <span>अपडेट होत आहे · Updating…</span>
+    </span>
+  );
+};
+
+/**
+ * Non-blocking warning shown when background refresh fails while cached data is visible.
+ */
+export const CachedRefreshWarning = ({ message, onRetry, retrying = false, isMarathi = true }) => {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      data-testid="cached-refresh-warning"
+      className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900"
+    >
+      <span className="font-semibold">
+        {isMarathi
+          ? `ताजी माहिती मिळू शकली नाही (जतन केलेली माहिती दाखवत आहे): ${message}`
+          : `Could not refresh live data (showing cached data): ${message}`}
+      </span>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={retrying}
+          className="px-3 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-[11px] disabled:opacity-60 cursor-pointer"
+        >
+          {isMarathi ? 'पुन्हा प्रयत्न करा' : 'Retry'}
+        </button>
+      )}
+    </div>
+  );
+};
