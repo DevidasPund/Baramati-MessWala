@@ -233,15 +233,18 @@ app.get('/health', (req, res) => {
   res.status(200).json(payload);
 });
 
-// Production Health Check with Live Database Connectivity Test
-app.get('/api/health', async (req, res) => {
+// Production Database Health Check (shared by /health/db and /api/health)
+const handleDatabaseHealthCheck = async (req, res) => {
   const start = Date.now();
   let dbStatus = 'disconnected';
   let latencyMs = null;
 
   const dbDriver = process.env.DB_DRIVER || 'postgres';
   try {
-    if (dbDriver === 'firestore' && isFirebaseInitialized && firestoreDb) {
+    if (typeof app.locals.healthCheckDb === 'function') {
+      await app.locals.healthCheckDb();
+      dbStatus = 'connected';
+    } else if (dbDriver === 'firestore' && isFirebaseInitialized && firestoreDb) {
       await firestoreDb.collection('businessSettings').limit(1).get();
       dbStatus = 'connected';
     } else {
@@ -256,7 +259,7 @@ app.get('/api/health', async (req, res) => {
 
   const isHealthy = dbStatus === 'connected';
 
-  res.status(isHealthy ? 200 : 503).json({
+  return res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? 'healthy' : 'unhealthy',
     application: 'MessMate',
     database: {
@@ -269,7 +272,10 @@ app.get('/api/health', async (req, res) => {
     },
     timestamp: new Date().toISOString(),
   });
-});
+};
+
+app.get('/health/db', handleDatabaseHealthCheck);
+app.get('/api/health', handleDatabaseHealthCheck);
 
 // Secure signed URL generator for private Supabase Storage files
 app.get('/api/storage/secure-url', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'CUSTOMER']), getSecureStorageUrl);

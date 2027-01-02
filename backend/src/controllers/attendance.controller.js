@@ -831,7 +831,7 @@ export const exportAttendanceExcel = async (req, res, next) => {
       'Verified': r.isVerified ? 'Yes' : 'No',
     }));
 
-    const buffer = generateExcelBuffer(exportData, 'Attendance_Report');
+    const buffer = await generateExcelBuffer(exportData, 'Attendance_Report');
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename=Baramati_Messwala_Attendance_${date || 'all'}.xlsx`);

@@ -1,6 +1,15 @@
-import PDFDocument from 'pdfkit';
+let cachedPdfDocumentClass = null;
 
-export const generateInvoicePDF = (invoice, customer, items = [], settings = {}) => {
+const getPdfDocumentClass = async () => {
+  if (!cachedPdfDocumentClass) {
+    const mod = await import('pdfkit');
+    cachedPdfDocumentClass = mod.default || mod;
+  }
+  return cachedPdfDocumentClass;
+};
+
+export const generateInvoicePDF = async (invoice, customer, items = [], settings = {}) => {
+  const PDFDocument = await getPdfDocumentClass();
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ margin: 40, size: 'A4' });

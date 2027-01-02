@@ -100,6 +100,7 @@ export const requestTimingMiddleware = (req, res, next) => {
 
   const trackedPaths = new Set([
     '/health',
+    '/health/db',
     '/api/health',
     '/api/auth/login',
     '/api/admin/dashboard-stats',

@@ -10,6 +10,7 @@ import { initCronJobs } from './jobs/cronJobs.js';
 import { storageService } from './integrations/storage.js';
 import { ensureCanonicalTwoPlans } from './controllers/subscription.controller.js';
 import { markServerListening } from './utils/timing.js';
+import { runNonBlockingStartupTasks } from './utils/startupTasks.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -31,17 +32,12 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`API URL: http://localhost:${PORT}/api/health`);
   console.log(`====================================================`);
 
-  // Initialize storage buckets safely without crashing if unconfigured
-  storageService.initBuckets().catch((err) => {
-    console.warn('[Storage Service] Bucket initialization warning:', err.message);
+  // Run non-blocking background initialization after listening
+  runNonBlockingStartupTasks({
+    initBuckets: () => storageService.initBuckets(),
+    ensureCanonicalTwoPlans,
+    initCronJobs,
   });
-
-  ensureCanonicalTwoPlans({ forceUpdate: true }).catch((err) => {
-    console.warn('[Plans Sync] Subscription plans sync warning:', err.message);
-  });
-
-  // Initialize automated cron schedulers
-  initCronJobs();
 });
 
 // Handle unhandled rejections

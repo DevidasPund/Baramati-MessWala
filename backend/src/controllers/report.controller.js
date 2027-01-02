@@ -1,4 +1,3 @@
-import PDFDocument from 'pdfkit';
 import prisma from '../config/db.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { generateExcelBuffer } from '../utils/excelExport.js';
@@ -537,7 +536,7 @@ export const exportReportExcel = async (req, res, next) => {
     const { type = 'meal-attendance', preset, startDate, endDate, status, mealType, paymentMethod } = req.query;
     const dataset = await buildReportDataset({ type, preset, startDate, endDate, status, mealType, paymentMethod });
     const fileName = `MessMate_Report_${dataset.type}_${dataset.period.startDate}_${dataset.period.endDate}.xlsx`;
-    const buffer = generateExcelBuffer(dataset.rows, dataset.type);
+    const buffer = await generateExcelBuffer(dataset.rows, dataset.type);
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename=${fileName}`);
@@ -586,6 +585,7 @@ export const exportReportPdf = async (req, res, next) => {
     const dataset = await buildReportDataset({ type, preset, startDate, endDate, status, mealType, paymentMethod });
     const fileName = `MessMate_Report_${dataset.type}_${dataset.period.startDate}_${dataset.period.endDate}.pdf`;
 
+    const { default: PDFDocument } = await import('pdfkit');
     const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'landscape' });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
